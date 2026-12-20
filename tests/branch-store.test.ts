@@ -54,11 +54,11 @@ describe("PiBranchSessionStore", () => {
       lastObservedMessageCount: 4,
       pendingBoundaryAdvance: false,
       acknowledgeNextColdCache: false,
-      lastModelId: "anthropic/claude-sonnet-4-6",
+      lastModelId: "anthropic/claude-sonnet-5-5",
     });
     const cursor = await store.loadCursor();
     expect(cursor.activeTaskStartIndex).toBe(4);
-    expect(cursor.lastModelId).toBe("anthropic/claude-sonnet-4-6");
+    expect(cursor.lastModelId).toBe("anthropic/claude-sonnet-5-5");
 
     await store.reset(2_000);
     expect(await store.exists(sessionId)).toBe(false);

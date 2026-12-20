@@ -20,6 +20,7 @@ import {
   type ToolUseBlock,
 } from "@sayedhfatimi/cairn/core";
 import { sanitizeCairnIdSegment } from "./branch-store.js";
+import { inferCacheWriteToReadRatio } from "./provider-bridge.js";
 import type { PiCairnOptions, PiSessionCursor } from "./types.js";
 
 function extractContentText(
@@ -383,7 +384,7 @@ function buildZone4Envelope(
   projection: RequestProjection | null,
   state: CanonicalSessionState,
   advisories: readonly string[],
-  suppressedRestoreRefs: ReadonlySet<string>,
+  suppressedRestoreIds: ReadonlySet<string>,
 ): string {
   const lines: string[] = [];
   const emittedRestoreRefs = new Set<string>();
@@ -396,7 +397,7 @@ function buildZone4Envelope(
         );
       } else if (entry.kind === "restored_span") {
         if (
-          suppressedRestoreRefs.has(entry.archiveRef) ||
+          suppressedRestoreIds.has(entry.restoreId) ||
           emittedRestoreRefs.has(entry.archiveRef)
         ) {
           continue;
@@ -428,7 +429,7 @@ function buildZone4Envelope(
       if (
         span !== undefined &&
         span.taskId === state.activeTaskId &&
-        !suppressedRestoreRefs.has(span.archiveRef) &&
+        !suppressedRestoreIds.has(span.restoreId) &&
         !emittedRestoreRefs.has(span.archiveRef)
       ) {
         emittedRestoreRefs.add(span.archiveRef);
@@ -708,9 +709,18 @@ export async function projectPiContext(params: {
 
   const initialAdvisories = prepared.advisories;
   if (shouldRunStage1) {
+    const isHardOverflow =
+      prepared.status === "blocked" &&
+      prepared.reason.kind === "BudgetConflict" &&
+      prepared.reason.cause === "working_material_overflow";
     const masked = await session.compactWorkingMaterial({
       runStage1: true,
       runStage2: false,
+      cacheEconomics: {
+        cacheWriteToReadRatio: inferCacheWriteToReadRatio(params.modelKey),
+        expectedRemainingTurns: 4,
+        forceForOverflow: isHardOverflow,
+      },
     });
     if (masked.stage1MaskedCount > 0) {
       prepared = await session.prepareRequest(header, pendingInput, {
@@ -779,66 +789,34 @@ export async function projectPiContext(params: {
 
   const sliced = messages.slice(safeStart);
 
-  // Track cairn_restore toolResults that were intentionally Stage-1 masked so masking
-  // doesn't immediately re-inject the unmasked archive unless a newer SpanRestored exists.
-  const latestMaskSeqByRef = new Map<string, number>();
-  const activeTaskId = session.state.activeTaskId;
+  // Legacy dedup: suppress ONLY specific `restoreId`s that were already emitted (or masked)
+  // as tool-results by pre-readArchive versions of `cairn_restore`. Read-only `cairn_restore`
+  // tool results never append SpanRestored events and MUST NEVER suppress a subsequent human
+  // `/cairn restore <sameRef>` in the same task.
+  const extractLegacyRestoreIds = (rawText: string): string[] => {
+    const ids: string[] = [];
+    const re = /Restored cairn:\/\/[^\s"'\\,})\]]+ \(restoreId=([^\s)]+)\)/g;
+    let m: RegExpExecArray | null = re.exec(rawText);
+    while (m !== null) {
+      if (m[1] !== undefined) ids.push(m[1]);
+      m = re.exec(rawText);
+    }
+    return ids;
+  };
+
+  const suppressedRestoreIds = new Set<string>();
   for (const msg of sliced) {
     if (msg.role !== "toolResult") continue;
     const tr = msg as ToolResultMessage;
     if (tr.toolName !== "cairn_restore" || tr.isError) continue;
-    const sanitizedId = sanitizeCairnIdSegment(tr.toolCallId, "tool");
-    if (!maskedMap.has(sanitizedId) && !maskedMap.has(tr.toolCallId)) continue;
     const rawText = extractContentText(tr.content);
-    const match = rawText.match(/^Restored (cairn:\/\/[^\s]+)/);
-    if (match?.[1] && activeTaskId !== null) {
-      const ref = match[1];
-      for (const batch of session.state.maskBatches) {
-        if (batch.taskId !== activeTaskId) continue;
-        if (
-          batch.targets.some(
-            (t) =>
-              t.toolCallId === sanitizedId || t.toolCallId === tr.toolCallId,
-          )
-        ) {
-          latestMaskSeqByRef.set(
-            ref,
-            Math.max(latestMaskSeqByRef.get(ref) ?? 0, batch.createdSeq),
-          );
-        }
-      }
+    for (const restoreId of extractLegacyRestoreIds(rawText)) {
+      suppressedRestoreIds.add(restoreId);
     }
   }
 
   const { messages: maskedMessages, maskedCount } =
     applyStage1MasksToPiMessages(sliced, maskedMap);
-
-  // Scan post-mask messages so unmasked cairn_restore toolResults aren't duplicated,
-  // while intentionally masked restores stay suppressed unless re-restored manually later.
-  const suppressedRestoreRefs = new Set<string>();
-  for (const msg of maskedMessages) {
-    if (msg.role !== "toolResult") continue;
-    const tr = msg as ToolResultMessage;
-    if (tr.toolName !== "cairn_restore" || tr.isError) continue;
-    const text = extractContentText(tr.content);
-    const match = text.match(/^Restored (cairn:\/\/[^\s]+)/);
-    if (match?.[1]) {
-      suppressedRestoreRefs.add(match[1]);
-    }
-  }
-  for (const [ref, maskSeq] of latestMaskSeqByRef) {
-    const hasNewerRestore =
-      activeTaskId !== null &&
-      session.state.restoredSpans.some(
-        (s) =>
-          s.taskId === activeTaskId &&
-          s.archiveRef === ref &&
-          s.createdSeq > maskSeq,
-      );
-    if (!hasNewerRestore) {
-      suppressedRestoreRefs.add(ref);
-    }
-  }
 
   // Never drop Zones 2–3 even when prepareRequest returned blocked!
   const zone23Text =
@@ -849,7 +827,7 @@ export async function projectPiContext(params: {
     projection,
     session.state,
     advisories,
-    suppressedRestoreRefs,
+    suppressedRestoreIds,
   );
 
   const hasAnyMutation =

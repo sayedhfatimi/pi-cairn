@@ -34,7 +34,7 @@ function resolveModels(): string[] {
   const models: string[] = [];
   if (process.env.ANTHROPIC_API_KEY) {
     models.push(
-      process.env.PI_CAIRN_ANTHROPIC_MODEL ?? "anthropic/claude-sonnet-4-6",
+      process.env.PI_CAIRN_ANTHROPIC_MODEL ?? "anthropic/claude-sonnet-5-5",
     );
   }
   if (process.env.OPENAI_API_KEY) {

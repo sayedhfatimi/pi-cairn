@@ -3,10 +3,16 @@ import type {
   ExtensionAPI,
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { type ArchiveRef, parseArchiveRef } from "@sayedhfatimi/cairn/core";
+import {
+  type ArchiveRef,
+  parseArchiveRef,
+  type RestoreOptions,
+} from "@sayedhfatimi/cairn/core";
 import { Type } from "typebox";
 import type { PiModelInfo } from "./provider-bridge.js";
 import { formatInspection, type PiCairnManager } from "./session-manager.js";
+
+const DEFAULT_RESTORE_MAX_CHARS = 24_000;
 
 function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
   if (ctx.model === undefined) return undefined;
@@ -33,12 +39,9 @@ export function registerCairnTools(
     name: "cairn_inspect",
     label: "cairn inspect",
     description:
-      "Inspect cairn's current session state: Living Plan, consolidated Zone 3 Pins, in-place Zone 4 Pins, Lessons, archived Task Stubs (with ArchiveRefs), and pending proposals.",
+      "Inspect cairn Living Plan, Pins, Lessons, archived Task Stubs (ArchiveRefs), pending proposals, and Zone 4 working-window / warm-vs-cold cache telemetry. Read-only; writes no project files (safe in plan mode).",
     promptSnippet:
-      "Inspect cairn Living Plan, Pins, Lessons, archived Task Stubs (ArchiveRefs), and pending proposals",
-    promptGuidelines: [
-      "Use cairn_inspect when you need to look up archived Task Stub ArchiveRefs or review current cairn pins and proposals.",
-    ],
+      "Inspect cairn plan, pins, lessons, archive refs, window/cache state",
     parameters: Type.Object({}),
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
       const model = toModelInfo(ctx);
@@ -47,7 +50,14 @@ export function registerCairnTools(
         manager.inspect(model),
       );
       return {
-        content: [{ type: "text", text: formatInspection(snapshot, cursor) }],
+        content: [
+          {
+            type: "text",
+            text: formatInspection(snapshot, cursor, {
+              cacheTTLMs: manager.getOptions().defaultCacheTTLMs,
+            }),
+          },
+        ],
         details: {
           sessionId: snapshot?.sessionId ?? null,
           activeTaskId: snapshot?.activeTask?.taskId ?? null,
@@ -61,21 +71,15 @@ export function registerCairnTools(
     name: "cairn_propose_pin",
     label: "cairn propose pin",
     description:
-      "Propose a durable Pin (settled technical decision, interface signature, or invariant) for human/orchestrator approval. Proposals remain derived until approved via /cairn approve <proposalId>.",
-    promptSnippet:
-      "Propose a durable technical decision or interface contract to pin (requires /cairn approve)",
-    promptGuidelines: [
-      "Use cairn_propose_pin when asked to propose a pin or when recording an important settled contract for human/orchestrator approval.",
-    ],
+      "Propose a durable Pin (settled decision, contract, or invariant) for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    promptSnippet: "Propose a durable Pin for /cairn approve",
     parameters: Type.Object({
       content: Type.String({
-        description:
-          "The concise settled decision, contract, or invariant to pin.",
+        description: "Concise settled decision, contract, or invariant.",
       }),
       kind: Type.Optional(
         StringEnum(["verbatim", "distilled"] as const, {
-          description:
-            "Whether the pin is verbatim or distilled (defaults to distilled).",
+          description: "verbatim or distilled (default distilled).",
         }),
       ),
     }),
@@ -114,15 +118,11 @@ export function registerCairnTools(
     name: "cairn_propose_lesson",
     label: "cairn propose lesson",
     description:
-      "Propose a durable cross-task Lesson for human/orchestrator approval. Remains derived until approved via /cairn approve <proposalId>.",
-    promptSnippet:
-      "Propose a durable cross-task engineering lesson (requires /cairn approve)",
-    promptGuidelines: [
-      "Use cairn_propose_lesson when proposing a reusable cross-task engineering rule for approval.",
-    ],
+      "Propose a durable cross-task Lesson for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    promptSnippet: "Propose a cross-task Lesson for /cairn approve",
     parameters: Type.Object({
       content: Type.String({
-        description: "The durable engineering lesson to propose.",
+        description: "Durable engineering lesson.",
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -153,18 +153,14 @@ export function registerCairnTools(
     name: "cairn_propose_plan_update",
     label: "cairn propose plan update",
     description:
-      "Propose an update to the Zone 2 Living Plan for human/orchestrator approval. Remains derived until approved via /cairn approve <proposalId>.",
-    promptSnippet:
-      "Propose an update to the Zone 2 Living Plan (requires /cairn approve)",
-    promptGuidelines: [
-      "Use cairn_propose_plan_update when proposing a revision to the session's Living Plan.",
-    ],
+      "Propose a Zone 2 Living Plan update for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    promptSnippet: "Propose a Living Plan update for /cairn approve",
     parameters: Type.Object({
       content: Type.String({
-        description: "The proposed full Living Plan markdown content.",
+        description: "Proposed full Living Plan markdown.",
       }),
       reason: Type.String({
-        description: "Short explanation of why the Living Plan should change.",
+        description: "Short reason for the update.",
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -201,46 +197,89 @@ export function registerCairnTools(
     name: "cairn_restore",
     label: "cairn restore",
     description:
-      "Restore verbatim content from a closed task, archived turn, or Stage-1 masked tool output using its ArchiveRef (cairn://<session>/<task>[/<turn>[/<toolCall>]]).",
+      "Read-only lookup of archived content by ArchiveRef (cairn://<session>/<task>[/<turn>[/<toolCall>]]). Pass `query` (e.g. 'term1|term2') or `includeToolOutputs: false` to fetch only matching lines or replies instead of huge raw logs. Writes no project files (safe in plan mode).",
     promptSnippet:
-      "Restore verbatim archived content from a closed task or masked tool output by ArchiveRef",
+      "Restore archived task/turn/tool content by ArchiveRef (prefer `query` or `includeToolOutputs: false` for large archives)",
     promptGuidelines: [
-      "Only use cairn_restore when exact verbatim details from a closed task or masked tool output are NOT already answered by Zone 3 Active Pins, Lessons, or Task Stubs.",
+      "Only call cairn_restore when exact verbatim details are NOT already in Zone 3 Pins, Lessons, or Task Stubs, and ALWAYS pass `query` (supports `term1|term2` OR terms) or `includeToolOutputs: false` instead of dumping an entire task verbatim.",
     ],
     parameters: Type.Object({
       archiveRef: Type.String({
-        description:
-          "The ArchiveRef URI to restore (e.g. cairn://<session>/<task>).",
+        description: "ArchiveRef URI (e.g. cairn://<session>/<task>).",
       }),
+      query: Type.Optional(
+        Type.String({
+          description:
+            "Case-insensitive filter (substring or `|`-separated OR terms) returning only matching lines + context.",
+        }),
+      ),
+      contextLines: Type.Optional(
+        Type.Number({
+          description: "Context lines around each query match (default 2).",
+        }),
+      ),
+      includeToolOutputs: Type.Optional(
+        Type.Boolean({
+          description:
+            "Include raw tool outputs (default true; set false for compact prompts/replies).",
+        }),
+      ),
+      maxChars: Type.Optional(
+        Type.Number({
+          description:
+            "Max characters to return (default 24000; pass a larger value only when full verbatim output is required).",
+        }),
+      ),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const rawRef = params.archiveRef.trim();
       const ref = rawRef as ArchiveRef;
       parseArchiveRef(ref);
+      const restoreOptions: RestoreOptions = {
+        ...(typeof params.query === "string" && params.query.trim().length > 0
+          ? { query: params.query.trim() }
+          : {}),
+        ...(typeof params.contextLines === "number" &&
+        Number.isFinite(params.contextLines)
+          ? { contextLines: params.contextLines }
+          : {}),
+        ...(typeof params.includeToolOutputs === "boolean"
+          ? { includeToolOutputs: params.includeToolOutputs }
+          : {}),
+        maxChars:
+          typeof params.maxChars === "number" &&
+          Number.isFinite(params.maxChars) &&
+          params.maxChars > 0
+            ? params.maxChars
+            : DEFAULT_RESTORE_MAX_CHARS,
+      };
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
-      const { restoreId, content } = await manager.runExclusive(async () => {
+      const { content } = await manager.runExclusive(async () => {
         if (!manager.hasActiveState()) {
           throw new Error(
             "cairn_restore: no active cairn state on this Pi branch.",
           );
         }
         const session = await manager.getOrOpen(model);
-        const id = await session.restore(ref);
-        const span = session.state.restoredSpans.find(
-          (s) => s.restoreId === id,
-        );
-        return { restoreId: id, content: span?.content ?? "(empty)" };
+        // Pure read-only archive lookup: tool-result delivers content at immutable turn position
+        // without injecting a moving Zone 4 <cairn_working_context> restored span.
+        const resolved = session.readArchive(ref, restoreOptions);
+        return {
+          content: resolved.content.length > 0 ? resolved.content : "(empty)",
+        };
       });
-      await refreshStatus(ctx);
       return {
         content: [
           {
             type: "text",
-            text: `Restored ${rawRef} (restoreId=${restoreId}):\n${content}`,
+            text: `Restored ${rawRef} (read-only):\n${content}`,
           },
         ],
-        details: { archiveRef: rawRef, restoreId },
+        details: {
+          archiveRef: rawRef,
+          ...(restoreOptions.query ? { query: restoreOptions.query } : {}),
+        },
       };
     },
   });

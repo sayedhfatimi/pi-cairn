@@ -138,7 +138,7 @@ async function executeCairnCommandInner(
   const trimmed = rawArgs.trim();
   if (trimmed.length === 0) {
     const { snapshot, cursor } = await manager.inspect(model);
-    return `${formatInspection(snapshot, cursor)}\n\nRun "/cairn help" for all subcommands.`;
+    return `${formatInspection(snapshot, cursor, { cacheTTLMs: manager.getOptions().defaultCacheTTLMs })}\n\nRun "/cairn help" for all subcommands.`;
   }
 
   const match = trimmed.match(/^(\S+)(?:\s+([\s\S]*))?$/);
@@ -151,7 +151,9 @@ async function executeCairnCommandInner(
 
   if (sub === "inspect" || sub === "status") {
     const { snapshot, cursor } = await manager.inspect(model);
-    return formatInspection(snapshot, cursor);
+    return formatInspection(snapshot, cursor, {
+      cacheTTLMs: manager.getOptions().defaultCacheTTLMs,
+    });
   }
 
   if (sub === "reset") {

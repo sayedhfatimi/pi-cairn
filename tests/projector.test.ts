@@ -26,7 +26,7 @@ function assistantTextMsg(text: string, ts = 1001): AssistantMessage {
     content: [{ type: "text", text }],
     api: "anthropic-messages",
     provider: "anthropic",
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-5",
     usage: {
       input: 10,
       output: 10,
@@ -102,7 +102,7 @@ describe("projectPiContext", () => {
     const res = await manager.projectContext({
       messages: msgs,
       systemPromptText: "You are Pi.",
-      model: { provider: "anthropic", id: "claude-sonnet-4-6" },
+      model: { provider: "anthropic", id: "claude-sonnet-5-5" },
     });
 
     expect(res.modified).toBe(false);
@@ -131,7 +131,7 @@ describe("projectPiContext", () => {
 
     const session = await manager.getOrOpen({
       provider: "anthropic",
-      id: "claude-sonnet-4-6",
+      id: "claude-sonnet-5-5",
     });
     await session.updatePlan("1. Validator\n2. Pricing", "Initial plan");
     await session.pin({
@@ -164,7 +164,7 @@ describe("projectPiContext", () => {
     const midRes = await manager.projectContext({
       messages: [u1, a1, tr1, a2, userMsg("Double check edge cases")],
       systemPromptText: "Pi base prompt",
-      model: { provider: "anthropic", id: "claude-sonnet-4-6" },
+      model: { provider: "anthropic", id: "claude-sonnet-5-5" },
     });
     expect(midRes.modified).toBe(true);
     expect(midRes.zone23Injected).toBe(true);
@@ -188,7 +188,7 @@ describe("projectPiContext", () => {
     const closed = await manager.closeAndAdvanceTask({
       outcome: "completed",
       stubLine: "Task 1: validator fixed",
-      model: { provider: "anthropic", id: "claude-sonnet-4-6" },
+      model: { provider: "anthropic", id: "claude-sonnet-5-5" },
     });
     expect(closed.promotedCount).toBe(1);
     expect(closed.prunedMessageCount).toBe(4);
@@ -199,7 +199,7 @@ describe("projectPiContext", () => {
     const task2Res = await manager.projectContext({
       messages: [u1, a1, tr1, a2, u2],
       systemPromptText: "Pi base prompt",
-      model: { provider: "anthropic", id: "claude-sonnet-4-6" },
+      model: { provider: "anthropic", id: "claude-sonnet-5-5" },
     });
 
     expect(task2Res.modified).toBe(true);
@@ -216,21 +216,21 @@ describe("projectPiContext", () => {
     // Restoring via cairn_restore tool must NOT duplicate restored content at the moving tail
     const session2 = await manager.getOrOpen({
       provider: "anthropic",
-      id: "claude-sonnet-4-6",
+      id: "claude-sonnet-5-5",
     });
-    await session2.restore(closed.archiveRef as never);
+    const restoreId = await session2.restore(closed.archiveRef as never);
     const aRestore = assistantToolMsg("call_restore_1", "cairn_restore", {
       archiveRef: closed.archiveRef,
     });
     const trRestore = toolResultMsg(
       "call_restore_1",
       "cairn_restore",
-      `Restored ${closed.archiveRef} (restoreId=r1):\narchived contents`,
+      `Restored ${closed.archiveRef} (restoreId=${restoreId}):\narchived contents`,
     );
     const afterRestore = await manager.projectContext({
       messages: [u1, a1, tr1, a2, u2, aRestore, trRestore],
       systemPromptText: "Pi base prompt",
-      model: { provider: "anthropic", id: "claude-sonnet-4-6" },
+      model: { provider: "anthropic", id: "claude-sonnet-5-5" },
     });
     expect(afterRestore.messages).toHaveLength(3);
     expect(JSON.stringify(afterRestore.messages)).not.toContain(

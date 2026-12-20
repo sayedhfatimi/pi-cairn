@@ -90,23 +90,31 @@ Read the full **[User Guide & Configuration Reference (docs/usage.md)](docs/usag
 
 ## Live Verified Benchmarks (`pi v1.10.0`)
 
-Measured end-to-end on 2026-12-20 across **Anthropic (`claude-sonnet-4-6`), OpenAI (`gpt-5.4-mini`), and Google Gemini (`gemini-3.5-flash-lite`)** driving a real isolated local `pi v1.10.0` RPC process (`--agent-dir`, `--session-dir`, `--no-context-files`, 100% cold start per run with fresh workspace nonces). See [docs/benchmarks.md](docs/benchmarks.md) for per-task curves, reproduction commands, and methodology notes.
+Measured end-to-end on 2026-12-20 across **Anthropic (`claude-sonnet-5-5`), OpenAI (`gpt-5.4-mini`), and Google Gemini (`gemini-3.5-flash-lite`)** driving a real isolated local `pi v1.10.0` RPC process (`--agent-dir`, `--session-dir`, `--no-context-files`, 100% cold start per run with fresh workspace nonces). See [docs/benchmarks.md](docs/benchmarks.md) for per-task curves, Sonnet 5.5 cache-pricing analysis, deterministic output-quality verification, and reproduction commands.
+
+### Deterministic Output-Quality Verification — 10-Task Adversarial Policy Engine (`bun run live:quality`)
+
+Zero-LLM-judge, 100-point hidden deterministic grader (44 checks, 440 seeded property-fuzz trials) covering superseding ADR contradictions (`v1 → v2 → v3`), 224 KB of noisy production logs, legacy refactor compatibility, and deleted-log archive archaeology via `cairn_restore`:
+
+| Model                         | Quality Score (Stock / `cairn`) | Stock Input | `cairn` Input | Input Savings | Stock Cost | `cairn` Cost | Cost Savings | Duration (Stock → `cairn`) |
+| ----------------------------- | ------------------------------: | ----------: | ------------: | ------------: | ---------: | -----------: | -----------: | -------------------------: |
+| `anthropic/claude-sonnet-5-5` |       100.0 / **100.0** (44/44) |   2,719,090 |       786,228 |     **71.1%** |   $0.89705 |     $0.74912 |    **16.5%** |        225.0s → **220.7s** |
 
 ### Benchmark B — 8-Task Real Coding Sprint (`read` → `edit` → `bun test`, `bun run live:sprint`)
 
-| Model                          | Stock Input | `cairn` Input | Input Savings | Stock Cost | `cairn` Cost | Cost Savings | `bun test` (Stock / `cairn`) | `cairn_propose_pin` |
-| ------------------------------ | ----------: | ------------: | ------------: | ---------: | -----------: | -----------: | ---------------------------: | ------------------: |
-| `anthropic/claude-sonnet-4-6`  |     833,268 |       194,127 |     **76.7%** |   $0.51243 |     $0.27206 |    **46.9%** |              PASS / **PASS** |            **PASS** |
-| `openai/gpt-5.4-mini`          |     589,172 |       182,085 |     **69.1%** |   $0.12147 |     $0.07809 |    **35.7%** |              PASS / **PASS** |            **PASS** |
-| `google/gemini-3.5-flash-lite` |   1,149,685 |       409,526 |     **64.4%** |   $0.08305 |     $0.08000 |     **3.7%** |              PASS / **PASS** |            **PASS** |
+| Model                          | Stock Input | `cairn` Input | Input Savings | Stock Cost | `cairn` Cost |        Cost Savings | `bun test` (Stock / `cairn`) | `cairn_propose_pin` |
+| ------------------------------ | ----------: | ------------: | ------------: | ---------: | -----------: | ------------------: | ---------------------------: | ------------------: |
+| `anthropic/claude-sonnet-5-5`  |     287,668 |       211,591 |     **26.4%** |   $0.11866 |     $0.20448 | −72.3% _(see note)_ |              PASS / **PASS** |            **PASS** |
+| `openai/gpt-5.4-mini`          |     589,172 |       182,085 |     **69.1%** |   $0.12147 |     $0.07809 |           **35.7%** |              PASS / **PASS** |            **PASS** |
+| `google/gemini-3.5-flash-lite` |   1,149,685 |       409,526 |     **64.4%** |   $0.08305 |     $0.08000 |            **3.7%** |              PASS / **PASS** |            **PASS** |
 
-Because Pi's Zone 1 base prompt + 4 core tools is only ~2.6k tokens and `pi.on("context")` keeps Zone 1 100% immutable across all three providers, a larger fraction of every request is prunable working history — yielding stronger percentage savings and lower absolute cost than heavier harnesses on the exact same 8-task sprint (see [Cross-Harness Comparison in docs/benchmarks.md](docs/benchmarks.md#cross-harness-comparison-pi-cairn-vs-opencode-cairn)).
+_Note on `claude-sonnet-5-5` Bench B warm-cache USD:_ On this short 8-task sprint, `claude-sonnet-5-5` used short-slice reads (stock wrote only `17.1k` cache-write tokens over 8 tasks) while `claude-sonnet-5-5` bills cache writes at **25×** cache reads (`$2.50/M` vs. `$0.10/M`, double `claude-sonnet-4-6`'s 12.5× ratio), so `cairn`'s per-task Zone 3 rewrites (`52.9k` cache-write) outweighed warm cache-read savings despite **−26.4%** fewer input tokens. On full-file reads (Bench A below: **−66.9% input / −4.1% cost**), heavier engineering workloads (Tier-1 quality suite: **−59.4% input**), or after any 5-minute cold-cache pause, `cairn` reduces both tokens and cost. See [docs/benchmarks.md](docs/benchmarks.md) for full details and the deprecated `claude-sonnet-4-6` baseline (`−76.7%` input / `−46.9%` cost).
 
 ### Benchmark A — 6-Task Multi-File Scaling & `cairn_restore` (`bun run live:ab`)
 
 | Model                          | Stock Input | `cairn` Input | Input Savings | Stock Cost | `cairn` Cost |      Cost Savings | Recall | `cairn_restore` |
 | ------------------------------ | ----------: | ------------: | ------------: | ---------: | -----------: | ----------------: | -----: | --------------: |
-| `anthropic/claude-sonnet-4-6`  |     379,843 |        96,665 |     **74.6%** |   $0.34259 |     $0.24322 |         **29.0%** |    6/6 |        **PASS** |
+| `anthropic/claude-sonnet-5-5`  |     374,316 |       123,716 |     **66.9%** |   $0.20528 |     $0.19687 |          **4.1%** |    6/6 |        **PASS** |
 | `openai/gpt-5.4-mini`          |     223,914 |        94,947 |     **57.6%** |   $0.04778 |     $0.03749 |         **21.5%** |    6/6 |       partial\* |
 | `google/gemini-3.5-flash-lite` |     187,809 |       100,801 |     **46.3%** |   $0.02430 |     $0.02790 | −14.8% _(+0.36¢)_ |    6/6 |        **PASS** |
 
@@ -119,6 +127,7 @@ bun install
 bun run check                               # Biome + strict tsc + bun test
 PI_CAIRN_LIVE_TEST=1 bun run live:ab        # 6-task multi-provider scaling benchmark
 PI_CAIRN_LIVE_TEST=1 bun run live:sprint    # 8-task real read/edit/test sprint benchmark
+PI_CAIRN_LIVE_TEST=1 bun run live:quality   # 10-task deterministic output-quality suite
 ```
 
 ## License

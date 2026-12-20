@@ -23,7 +23,11 @@ import {
 import { loadPiCairnOptions, sanitizeBudgetPatch } from "../src/config.js";
 import { createPiCairnExtension } from "../src/extension.js";
 import { convertPiMessagesToTurns } from "../src/projector.js";
-import { PiProviderAdapter, PiSummarizer } from "../src/provider-bridge.js";
+import {
+  inferCacheWriteToReadRatio,
+  PiProviderAdapter,
+  PiSummarizer,
+} from "../src/provider-bridge.js";
 import { formatInspection, PiCairnManager } from "../src/session-manager.js";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
@@ -48,7 +52,7 @@ function assistantTextMsg(
     content: [{ type: "text", text }],
     api: "anthropic-messages",
     provider: "anthropic",
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-5",
     usage: {
       input: 10,
       output: 10,
@@ -74,7 +78,7 @@ function assistantToolMsg(
     content: [{ type: "toolCall", id: toolCallId, name, arguments: args }],
     api: "anthropic-messages",
     provider: "anthropic",
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-5",
     usage: {
       input: 10,
       output: 10,
@@ -149,7 +153,7 @@ function createMockHost(
     sessionManager: sm,
     model: {
       provider: "anthropic",
-      id: "claude-sonnet-4-6",
+      id: "claude-sonnet-5-5",
       contextWindow: 200_000,
     },
     isProjectTrusted: () => false,
@@ -273,7 +277,7 @@ describe("pi-cairn hardening", () => {
         sm.appendCustomEntry(t, d);
       },
     });
-    const model = { provider: "anthropic", id: "claude-sonnet-4-6" };
+    const model = { provider: "anthropic", id: "claude-sonnet-5-5" };
     const session = await manager.getOrOpen(model);
     await session.pin({
       kind: "verbatim",
@@ -334,7 +338,7 @@ describe("pi-cairn hardening", () => {
         },
       },
     });
-    const model = { provider: "anthropic", id: "claude-sonnet-4-6" };
+    const model = { provider: "anthropic", id: "claude-sonnet-5-5" };
     const session = await manager.getOrOpen(model);
     await session.updatePlan("Phase 1 -> Phase 2", "Initial");
     await session.pin({
@@ -497,7 +501,7 @@ describe("pi-cairn hardening", () => {
           sm.appendCustomEntry(t, d);
         },
       });
-      const model = { provider: "anthropic", id: "claude-sonnet-4-6" };
+      const model = { provider: "anthropic", id: "claude-sonnet-5-5" };
 
       // Inject corrupt custom entries before opening
       sm.appendCustomEntry(CAIRN_EVENT_ENTRY_TYPE, { broken: true });
@@ -550,7 +554,7 @@ describe("pi-cairn hardening", () => {
         },
       );
       const snapProvider = new PiProviderAdapter({
-        modelId: "anthropic/claude-sonnet-4-6",
+        modelId: "anthropic/claude-sonnet-5-5",
         maxContextWindow: 200_000,
         cacheTTLMs: 300_000,
       });
@@ -655,8 +659,174 @@ describe("pi-cairn hardening", () => {
         },
       }),
       "inspect",
-      { provider: "anthropic", id: "claude-sonnet-4-6" },
+      { provider: "anthropic", id: "claude-sonnet-5-5" },
     );
     expect(output).toContain("pruned prefix=0 Pi msgs");
+  });
+
+  test("cost fixes: cairn_restore supports surgical query/includeToolOutputs and never gets Stage-1 auto-masked", async () => {
+    const host = createMockHost();
+    createPiCairnExtension({
+      autoMask: true,
+      budget: {
+        compactionThreshold: 1_000,
+        maskRecencyTurns: 1,
+        minMaskTargetTokens: 100,
+        minReclaimTokens: 200,
+      },
+    })(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Archaeology test", host.ctx);
+
+    const bigLog = [
+      ...Array.from({ length: 120 }, (_, i) => `INFO row=${i} noise`),
+      "CRITICAL MARKER=CANARY_GATE_7741 value=PASS",
+      ...Array.from({ length: 120 }, (_, i) => `INFO tail=${i} noise`),
+    ].join("\n");
+
+    const t1Messages = [
+      userMsg("Read log"),
+      assistantToolMsg("tc-read-1", "read", { path: "app.log" }),
+      toolResultMsg("tc-read-1", "read", bigLog),
+      assistantTextMsg("Done reading log"),
+    ];
+    for (const m of t1Messages) host.sm.appendMessage(m);
+    await host.emit("context", { type: "context", messages: t1Messages });
+    await cairnCmd?.handler("close Task 1 finished", host.ctx);
+
+    const inspectOut = (await host.tools
+      .get("cairn_inspect")
+      ?.execute("tc-insp", {}, undefined, undefined, host.ctx as never)) as {
+      content: { text: string }[];
+    };
+    const refMatch = inspectOut.content[0]?.text.match(/(cairn:\/\/[^\s)]+)/);
+    expect(refMatch?.[1]).toBeDefined();
+    const archiveRef = refMatch?.[1] as string;
+
+    // Surgical query restore returns compact matching snippet instead of full log
+    const restoreTool = host.tools.get("cairn_restore");
+    const queryRes = (await restoreTool?.execute(
+      "tc-rest-q",
+      { archiveRef, query: "CANARY_GATE_7741", contextLines: 1 },
+      undefined,
+      undefined,
+      host.ctx as never,
+    )) as { content: { text: string }[] };
+    const queryText = queryRes.content[0]?.text ?? "";
+    expect(queryText).toContain("CANARY_GATE_7741");
+    expect(queryText).toContain("(read-only)");
+    expect(queryText.length).toBeLessThan(600);
+
+    // Pure read-only restore must NOT persist SpanRestored or block a subsequent human /cairn restore
+    const inspectAfterReadOnly = (await host.tools
+      .get("cairn_inspect")
+      ?.execute("tc-insp-2", {}, undefined, undefined, host.ctx as never)) as {
+      content: { text: string }[];
+    };
+    expect(inspectAfterReadOnly.content[0]?.text).toContain(
+      "Restored Spans: 0",
+    );
+    expect(inspectAfterReadOnly.content[0]?.text).toContain("Window & Cache:");
+
+    // includeToolOutputs: false and maxChars work cleanly via cairn_restore tool
+    const compactRes = (await restoreTool?.execute(
+      "tc-rest-compact",
+      { archiveRef, includeToolOutputs: false, maxChars: 400 },
+      undefined,
+      undefined,
+      host.ctx as never,
+    )) as { content: { text: string }[] };
+    expect(compactRes.content[0]?.text).toContain("tool output omitted");
+    expect(compactRes.content[0]?.text).not.toContain("INFO row=50");
+
+    // Human /cairn restore <sameRef> after read-only cairn_restore MUST still inject into Zone 4!
+    await cairnCmd?.handler(`restore ${archiveRef}`, host.ctx);
+    const t2Messages: AgentMessage[] = [
+      ...t1Messages,
+      userMsg("Restore task 1"),
+      assistantToolMsg("tc-rest-big", "cairn_restore", {
+        archiveRef,
+        query: "CANARY_GATE_7741",
+      }),
+      toolResultMsg(
+        "tc-rest-big",
+        "cairn_restore",
+        `Restored ${archiveRef} (read-only):\n${"RESTORED_DATA ".repeat(500)}`,
+      ),
+      assistantToolMsg("tc-bash-1", "bash", { command: "echo ok" }),
+      toolResultMsg("tc-bash-1", "bash", "ok"),
+    ];
+    const ctxRes = (await host.emit("context", {
+      type: "context",
+      messages: t2Messages,
+    })) as { messages?: AgentMessage[] } | undefined;
+    expect(ctxRes?.messages).toBeDefined();
+    const restoredToolMsg = ctxRes?.messages?.find(
+      (m) => m.role === "toolResult" && m.toolCallId === "tc-rest-big",
+    );
+    expect(JSON.stringify(restoredToolMsg)).toContain("RESTORED_DATA");
+    expect(JSON.stringify(restoredToolMsg)).not.toContain("Masked tool output");
+    // Human /cairn restore MUST appear in <cairn_working_context> despite earlier read-only cairn_restore
+    expect(JSON.stringify(ctxRes?.messages)).toContain(
+      `[RESTORED ARCHIVE ${archiveRef}]`,
+    );
+  });
+
+  test("inferCacheWriteToReadRatio covers Anthropic 5.x/4.x, Vertex/Bedrock, OpenAI, and Gemini tiers and blocks unamortized Stage-1 masking in Pi", async () => {
+    expect(inferCacheWriteToReadRatio("anthropic/claude-sonnet-5-5")).toBe(25);
+    expect(inferCacheWriteToReadRatio("claude-haiku-5-20260514")).toBe(25);
+    expect(
+      inferCacheWriteToReadRatio(
+        "publishers/anthropic/models/claude-opus-5@20261201",
+      ),
+    ).toBe(25);
+    expect(inferCacheWriteToReadRatio("anthropic.claude-sonnet-5:0")).toBe(25);
+    expect(inferCacheWriteToReadRatio("anthropic/claude-sonnet-4-6")).toBe(
+      12.5,
+    );
+    expect(inferCacheWriteToReadRatio("openai/gpt-5.4-mini")).toBe(10);
+    expect(inferCacheWriteToReadRatio("google/gemini-3.5-flash-lite")).toBe(10);
+    expect(inferCacheWriteToReadRatio("openai/gpt-4o")).toBe(2);
+    expect(inferCacheWriteToReadRatio("openai/gpt-4.1")).toBe(4);
+
+    // Verify 25:1 guard skips unamortized mid-task masking in Pi context hook
+    const host = createMockHost();
+    (host.ctx as { model: unknown }).model = {
+      provider: "anthropic",
+      id: "claude-sonnet-5-5",
+      contextWindow: 200_000,
+    };
+    createPiCairnExtension({
+      autoMask: true,
+      budget: {
+        compactionThreshold: 1_000,
+        maskRecencyTurns: 1,
+        minMaskTargetTokens: 100,
+        minReclaimTokens: 200,
+      },
+    })(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    await host.commands.get("cairn")?.handler("plan Cache economics", host.ctx);
+    const msgs: AgentMessage[] = [
+      userMsg("Read and write"),
+      assistantToolMsg("tc-r1", "read", { path: "a.ts" }),
+      toolResultMsg("tc-r1", "read", "R".repeat(4_000)),
+      assistantToolMsg("tc-w1", "write", { path: "b.ts" }),
+      toolResultMsg("tc-w1", "write", "W".repeat(4_000)),
+    ];
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: msgs,
+    })) as { messages?: AgentMessage[] } | undefined;
+    // Under 25:1 (net 24x surcharge on ~1k suffix = 24k > ~1k * 4 = 4k), tc-r1 must NOT be masked!
+    expect(JSON.stringify(res?.messages)).not.toContain("Masked tool output");
   });
 });

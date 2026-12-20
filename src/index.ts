@@ -19,6 +19,7 @@ export {
   snapToAtomicBoundary,
 } from "./projector.js";
 export {
+  inferCacheWriteToReadRatio,
   type PiModelInfo,
   PiProviderAdapter,
   PiSummarizer,
