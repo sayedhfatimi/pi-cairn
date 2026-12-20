@@ -1,0 +1,488 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import {
+  type BudgetConfig,
+  type Clock,
+  ContextSession,
+  DEFAULT_BUDGET_CONFIG,
+  defaultClock,
+  type RequestProjection,
+  type SessionSnapshot,
+} from "@sayedhfatimi/cairn/core";
+import {
+  type AppendCustomEntryFn,
+  PiBranchSessionStore,
+  type PiSessionManagerLike,
+} from "./branch-store.js";
+import {
+  convertPiMessagesToTurns,
+  projectPiContext,
+  snapToAtomicBoundary,
+} from "./projector.js";
+import {
+  type PiModelInfo,
+  PiProviderAdapter,
+  PiSummarizer,
+} from "./provider-bridge.js";
+import {
+  DEFAULT_PI_CURSOR,
+  type PiCairnOptions,
+  type PiSessionCursor,
+} from "./types.js";
+
+/**
+ * Coordinates cairn's ContextSession over the active Pi session branch.
+ * Re-reads cleanly from Pi's session tree across `/resume`, `/fork`, `/clone`, `/tree`, and `/reload`.
+ */
+export class PiCairnManager {
+  private readonly store: PiBranchSessionStore;
+  private readonly summarizer: PiSummarizer;
+  private readonly clock: Clock;
+  private options: PiCairnOptions;
+  private getSessionManager: () => PiSessionManagerLike;
+  private activeModel: PiModelInfo = {};
+  private queue: Promise<void> = Promise.resolve();
+
+  private async serialized<T>(fn: () => Promise<T>): Promise<T> {
+    const prev = this.queue;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.queue = prev.then(() => gate);
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release?.();
+    }
+  }
+
+  constructor(params: {
+    readonly getSessionManager: () => PiSessionManagerLike;
+    readonly appendEntry: AppendCustomEntryFn;
+    readonly options?: PiCairnOptions;
+    readonly clock?: Clock;
+  }) {
+    this.getSessionManager = params.getSessionManager;
+    this.options = params.options ?? {};
+    this.clock = params.clock ?? defaultClock;
+    this.store = new PiBranchSessionStore(
+      () => this.getSessionManager(),
+      params.appendEntry,
+    );
+    this.summarizer = new PiSummarizer();
+  }
+
+  updateContext(
+    getSessionManager: () => PiSessionManagerLike,
+    options?: PiCairnOptions,
+    model?: PiModelInfo,
+  ): void {
+    this.getSessionManager = getSessionManager;
+    if (options !== undefined) {
+      this.options = options;
+    }
+    if (model !== undefined) {
+      this.activeModel = model;
+    }
+  }
+
+  getOptions(): PiCairnOptions {
+    return this.options;
+  }
+
+  hasActiveState(): boolean {
+    return this.store.hasActiveEvents();
+  }
+
+  private resolveModelId(model?: PiModelInfo): string {
+    const info = model ?? this.activeModel;
+    const provider = info.provider ?? "pi";
+    const id = info.id ?? "default";
+    return `${provider}/${id}`;
+  }
+
+  private buildProvider(model?: PiModelInfo): PiProviderAdapter {
+    const info = model ?? this.activeModel;
+    const modelId = this.resolveModelId(info);
+    const maxContextWindow =
+      typeof info.contextWindow === "number" &&
+      Number.isFinite(info.contextWindow) &&
+      info.contextWindow > 0
+        ? info.contextWindow
+        : (this.options.defaultContextWindow ?? 200_000);
+    return new PiProviderAdapter({
+      modelId,
+      maxContextWindow,
+      cacheTTLMs: this.options.defaultCacheTTLMs ?? 5 * 60 * 1_000,
+    });
+  }
+
+  private buildBudget(): BudgetConfig {
+    return {
+      ...DEFAULT_BUDGET_CONFIG,
+      ...this.options.budget,
+    };
+  }
+
+  async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return this.serialized(fn);
+  }
+
+  async getOrOpen(
+    model?: PiModelInfo,
+  ): Promise<ContextSession<RequestProjection>> {
+    if (model !== undefined) {
+      this.activeModel = model;
+    }
+    const sessionId = this.store.resolveActiveCairnSessionId();
+    const provider = this.buildProvider(model);
+    const exists = await this.store.exists(sessionId);
+
+    if (exists) {
+      const session = await ContextSession.resume({
+        sessionId,
+        store: this.store,
+        provider,
+        summarizer: this.summarizer,
+        clock: this.clock,
+      });
+      if (
+        session.state.lastModelId !== undefined &&
+        session.state.lastModelId !== provider.modelId
+      ) {
+        return session.switchProvider(provider);
+      }
+      return session;
+    }
+
+    return ContextSession.open({
+      sessionId,
+      store: this.store,
+      provider,
+      summarizer: this.summarizer,
+      clock: this.clock,
+      budget: this.buildBudget(),
+      approvalMode: this.options.approvalMode ?? "strict",
+      coldCacheMode: this.options.coldCacheMode ?? "advisory",
+    });
+  }
+
+  async loadCursor(): Promise<PiSessionCursor> {
+    return this.store.loadCursor();
+  }
+
+  async saveCursor(cursor: PiSessionCursor): Promise<void> {
+    const sessionId = this.store.resolveActiveCairnSessionId();
+    await this.store.saveCursor(sessionId, cursor);
+  }
+
+  /**
+   * Synchronizes any unsynced Pi branch messages into cairn BEFORE closing the active task,
+   * so Task N's final assistant reply is archived verbatim for lossless `cairn_restore`,
+   * then closes the task and advances `activeTaskStartIndex` cleanly.
+   */
+  async closeAndAdvanceTask(params: {
+    readonly outcome: "completed" | "abandoned";
+    readonly stubLine: string;
+    readonly model?: PiModelInfo;
+    readonly nowMs?: number;
+  }): Promise<{
+    readonly stubId: string;
+    readonly archiveRef: string;
+    readonly promotedCount: number;
+    readonly nextTaskId: string;
+    readonly prunedMessageCount: number;
+  }> {
+    const nowMs = params.nowMs ?? Date.now();
+    const session = await this.getOrOpen(params.model);
+    const cursor = await this.loadCursor();
+
+    // Read the exact current branch messages from Pi's SessionManager so the final
+    // assistant reply of Task N is included in Task N's archive before closing.
+    // Pi's `context` hook filters out `role === "system"` before invoking extensions,
+    // so we MUST apply the exact same filter here to keep cursor indices aligned.
+    let branchMessages: readonly AgentMessage[] = [];
+    try {
+      branchMessages = this.getSessionManager()
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    } catch {
+      branchMessages = [];
+    }
+
+    let syncedCount = Math.min(
+      cursor.syncedMessageCount,
+      branchMessages.length,
+    );
+    if (branchMessages.length > syncedCount) {
+      const { turns, nextSyncedCount } = convertPiMessagesToTurns(
+        branchMessages,
+        syncedCount,
+        nowMs,
+        session.state.turns.size,
+      );
+      for (const turn of turns) {
+        if (turn.kind === "assistant_turn") {
+          await session.recordResponse(turn);
+        } else {
+          await session.recordTurn(turn);
+        }
+      }
+      syncedCount = nextSyncedCount;
+    }
+
+    const closed = await session.closeTask({
+      outcome: params.outcome,
+      stubLine: params.stubLine,
+    });
+    const stub = session.state.stubs.get(closed.stubId);
+    const nextTaskId = await session.startTask(
+      `Task ${session.state.stubs.size + 1}`,
+    );
+
+    const knownCount = Math.max(
+      branchMessages.length,
+      cursor.lastObservedMessageCount,
+    );
+    const nextStart =
+      branchMessages.length > 0
+        ? snapToAtomicBoundary(branchMessages, branchMessages.length)
+        : knownCount;
+
+    await this.saveCursor({
+      ...cursor,
+      activeTaskStartIndex: nextStart,
+      syncedMessageCount: syncedCount,
+      lastObservedMessageCount: knownCount,
+      pendingBoundaryAdvance: branchMessages.length === 0 && knownCount > 0,
+    });
+
+    const sessionId = this.store.resolveActiveCairnSessionId();
+    return {
+      stubId: closed.stubId,
+      archiveRef: stub?.archiveRefs[0] ?? `cairn://${sessionId}`,
+      promotedCount: closed.promotedPinIds.length,
+      nextTaskId,
+      prunedMessageCount: nextStart,
+    };
+  }
+
+  async projectContext(params: {
+    readonly messages: readonly AgentMessage[];
+    readonly systemPromptText: string;
+    readonly model?: PiModelInfo;
+    readonly nowMs?: number;
+  }) {
+    if (params.model !== undefined) {
+      this.activeModel = params.model;
+    }
+
+    // Zero-harm fast path: if no cairn events exist on this branch yet AND Zone 4 isn't
+    // near compactionThreshold, avoid writing any cairn entries on idle sessions.
+    if (!this.hasActiveState()) {
+      const threshold =
+        this.options.budget?.compactionThreshold ??
+        DEFAULT_BUDGET_CONFIG.compactionThreshold;
+      const approxTokens = params.messages.reduce(
+        (acc, m) => acc + JSON.stringify(m).length / 4,
+        0,
+      );
+      if (this.options.autoMask === false || approxTokens < threshold) {
+        return {
+          modified: false,
+          cursor: {
+            ...DEFAULT_PI_CURSOR,
+            lastObservedMessageCount: params.messages.length,
+          },
+          prunedCount: 0,
+          maskedCount: 0,
+          zone23Injected: false,
+          prefixFingerprint: null,
+        };
+      }
+    }
+
+    const session = await this.getOrOpen(params.model);
+    const cursor = await this.loadCursor();
+    const modelKey = this.resolveModelId(params.model);
+
+    const result = await projectPiContext({
+      session,
+      cursor,
+      messages: params.messages,
+      systemPromptText: params.systemPromptText,
+      modelKey,
+      options: this.options,
+      nowMs: params.nowMs,
+    });
+
+    if (
+      result.cursor.activeTaskStartIndex !== cursor.activeTaskStartIndex ||
+      result.cursor.syncedMessageCount !== cursor.syncedMessageCount ||
+      result.cursor.pendingBoundaryAdvance !== cursor.pendingBoundaryAdvance ||
+      result.cursor.acknowledgeNextColdCache !== cursor.acknowledgeNextColdCache
+    ) {
+      await this.saveCursor(result.cursor);
+    }
+
+    return result;
+  }
+
+  async inspect(model?: PiModelInfo): Promise<{
+    readonly snapshot: SessionSnapshot;
+    readonly cursor: PiSessionCursor;
+  }> {
+    const session = await this.getOrOpen(model);
+    const cursor = await this.loadCursor();
+    return {
+      snapshot: session.inspect(),
+      cursor,
+    };
+  }
+
+  async acknowledgeNextColdCache(): Promise<void> {
+    const cursor = await this.loadCursor();
+    await this.saveCursor({
+      ...cursor,
+      acknowledgeNextColdCache: true,
+    });
+  }
+
+  async onPiCompacted(): Promise<void> {
+    if (!this.hasActiveState()) return;
+    const cursor = await this.loadCursor();
+    await this.saveCursor({
+      ...cursor,
+      activeTaskStartIndex: 0,
+      syncedMessageCount: 0,
+      lastObservedMessageCount: 0,
+      pendingBoundaryAdvance: false,
+    });
+  }
+
+  async resetSession(nowMs = Date.now()): Promise<void> {
+    await this.store.reset(nowMs);
+  }
+}
+
+/** Concise one-line TUI footer status string (returns undefined when cairn is inactive). */
+export function formatStatusBar(
+  snapshot: SessionSnapshot,
+  cursor: PiSessionCursor,
+): string | undefined {
+  const totalPins =
+    snapshot.consolidatedPins.length + snapshot.inPlacePins.length;
+  const hasActivity =
+    snapshot.livingPlan !== null ||
+    totalPins > 0 ||
+    snapshot.activeLessons.length > 0 ||
+    snapshot.activeStubs.length > 0 ||
+    snapshot.pendingProposals.length > 0 ||
+    cursor.activeTaskStartIndex > 0;
+
+  if (!hasActivity) return undefined;
+
+  const parts: string[] = [`cairn:${snapshot.activeTask?.taskId ?? "idle"}`];
+  if (totalPins > 0) {
+    parts.push(`${totalPins}pin`);
+  }
+  if (snapshot.pendingProposals.length > 0) {
+    parts.push(`${snapshot.pendingProposals.length}prop`);
+  }
+  if (cursor.activeTaskStartIndex > 0) {
+    parts.push(`${cursor.activeTaskStartIndex}pruned`);
+  }
+  return parts.join(" ");
+}
+
+/** Formats cairn's authoritative Zones 2–3 as preservation instructions for Pi compaction. */
+export function formatCompactionPreservation(
+  snapshot: SessionSnapshot,
+): string | undefined {
+  const sections: string[] = [];
+  if (snapshot.livingPlan !== null) {
+    sections.push(
+      `Living Plan (rev ${snapshot.livingPlan.revision}):\n${snapshot.livingPlan.content}`,
+    );
+  }
+  const allPins = [...snapshot.consolidatedPins, ...snapshot.inPlacePins];
+  if (allPins.length > 0) {
+    sections.push(
+      "Authoritative Pins (preserve verbatim):\n" +
+        allPins.map((p) => `- [${p.pinId}] ${p.content}`).join("\n"),
+    );
+  }
+  if (snapshot.activeLessons.length > 0) {
+    sections.push(
+      "Lessons:\n" +
+        snapshot.activeLessons
+          .map((l) => `- [${l.lessonId}] ${l.content}`)
+          .join("\n"),
+    );
+  }
+  if (snapshot.activeStubs.length > 0) {
+    sections.push(
+      "Archived Task Stubs:\n" +
+        snapshot.activeStubs
+          .map(
+            (s) =>
+              `- [${s.outcome}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
+          )
+          .join("\n"),
+    );
+  }
+  if (sections.length === 0) return undefined;
+  return `Preserve the following authoritative cairn state verbatim in the summary:\n\n${sections.join("\n\n")}`;
+}
+
+/** Renders a human-readable HUD snapshot for `/cairn inspect` and `cairn_inspect`. */
+export function formatInspection(
+  snapshot: SessionSnapshot,
+  cursor: PiSessionCursor,
+): string {
+  const lines: string[] = [
+    `cairn session: ${snapshot.sessionId ?? "unopened"} (events=${snapshot.eventCount}, mode=${snapshot.approvalMode}, coldCache=${snapshot.coldCacheMode})`,
+    `Active task: ${snapshot.activeTask?.taskId ?? "none"} (${snapshot.activeTask?.turnIds.length ?? 0} archived turns, Zone 4 pruned prefix=${cursor.activeTaskStartIndex} Pi msgs)`,
+    `Living Plan: ${snapshot.livingPlan ? `rev ${snapshot.livingPlan.revision} — ${snapshot.livingPlan.content.slice(0, 100)}` : "(none)"}`,
+    `Pins: ${snapshot.consolidatedPins.length} consolidated (Zone 3), ${snapshot.inPlacePins.length} in-place (Zone 4)`,
+    `Lessons: ${snapshot.activeLessons.length} | Task Stubs: ${snapshot.activeStubs.length} | Pending Proposals: ${snapshot.pendingProposals.length}`,
+    `Mask Batches: ${snapshot.maskBatchCount} | Compactions: ${snapshot.compactionCount} | Restored Spans: ${snapshot.restoredSpanCount}`,
+    `Prefix FP: ${snapshot.lastPrefixFingerprint ? snapshot.lastPrefixFingerprint.slice(0, 12) : "(none)"} | Model: ${snapshot.lastModelId ?? cursor.lastModelId ?? "unknown"}`,
+  ];
+
+  if (snapshot.consolidatedPins.length > 0) {
+    lines.push("Consolidated Pins (Zone 3):");
+    for (const p of snapshot.consolidatedPins) {
+      lines.push(`  - ${p.pinId}: ${p.content}`);
+    }
+  }
+  if (snapshot.inPlacePins.length > 0) {
+    lines.push(
+      "In-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):",
+    );
+    for (const p of snapshot.inPlacePins) {
+      lines.push(`  - ${p.pinId}: ${p.content}`);
+    }
+  }
+  if (snapshot.activeStubs.length > 0) {
+    lines.push("Archived Task Stubs:");
+    for (const stub of snapshot.activeStubs) {
+      lines.push(
+        `  - [${stub.outcome}] ${stub.summaryLine} (${stub.archiveRefs.join(", ")})`,
+      );
+    }
+  }
+  if (snapshot.pendingProposals.length > 0) {
+    lines.push(
+      "Pending Proposals (use /cairn approve <id> or /cairn reject <id>):",
+    );
+    for (const prop of snapshot.pendingProposals) {
+      lines.push(
+        `  - ${prop.proposalId} (${prop.kind}): ${prop.payload.content}`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+}

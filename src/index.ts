@@ -1,0 +1,47 @@
+import { createPiCairnExtension } from "./extension.js";
+
+export {
+  type AppendCustomEntryFn,
+  PiBranchSessionStore,
+  type PiSessionManagerLike,
+} from "./branch-store.js";
+export {
+  executeCairnCommand,
+  getCairnArgumentCompletions,
+} from "./commands.js";
+export { loadPiCairnOptions } from "./config.js";
+export { createPiCairnExtension } from "./extension.js";
+export {
+  convertPiMessagesToTurns,
+  type PiProjectionResult,
+  projectPiContext,
+  renderZones23,
+  snapToAtomicBoundary,
+} from "./projector.js";
+export {
+  type PiModelInfo,
+  PiProviderAdapter,
+  PiSummarizer,
+} from "./provider-bridge.js";
+export {
+  formatCompactionPreservation,
+  formatInspection,
+  formatStatusBar,
+  PiCairnManager,
+} from "./session-manager.js";
+export { registerCairnTools } from "./tools.js";
+export {
+  CAIRN_CURSOR_ENTRY_TYPE,
+  CAIRN_EVENT_ENTRY_TYPE,
+  CAIRN_RESET_ENTRY_TYPE,
+  type CairnCursorEntryData,
+  type CairnEventEntryData,
+  type CairnResetEntryData,
+  DEFAULT_PI_CURSOR,
+  type PiCairnOptions,
+  type PiSessionCursor,
+} from "./types.js";
+
+const piCairnExtension = createPiCairnExtension();
+
+export default piCairnExtension;
