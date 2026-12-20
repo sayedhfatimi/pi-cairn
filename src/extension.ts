@@ -11,7 +11,7 @@ import {
 import { loadPiCairnOptions } from "./config.js";
 import type { PiModelInfo } from "./provider-bridge.js";
 import { formatStatusBar, PiCairnManager } from "./session-manager.js";
-import { registerCairnTools } from "./tools.js";
+import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
 import type { PiCairnOptions } from "./types.js";
 
 const STATUS_KEY = "cairn";
@@ -87,15 +87,30 @@ export function createPiCairnExtension(
       }
     };
 
+    const syncControllerTools = async (
+      ctx: ExtensionContext,
+    ): Promise<void> => {
+      try {
+        const mode = await manager.runExclusive(() =>
+          manager.getEffectiveControllerMode(toModelInfo(ctx)),
+        );
+        syncActiveControllerTools(pi, mode);
+      } catch {
+        // Non-fatal tool activation sync error.
+      }
+    };
+
     // 1. Session lifecycle hooks (startup, reload, resume, fork, tree navigation, shutdown)
     pi.on("session_start", async (_event, ctx) => {
       activeSystemPrompt = "";
       syncContext(ctx, true);
+      await syncControllerTools(ctx);
       await refreshStatus(ctx);
     });
 
     pi.on("session_tree", async (_event, ctx) => {
       syncContext(ctx, false);
+      await syncControllerTools(ctx);
       await refreshStatus(ctx);
     });
 
@@ -178,6 +193,7 @@ export function createPiCairnExtension(
             args,
             toModelInfo(ctx),
           );
+          await syncControllerTools(ctx);
           await refreshStatus(ctx);
           if (ctx.hasUI) {
             ctx.ui.notify(output, "info");

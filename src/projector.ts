@@ -281,7 +281,7 @@ export function renderZones23(projection: RequestProjection): string {
         "### Active Pins (Authoritative Decisions — do not contradict)",
         ...z3.activePins.map(
           (pin) =>
-            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}) ${pin.content}`,
+            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${pin.authority === "model_autonomous" ? ", MODEL" : ""}) ${pin.content}`,
         ),
       );
     }
@@ -298,7 +298,7 @@ export function renderZones23(projection: RequestProjection): string {
         "### Completed / Archived Tasks (Restorable via cairn_restore)",
         ...z3.taskStubs.map(
           (stub) =>
-            `- [${stub.outcome}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
+            `- [${stub.outcome}${stub.authority === "model_autonomous" ? ", MODEL" : ""}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
         ),
       );
     }
@@ -334,7 +334,7 @@ function renderZones23FromSnapshot(snapshot: SessionSnapshot): string {
       "### Active Pins (Authoritative Decisions — do not contradict)",
       ...snapshot.consolidatedPins.map(
         (pin) =>
-          `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}) ${pin.content}`,
+          `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${pin.authority === "model_autonomous" ? ", MODEL" : ""}) ${pin.content}`,
       ),
     );
   }
@@ -351,7 +351,7 @@ function renderZones23FromSnapshot(snapshot: SessionSnapshot): string {
       "### Completed / Archived Tasks (Restorable via cairn_restore)",
       ...snapshot.activeStubs.map(
         (stub) =>
-          `- [${stub.outcome}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
+          `- [${stub.outcome}${stub.authority === "model_autonomous" ? ", MODEL" : ""}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
       ),
     );
   }
@@ -374,7 +374,12 @@ function collectActiveTaskMaskMap(
   for (const batch of state.maskBatches) {
     if (batch.taskId !== state.activeTaskId) continue;
     for (const target of batch.targets) {
-      map.set(target.toolCallId, target.placeholder);
+      if (
+        target.targetKind !== "user_turn" &&
+        target.toolCallId !== undefined
+      ) {
+        map.set(target.toolCallId, target.placeholder);
+      }
     }
   }
   return map;
@@ -392,8 +397,9 @@ function buildZone4Envelope(
   if (projection !== null) {
     for (const entry of projection.zone4WorkingMaterial) {
       if (entry.kind === "in_place_pin") {
+        const authTag = entry.authority === "model_autonomous" ? ", MODEL" : "";
         lines.push(
-          `[ACTIVE PIN (in-place, ${entry.pinId}, ${entry.pinKind})]: ${entry.content}`,
+          `[ACTIVE PIN (in-place, ${entry.pinId}, ${entry.pinKind}${authTag})]: ${entry.content}`,
         );
       } else if (entry.kind === "restored_span") {
         if (
@@ -419,8 +425,9 @@ function buildZone4Envelope(
         pin.placement === "in-place" &&
         pin.createdTaskId === state.activeTaskId
       ) {
+        const authTag = pin.authority === "model_autonomous" ? ", MODEL" : "";
         lines.push(
-          `[ACTIVE PIN (in-place, ${pin.pinId}, ${pin.kind})]: ${pin.content}`,
+          `[ACTIVE PIN (in-place, ${pin.pinId}, ${pin.kind}${authTag})]: ${pin.content}`,
         );
       }
     }
@@ -852,6 +859,15 @@ export async function projectPiContext(params: {
     projectedMessages = prependLeadingContext(
       projectedMessages,
       zone23Text,
+      nowMs,
+    );
+  } else if (
+    projectedMessages.length > 0 &&
+    projectedMessages[0]?.role === "assistant"
+  ) {
+    projectedMessages = prependLeadingContext(
+      projectedMessages,
+      "[Task boundary — previous task archived to Zone 3]",
       nowMs,
     );
   }

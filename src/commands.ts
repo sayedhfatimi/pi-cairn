@@ -5,6 +5,7 @@ import {
   asPinId,
   asProposalId,
   type ColdCacheMode,
+  type ControllerMode,
   parseArchiveRef,
 } from "@sayedhfatimi/cairn/core";
 import type { PiModelInfo } from "./provider-bridge.js";
@@ -52,6 +53,11 @@ const SUBCOMMANDS: readonly {
     description: "Set epistemic approval mode (strict | provisional)",
   },
   {
+    name: "controller",
+    description:
+      "Set controller authority mode (human | reversible | autonomous)",
+  },
+  {
     name: "cold-cache",
     description: "Set cold-cache resume guardrail (advisory | confirm)",
   },
@@ -77,6 +83,7 @@ const HELP_TEXT = [
   "  /cairn reject <proposalId>         Reject a pending model proposal",
   "  /cairn mask                        Run Stage-1 deterministic batch masking on older tool outputs",
   "  /cairn mode <strict|provisional>   Set epistemic approval mode",
+  "  /cairn controller <human|reversible|autonomous> Set controller authority mode",
   "  /cairn cold-cache <advisory|confirm> Set cold-cache resume guardrail mode",
   "  /cairn ack                         Acknowledge a cold-cache confirmation guardrail",
   "  /cairn reset                       Clear cairn state for this Pi branch",
@@ -97,6 +104,14 @@ export function getCairnArgumentCompletions(
       );
       return modes.length > 0
         ? modes.map((m) => ({ value: `mode ${m}`, label: m }))
+        : null;
+    }
+    if (sub === "controller") {
+      const modes = ["human", "reversible", "autonomous"].filter((m) =>
+        m.startsWith(argPrefix),
+      );
+      return modes.length > 0
+        ? modes.map((m) => ({ value: `controller ${m}`, label: m }))
         : null;
     }
     if (sub === "cold-cache") {
@@ -263,6 +278,15 @@ async function executeCairnCommandInner(
     const session = await manager.getOrOpen(model);
     await session.setApprovalMode(rest as ApprovalMode);
     return `Approval mode set to "${rest}".`;
+  }
+
+  if (sub === "controller") {
+    if (rest !== "human" && rest !== "reversible" && rest !== "autonomous") {
+      return "Usage: /cairn controller <human|reversible|autonomous>";
+    }
+    const session = await manager.getOrOpen(model);
+    await session.setControllerMode(rest as ControllerMode);
+    return `Controller mode set to "${rest}".`;
   }
 
   if (sub === "cold-cache") {

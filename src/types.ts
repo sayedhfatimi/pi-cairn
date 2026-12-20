@@ -3,12 +3,15 @@ import type {
   BudgetConfig,
   CanonicalEvent,
   ColdCacheMode,
+  ControllerMode,
   SessionId,
 } from "@sayedhfatimi/cairn/core";
 
 export interface PiCairnOptions {
   /** Epistemic approval mode for model-proposed pins/lessons/plan updates. Default: "strict". */
   readonly approvalMode?: ApprovalMode;
+  /** Controller authority mode ("human" | "reversible" | "autonomous"). Default: "human". */
+  readonly controllerMode?: ControllerMode;
   /** Cold-cache guardrail mode when resuming after idle > cacheTTL. Default: "advisory". */
   readonly coldCacheMode?: ColdCacheMode;
   /** Automatically run Stage-1 deterministic masking when Zone 4 exceeds compactionThreshold. Default: true. */

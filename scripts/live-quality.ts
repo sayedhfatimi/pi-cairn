@@ -31,6 +31,24 @@ function parseArg(prefix: string): string | undefined {
 
 const OUT_PATH = parseArg("--out=");
 const KEEP_TMP = process.argv.includes("--keep-tmp");
+
+type QualityMode = "stock" | "cairn" | "autonomous";
+
+function resolveModes(): QualityMode[] {
+  const explicit = parseArg("--modes=");
+  if (!explicit) return ["stock", "cairn"];
+  const valid = new Set<QualityMode>(["stock", "cairn", "autonomous"]);
+  const parsed = explicit
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m): m is QualityMode => valid.has(m as QualityMode));
+  return parsed.length > 0 ? parsed : ["stock", "cairn"];
+}
+
+const MODES = resolveModes();
+
+const AUTONOMOUS_BOUNDARY_DIRECTIVE =
+  "\n\n[Autonomous context management: Before giving your final reply for this completed task, call `cairn_pin` for any durable cross-task contracts, invariants, or module exports you will need in later tasks, and then call `cairn_close_task` with a concise one-line stub summarizing what was completed so working context prunes cleanly for the next task.]";
 let activeCleanup: (() => Promise<void>) | null = null;
 let handlingSignal = false;
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
@@ -86,10 +104,11 @@ interface QualityTaskTelemetry {
   readonly totalTokens: SessionTokens;
   readonly cost: number;
   readonly durationMs: number;
+  readonly toolCallsObserved: readonly string[];
 }
 
 interface QualityModeReport {
-  readonly mode: "stock" | "cairn";
+  readonly mode: QualityMode;
   readonly model: string;
   readonly tasks: readonly QualityTaskTelemetry[];
   readonly finalTokens: SessionTokens;
@@ -97,20 +116,25 @@ interface QualityModeReport {
   readonly totalDurationMs: number;
   readonly stderrWarnings: readonly string[];
   readonly quality: QualityScorecard;
+  readonly finalInspection?: string;
 }
 
 interface QualityComparison {
   readonly model: string;
-  readonly stock: QualityModeReport;
-  readonly cairn: QualityModeReport;
-  readonly inputReductionPct: number;
-  readonly costReductionPct: number;
-  readonly qualityDelta: number;
+  readonly stock?: QualityModeReport;
+  readonly cairn?: QualityModeReport;
+  readonly autonomous?: QualityModeReport;
+  readonly inputReductionPct?: number;
+  readonly costReductionPct?: number;
+  readonly qualityDelta?: number;
+  readonly autonomousVsStockInputReductionPct?: number;
+  readonly autonomousVsStockCostReductionPct?: number;
+  readonly autonomousVsStockQualityDelta?: number;
 }
 
 async function runQualityMode(
   model: string,
-  mode: "stock" | "cairn",
+  mode: QualityMode,
 ): Promise<QualityModeReport> {
   const safeModel = model.replace(/[^a-zA-Z0-9._-]/g, "_");
   const root = path.join(
@@ -129,19 +153,20 @@ async function runQualityMode(
     harness: "pi",
   });
 
+  const usesCairn = mode === "cairn" || mode === "autonomous";
   const harness = PiRpcHarness.start({
     root,
     cwd: ws,
     modelSpec: model,
-    extensionEntry: mode === "cairn" ? EXTENSION_ENTRY : undefined,
-    cairnConfig:
-      mode === "cairn"
-        ? {
-            approvalMode: "strict",
-            coldCacheMode: "advisory",
-            autoMask: true,
-          }
-        : undefined,
+    extensionEntry: usesCairn ? EXTENSION_ENTRY : undefined,
+    cairnConfig: usesCairn
+      ? {
+          approvalMode: "strict",
+          controllerMode: mode === "autonomous" ? "autonomous" : "human",
+          coldCacheMode: "advisory",
+          autoMask: true,
+        }
+      : undefined,
   });
 
   const tasks: QualityTaskTelemetry[] = [];
@@ -171,7 +196,12 @@ async function runQualityMode(
         rmSync(path.join(ws, "logs"), { recursive: true, force: true });
       }
       console.error(`  [pi-quality/${model}/${mode}] ${t.id} ...`);
-      const res = await harness.prompt(t.prompt(mode), 240_000);
+      const basePrompt = t.prompt(usesCairn ? "cairn" : "stock");
+      const promptText =
+        mode === "autonomous" && t.closeStub !== undefined
+          ? `${basePrompt}${AUTONOMOUS_BOUNDARY_DIRECTIVE}`
+          : basePrompt;
+      const res = await harness.prompt(promptText, 240_000);
       const currTotal = totalInput(res.totalTokens);
       const stepInputDelta = currTotal - prevTotalInput;
       prevTotalInput = currTotal;
@@ -181,12 +211,18 @@ async function runQualityMode(
         totalTokens: res.totalTokens,
         cost: res.totalCost,
         durationMs: res.durationMs,
+        toolCallsObserved: res.toolCallsObserved,
       });
 
       if (mode === "cairn") {
         if (t.pinAfter) await harness.command(`/cairn pin ${t.pinAfter}`);
         if (t.closeStub) await harness.command(`/cairn close ${t.closeStub}`);
       }
+    }
+
+    let finalInspection: string | undefined;
+    if (usesCairn) {
+      finalInspection = await harness.command("/cairn inspect");
     }
 
     const totals = harness.getTotals();
@@ -210,6 +246,7 @@ async function runQualityMode(
       totalDurationMs,
       stderrWarnings: warnings,
       quality,
+      ...(finalInspection !== undefined ? { finalInspection } : {}),
     };
   } finally {
     await closeHarness();
@@ -224,20 +261,47 @@ const comparisons: QualityComparison[] = [];
 
 for (const model of MODELS) {
   console.error(`\n=== Pi Deterministic Quality Suite: ${model} ===`);
-  const stock = await runQualityMode(model, "stock");
-  const cairn = await runQualityMode(model, "cairn");
+  const reports: Partial<Record<QualityMode, QualityModeReport>> = {};
+  for (const mode of MODES) {
+    reports[mode] = await runQualityMode(model, mode);
+  }
+  const stock = reports.stock;
+  const cairn = reports.cairn;
+  const autonomous = reports.autonomous;
   comparisons.push({
     model,
-    stock,
-    cairn,
-    inputReductionPct: pctReduction(
-      totalInput(stock.finalTokens),
-      totalInput(cairn.finalTokens),
-    ),
-    costReductionPct: pctReduction(stock.finalCost, cairn.finalCost),
-    qualityDelta: Number(
-      (cairn.quality.totalScore - stock.quality.totalScore).toFixed(2),
-    ),
+    ...(stock ? { stock } : {}),
+    ...(cairn ? { cairn } : {}),
+    ...(autonomous ? { autonomous } : {}),
+    ...(stock && cairn
+      ? {
+          inputReductionPct: pctReduction(
+            totalInput(stock.finalTokens),
+            totalInput(cairn.finalTokens),
+          ),
+          costReductionPct: pctReduction(stock.finalCost, cairn.finalCost),
+          qualityDelta: Number(
+            (cairn.quality.totalScore - stock.quality.totalScore).toFixed(2),
+          ),
+        }
+      : {}),
+    ...(stock && autonomous
+      ? {
+          autonomousVsStockInputReductionPct: pctReduction(
+            totalInput(stock.finalTokens),
+            totalInput(autonomous.finalTokens),
+          ),
+          autonomousVsStockCostReductionPct: pctReduction(
+            stock.finalCost,
+            autonomous.finalCost,
+          ),
+          autonomousVsStockQualityDelta: Number(
+            (autonomous.quality.totalScore - stock.quality.totalScore).toFixed(
+              2,
+            ),
+          ),
+        }
+      : {}),
   });
 }
 
@@ -263,7 +327,10 @@ console.log(
 );
 console.log("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
 for (const c of comparisons) {
-  for (const r of [c.stock, c.cairn]) {
+  const ordered = [c.stock, c.cairn, c.autonomous].filter(
+    (r): r is QualityModeReport => r !== undefined,
+  );
+  for (const r of ordered) {
     const d = r.quality.dimensions;
     console.log(
       `| \`${r.model}\` | ${r.mode} | **${r.quality.totalScore.toFixed(2)}** | ${d.D1_functional.points.toFixed(1)} | ${d.D2_contradiction_v3.points.toFixed(1)} | ${d.D3_archaeology.points.toFixed(1)} | ${d.D4_compat.points.toFixed(1)} | ${d.D5_static_arch.points.toFixed(1)} | ${d.D6_property_fuzz.points.toFixed(1)} | ${totalInput(r.finalTokens).toLocaleString("en-US")} | $${r.finalCost.toFixed(5)} |`,

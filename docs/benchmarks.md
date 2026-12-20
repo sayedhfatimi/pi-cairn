@@ -17,12 +17,15 @@ A 10-task adversarial Policy Engine & Feature-Flag benchmark graded by a **100-p
 
 ### Pre-Fix vs. Post-Fix Results (`anthropic/claude-sonnet-5-5`, 25:1 Cache-Write Pricing)
 
-| Release Stage                                   | Quality Score | Stock Input | `cairn` Input |    Input Δ | Stock `cacheWrite` | `cairn` `cacheWrite` | Stock Cost | `cairn` Cost |     Cost Δ | Duration                    |
-| ----------------------------------------------- | ------------: | ----------: | ------------: | ---------: | -----------------: | -------------------: | ---------: | -----------: | ---------: | --------------------------- |
-| Pre-fix (`cairn@0.5.0` / `pi-cairn@0.2.0`)      |     100 / 100 |   3,080,612 |     1,062,648 |     −65.5% |            122,013 |              405,902 |   $0.92286 |     $1.41686 |     +53.5% | 245.4s → 244.1s             |
-| **Post-fix (`cairn@0.6.0` / `pi-cairn@0.3.0`)** | **100 / 100** |   2,719,090 |   **786,228** | **−71.1%** |            124,118 |          **144,782** |   $0.89705 | **$0.74912** | **−16.5%** | 225.0s → **220.7s (−1.9%)** |
+| Release Stage / Controller Mode (`anthropic/claude-sonnet-5-5`)        | Quality Score | Stock Input | `cairn` Input |    Input Δ | Stock `cacheWrite` | `cairn` `cacheWrite` | Stock Cost | `cairn` Cost |     Cost Δ | Duration                    |
+| ---------------------------------------------------------------------- | ------------: | ----------: | ------------: | ---------: | -----------------: | -------------------: | ---------: | -----------: | ---------: | --------------------------- |
+| Pre-fix (`cairn@0.5.0` / `pi-cairn@0.2.0`, harness `/cairn`)           |     100 / 100 |   3,080,612 |     1,062,648 |     −65.5% |            122,013 |              405,902 |   $0.92286 |     $1.41686 |     +53.5% | 245.4s → 244.1s             |
+| **Post-fix (`cairn@0.6.0` / `pi-cairn@0.3.0`, harness `/cairn`)**      | **100 / 100** |   2,719,090 |       786,228 | **−71.1%** |            124,118 |          **144,782** |   $0.89705 | **$0.74912** | **−16.5%** | 225.0s → **220.7s (−1.9%)** |
+| **Autonomous (`cairn@0.7.0` / `pi-cairn@0.4.0`, 0 `/cairn` commands)** | **100 / 100** |   2,719,090 |   **665,968** | **−75.5%** |            124,118 |              163,383 |   $0.89705 | **$0.80124** | **−10.7%** | 225.0s → 231.2s (+2.8%)     |
 
 Shipping economics-aware Stage-1 masking (`inferCacheWriteToReadRatio` + `Stage1CacheEconomics`) and pure read-only filtered `cairn_restore` (`session.readArchive()` with `query` / `maxChars`) cut `cairn` `cacheWrite` by **64.3%** (`405.9k → 144.8k`), delivering a **70.0-pp USD turnaround** with zero quality loss (**44/44 checks**).
+
+In `v0.4.0` **`autonomous` mode**, the harness sent **zero** `/cairn plan`, `/cairn pin`, `/cairn unpin`, or `/cairn close` commands — the model autonomously created 9 `[MODEL]` pins, closed 9 completed tasks (pruning 108 Pi messages down to ~3,138 working tokens at Task 10), and invoked `cairn_restore` twice in Task 9 to recover deleted-log incident markers, achieving **100.00 / 100** quality (44/44 checks, 440 fuzz trials, 0 warnings), **−75.5% input tokens**, and **−10.7% USD cost** vs. stock (`PI_CAIRN_LIVE_TEST=1 bun run live:quality --modes=autonomous`).
 
 ---
 

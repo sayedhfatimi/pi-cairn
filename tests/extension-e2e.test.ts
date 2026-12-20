@@ -92,6 +92,23 @@ describe("pi-cairn end-to-end extension host", () => {
 
     expect(host.commands.has("cairn")).toBe(true);
     expect([...host.tools.keys()].sort()).toEqual([
+      "cairn_abandon_task",
+      "cairn_close_task",
+      "cairn_inspect",
+      "cairn_pin",
+      "cairn_propose_lesson",
+      "cairn_propose_pin",
+      "cairn_propose_plan_update",
+      "cairn_restore",
+      "cairn_supersede_pin",
+      "cairn_unpin",
+    ]);
+    // Zero-harm default: only the 5 base tools are default-active in "human" mode
+    const defaultActiveTools = [...host.tools.values()]
+      .filter((t) => t.defaultActive !== false)
+      .map((t) => t.name)
+      .sort();
+    expect(defaultActiveTools).toEqual([
       "cairn_inspect",
       "cairn_propose_lesson",
       "cairn_propose_pin",

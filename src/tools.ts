@@ -5,6 +5,8 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import {
   type ArchiveRef,
+  asPinId,
+  type ControllerMode,
   parseArchiveRef,
   type RestoreOptions,
 } from "@sayedhfatimi/cairn/core";
@@ -13,6 +15,74 @@ import type { PiModelInfo } from "./provider-bridge.js";
 import { formatInspection, type PiCairnManager } from "./session-manager.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
+
+export const REVERSIBLE_CAIRN_TOOLS = [
+  "cairn_close_task",
+  "cairn_abandon_task",
+] as const;
+
+export const AUTONOMOUS_ONLY_CAIRN_TOOLS = [
+  "cairn_pin",
+  "cairn_unpin",
+  "cairn_supersede_pin",
+] as const;
+
+export const ALL_CONTROLLER_CAIRN_TOOLS: readonly string[] = [
+  ...REVERSIBLE_CAIRN_TOOLS,
+  ...AUTONOMOUS_ONLY_CAIRN_TOOLS,
+];
+
+const CONTROLLER_TOOL_SET = new Set<string>(ALL_CONTROLLER_CAIRN_TOOLS);
+
+/** Returns the autonomous cairn tool names permitted for the given controllerMode. */
+export function getAllowedControllerTools(
+  mode: ControllerMode,
+): readonly string[] {
+  if (mode === "autonomous") {
+    return ALL_CONTROLLER_CAIRN_TOOLS;
+  }
+  if (mode === "reversible") {
+    return REVERSIBLE_CAIRN_TOOLS;
+  }
+  return [];
+}
+
+/**
+ * Synchronizes Pi's active tool list for cairn's controller-gated tools while leaving
+ * all non-cairn tools and base cairn tools untouched. Keeps Zone 1 tool schemas 100%
+ * unchanged in default `"human"` mode.
+ */
+export function syncActiveControllerTools(
+  pi: ExtensionAPI,
+  mode: ControllerMode,
+): void {
+  if (
+    typeof pi.getActiveTools !== "function" ||
+    typeof pi.setActiveTools !== "function"
+  ) {
+    return;
+  }
+  const allowed = getAllowedControllerTools(mode);
+  const allowedSet = new Set<string>(allowed);
+  const current = pi.getActiveTools();
+  const next = current.filter(
+    (name) => !CONTROLLER_TOOL_SET.has(name) || allowedSet.has(name),
+  );
+  const nextSet = new Set(next);
+  for (const name of allowed) {
+    if (!nextSet.has(name)) {
+      next.push(name);
+      nextSet.add(name);
+    }
+  }
+  if (
+    next.length === current.length &&
+    next.every((name, idx) => name === current[idx])
+  ) {
+    return;
+  }
+  pi.setActiveTools(next);
+}
 
 function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
   if (ctx.model === undefined) return undefined;
@@ -24,11 +94,14 @@ function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
 }
 
 /**
- * Registers cairn's 5 model-callable tools on Pi's ExtensionAPI.
+ * Registers cairn's model-callable tools on Pi's ExtensionAPI.
  *
- * Epistemic authority invariant: every write tool callable by the model creates a
- * `derived` proposal (never silently promoting to authoritative Zone 2/3 state).
- * Only human or orchestrator `/cairn approve <proposalId>` commands promote proposals.
+ * - Base tools (always active): `cairn_inspect`, `cairn_restore`, `cairn_propose_pin`,
+ *   `cairn_propose_lesson`, `cairn_propose_plan_update`.
+ * - Reversible-tier tools (`defaultActive: false`, enabled in `reversible` or `autonomous` mode):
+ *   `cairn_close_task`, `cairn_abandon_task`.
+ * - Autonomous-tier tools (`defaultActive: false`, enabled in `autonomous` mode only):
+ *   `cairn_pin`, `cairn_unpin`, `cairn_supersede_pin` (strictly scoped to `[MODEL]` pins).
  */
 export function registerCairnTools(
   pi: ExtensionAPI,
@@ -279,6 +352,304 @@ export function registerCairnTools(
         details: {
           archiveRef: rawRef,
           ...(restoreOptions.query ? { query: restoreOptions.query } : {}),
+        },
+      };
+    },
+  });
+
+  // --- Reversible-tier tools (defaultActive: false; enabled in "reversible" | "autonomous") ---
+
+  pi.registerTool({
+    name: "cairn_close_task",
+    label: "cairn close task",
+    defaultActive: false,
+    description:
+      "Close and archive the completed current task with a concise one-line stub, promoting any active in-place Pins to Zone 3 and pruning Zone 4 working context losslessly (restorable via cairn_restore). Requires controllerMode 'reversible' or 'autonomous'. Writes no project files.",
+    promptSnippet:
+      "Close completed task into a Zone 3 stub and prune Zone 4 losslessly",
+    parameters: Type.Object({
+      stubLine: Type.String({
+        description:
+          "Concise one-line summary of the completed task (decisions, files, key outcomes).",
+      }),
+    }),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const stubLine = params.stubLine.trim();
+      if (stubLine.length === 0) {
+        throw new Error("cairn_close_task: stubLine must not be empty.");
+      }
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const closed = await manager.runExclusive(async () => {
+        const mode = await manager.getEffectiveControllerMode(model);
+        if (mode !== "reversible" && mode !== "autonomous") {
+          throw new Error(
+            `cairn_close_task is disabled in controllerMode "${mode}". Enable with "/cairn controller reversible" or "/cairn controller autonomous".`,
+          );
+        }
+        return manager.closeAndAdvanceTask({
+          outcome: "completed",
+          stubLine,
+          actor: "model_autonomous",
+          model,
+        });
+      });
+      await refreshStatus(ctx);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Task completed (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.`,
+          },
+        ],
+        details: {
+          stubId: closed.stubId,
+          archiveRef: closed.archiveRef,
+          promotedCount: closed.promotedCount,
+          nextTaskId: closed.nextTaskId,
+          prunedMessageCount: closed.prunedMessageCount,
+        },
+      };
+    },
+  });
+
+  pi.registerTool({
+    name: "cairn_abandon_task",
+    label: "cairn abandon task",
+    defaultActive: false,
+    description:
+      "Abandon the current dead-end task with a concise one-line stub, archiving its transcript losslessly and resetting Zone 4. Requires controllerMode 'reversible' or 'autonomous'. Writes no project files.",
+    promptSnippet:
+      "Abandon dead-end task into a Zone 3 stub and reset Zone 4 losslessly",
+    parameters: Type.Object({
+      stubLine: Type.String({
+        description: "Concise one-line summary of why the task was abandoned.",
+      }),
+    }),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const stubLine = params.stubLine.trim();
+      if (stubLine.length === 0) {
+        throw new Error("cairn_abandon_task: stubLine must not be empty.");
+      }
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const closed = await manager.runExclusive(async () => {
+        const mode = await manager.getEffectiveControllerMode(model);
+        if (mode !== "reversible" && mode !== "autonomous") {
+          throw new Error(
+            `cairn_abandon_task is disabled in controllerMode "${mode}". Enable with "/cairn controller reversible" or "/cairn controller autonomous".`,
+          );
+        }
+        return manager.closeAndAdvanceTask({
+          outcome: "abandoned",
+          stubLine,
+          actor: "model_autonomous",
+          model,
+        });
+      });
+      await refreshStatus(ctx);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Task abandoned (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.`,
+          },
+        ],
+        details: {
+          stubId: closed.stubId,
+          archiveRef: closed.archiveRef,
+          promotedCount: closed.promotedCount,
+          nextTaskId: closed.nextTaskId,
+          prunedMessageCount: closed.prunedMessageCount,
+        },
+      };
+    },
+  });
+
+  // --- Autonomous-tier tools (defaultActive: false; enabled in "autonomous" only) ---
+
+  pi.registerTool({
+    name: "cairn_pin",
+    label: "cairn pin",
+    defaultActive: false,
+    description:
+      "Create an in-place [MODEL] Pin (settled finding, contract, or invariant) that stays in Zone 4 with zero prefix invalidation and promotes to Zone 3 on cairn_close_task. Requires controllerMode 'autonomous'. Cannot mutate human Pins. Writes no project files.",
+    promptSnippet: "Create an in-place [MODEL] Pin (autonomous mode)",
+    parameters: Type.Object({
+      content: Type.String({
+        description: "Concise settled decision, contract, or key finding.",
+      }),
+      kind: Type.Optional(
+        StringEnum(["verbatim", "distilled"] as const, {
+          description: "verbatim or distilled (default distilled).",
+        }),
+      ),
+    }),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const content = params.content.trim();
+      if (content.length === 0) {
+        throw new Error("cairn_pin: content must not be empty.");
+      }
+      const kind =
+        params.kind === "verbatim" || params.kind === "distilled"
+          ? params.kind
+          : "distilled";
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const pinId = await manager.runExclusive(async () => {
+        const mode = await manager.getEffectiveControllerMode(model);
+        if (mode !== "autonomous") {
+          throw new Error(
+            `cairn_pin requires controllerMode "autonomous" (current: "${mode}"). Enable with "/cairn controller autonomous" or use cairn_propose_pin.`,
+          );
+        }
+        const session = await manager.getOrOpen(model);
+        return session.pin({
+          kind,
+          content,
+          actor: "model_autonomous",
+        });
+      });
+      await refreshStatus(ctx);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Pinned ${pinId} [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).`,
+          },
+        ],
+        details: { pinId, kind, authority: "model_autonomous" },
+      };
+    },
+  });
+
+  pi.registerTool({
+    name: "cairn_unpin",
+    label: "cairn unpin",
+    defaultActive: false,
+    description:
+      "Unpin an existing [MODEL] Pin by pinId. Strictly cannot unpin human-authored Pins. Requires controllerMode 'autonomous'. Writes no project files.",
+    promptSnippet: "Unpin an existing [MODEL] Pin by ID (autonomous mode)",
+    parameters: Type.Object({
+      pinId: Type.String({
+        description: "ID of the [MODEL] Pin to unpin.",
+      }),
+      reason: Type.Optional(
+        Type.String({
+          description: "Short reason for unpinning.",
+        }),
+      ),
+    }),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const rawPinId = params.pinId.trim();
+      if (rawPinId.length === 0) {
+        throw new Error("cairn_unpin: pinId must not be empty.");
+      }
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      await manager.runExclusive(async () => {
+        const mode = await manager.getEffectiveControllerMode(model);
+        if (mode !== "autonomous") {
+          throw new Error(
+            `cairn_unpin requires controllerMode "autonomous" (current: "${mode}").`,
+          );
+        }
+        if (!manager.hasActiveState()) {
+          throw new Error("cairn_unpin: no active cairn state on this branch.");
+        }
+        const session = await manager.getOrOpen(model);
+        await session.unpin(
+          asPinId(rawPinId),
+          params.reason?.trim() || "Unpinned via cairn_unpin",
+          { actor: "model_autonomous" },
+        );
+      });
+      await refreshStatus(ctx);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Unpinned [MODEL] Pin ${rawPinId}.`,
+          },
+        ],
+        details: { pinId: rawPinId },
+      };
+    },
+  });
+
+  pi.registerTool({
+    name: "cairn_supersede_pin",
+    label: "cairn supersede pin",
+    defaultActive: false,
+    description:
+      "Replace an existing [MODEL] Pin with updated content. Strictly cannot supersede human-authored Pins. Requires controllerMode 'autonomous'. Writes no project files.",
+    promptSnippet: "Supersede an existing [MODEL] Pin (autonomous mode)",
+    parameters: Type.Object({
+      oldPinId: Type.String({
+        description: "ID of the [MODEL] Pin to supersede.",
+      }),
+      content: Type.String({
+        description: "Updated Pin content.",
+      }),
+      kind: Type.Optional(
+        StringEnum(["verbatim", "distilled"] as const, {
+          description: "verbatim or distilled (default distilled).",
+        }),
+      ),
+      reason: Type.Optional(
+        Type.String({
+          description: "Short reason for superseding.",
+        }),
+      ),
+    }),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const rawOldPinId = params.oldPinId.trim();
+      const content = params.content.trim();
+      if (rawOldPinId.length === 0) {
+        throw new Error("cairn_supersede_pin: oldPinId must not be empty.");
+      }
+      if (content.length === 0) {
+        throw new Error("cairn_supersede_pin: content must not be empty.");
+      }
+      const kind =
+        params.kind === "verbatim" || params.kind === "distilled"
+          ? params.kind
+          : "distilled";
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const newPinId = await manager.runExclusive(async () => {
+        const mode = await manager.getEffectiveControllerMode(model);
+        if (mode !== "autonomous") {
+          throw new Error(
+            `cairn_supersede_pin requires controllerMode "autonomous" (current: "${mode}").`,
+          );
+        }
+        if (!manager.hasActiveState()) {
+          throw new Error(
+            "cairn_supersede_pin: no active cairn state on this branch.",
+          );
+        }
+        const session = await manager.getOrOpen(model);
+        return session.supersedePin(asPinId(rawOldPinId), {
+          kind,
+          content,
+          reason: params.reason?.trim() || "Superseded via cairn_supersede_pin",
+          actor: "model_autonomous",
+        });
+      });
+      await refreshStatus(ctx);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Superseded [MODEL] Pin ${rawOldPinId} with ${newPinId} [MODEL].`,
+          },
+        ],
+        details: {
+          oldPinId: rawOldPinId,
+          newPinId,
+          kind,
+          authority: "model_autonomous",
         },
       };
     },

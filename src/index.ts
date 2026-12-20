@@ -30,7 +30,14 @@ export {
   formatStatusBar,
   PiCairnManager,
 } from "./session-manager.js";
-export { registerCairnTools } from "./tools.js";
+export {
+  ALL_CONTROLLER_CAIRN_TOOLS,
+  AUTONOMOUS_ONLY_CAIRN_TOOLS,
+  getAllowedControllerTools,
+  REVERSIBLE_CAIRN_TOOLS,
+  registerCairnTools,
+  syncActiveControllerTools,
+} from "./tools.js";
 export {
   CAIRN_CURSOR_ENTRY_TYPE,
   CAIRN_EVENT_ENTRY_TYPE,

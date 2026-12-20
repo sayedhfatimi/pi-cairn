@@ -31,6 +31,7 @@ Optional configuration lives in `~/.pi/agent/cairn.json` (global) or `.pi/cairn.
 ```json
 {
   "approvalMode": "strict",
+  "controllerMode": "human",
   "coldCacheMode": "advisory",
   "autoMask": true,
   "showStatus": true
@@ -86,7 +87,7 @@ Read the full **[User Guide & Configuration Reference (docs/usage.md)](docs/usag
 
 - **Branch-native persistence (`pi.appendEntry` + `ctx.sessionManager.getBranch()`):** Every `cairn` event and boundary cursor is persisted as an invisible custom entry directly on Pi's JSONL session tree — zero sidecar files, and native support for `/resume`, `/reload`, `/fork`, `/clone`, `/tree`, and `--no-session`.
 - **Universal Zone 1 cache-warmth (`pi.on("context")`):** Pi's leading `SystemMessage` (Zone 1: base system prompt + tool definitions) stays **100% immutable across `/cairn close`** on Anthropic, OpenAI, and Gemini alike. Zones 2–3 (Living Plan + Consolidated Survivors) are placed cleanly at the top of the active conversation, closed-task turns are pruned at atomic `toolCall`/`toolResult` boundaries (zero LLM summarization), oversized older `toolResult`s undergo deterministic Stage-1 batch masking with restorable `ArchiveRef` placeholders, and sessions not using `cairn` pass through untouched (zero-harm baseline).
-- **Native Pi UX:** `/cairn` slash command with TUI tab autocomplete (`getArgumentCompletions`), compact footer HUD (`ctx.ui.setStatus("cairn", ...)`), 5 model-callable tools (`cairn_inspect`, `cairn_propose_pin`, `cairn_propose_lesson`, `cairn_propose_plan_update`, `cairn_restore`), and `session_before_compact` / `session_compact` coordination.
+- **Native Pi UX & 3-tier controller modes:** `/cairn` slash command with TUI tab autocomplete (`getArgumentCompletions`), compact footer HUD (`ctx.ui.setStatus("cairn", ...)`), 5 core epistemic tools (`cairn_inspect`, `cairn_propose_pin`, `cairn_propose_lesson`, `cairn_propose_plan_update`, `cairn_restore`), and opt-in `controllerMode` (`"human"` default with zero extra Zone 1 tool-schema tokens, `"reversible"` adding `cairn_close_task` / `cairn_abandon_task`, or `"autonomous"` adding `[MODEL]`-tagged `cairn_pin` / `cairn_unpin` / `cairn_supersede_pin` with hard core protection against mutating human Pins), plus `session_before_compact` / `session_compact` coordination.
 
 ## Live Verified Benchmarks (`pi v1.10.0`)
 
@@ -96,9 +97,11 @@ Measured end-to-end on 2026-12-20 across **Anthropic (`claude-sonnet-5-5`), Open
 
 Zero-LLM-judge, 100-point hidden deterministic grader (44 checks, 440 seeded property-fuzz trials) covering superseding ADR contradictions (`v1 → v2 → v3`), 224 KB of noisy production logs, legacy refactor compatibility, and deleted-log archive archaeology via `cairn_restore`:
 
-| Model                         | Quality Score (Stock / `cairn`) | Stock Input | `cairn` Input | Input Savings | Stock Cost | `cairn` Cost | Cost Savings | Duration (Stock → `cairn`) |
-| ----------------------------- | ------------------------------: | ----------: | ------------: | ------------: | ---------: | -----------: | -----------: | -------------------------: |
-| `anthropic/claude-sonnet-5-5` |       100.0 / **100.0** (44/44) |   2,719,090 |       786,228 |     **71.1%** |   $0.89705 |     $0.74912 |    **16.5%** |        225.0s → **220.7s** |
+| Mode (`anthropic/claude-sonnet-5-5`)                                    |     Quality Score | Total Input | Input Savings | `cacheWrite` |   Total Cost | Cost Savings |   Duration |
+| ----------------------------------------------------------------------- | ----------------: | ----------: | ------------: | -----------: | -----------: | -----------: | ---------: |
+| Stock Pi (unpruned)                                                     |     100.0 (44/44) |   2,719,090 |             — |      124,118 |     $0.89705 |            — |     225.0s |
+| `cairn` (harness `/cairn` control, `v0.3.0`)                            | **100.0** (44/44) |     786,228 |     **71.1%** |      144,782 |     $0.74912 |    **16.5%** | **220.7s** |
+| **`cairn` (`controllerMode: "autonomous"`, 0 `/cairn` cmds, `v0.4.0`)** | **100.0** (44/44) | **665,968** |     **75.5%** |      163,383 | **$0.80124** |    **10.7%** |     231.2s |
 
 ### Benchmark B — 8-Task Real Coding Sprint (`read` → `edit` → `bun test`, `bun run live:sprint`)
 

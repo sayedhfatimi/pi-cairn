@@ -1,10 +1,16 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type {
+  AssistantMessage,
+  ToolResultMessage,
+} from "@earendil-works/pi-ai";
 import {
   type BudgetConfig,
   type Clock,
   ContextSession,
+  type ControllerMode,
   DEFAULT_BUDGET_CONFIG,
   defaultClock,
+  type EpistemicAuthority,
   type RequestProjection,
   type SessionSnapshot,
 } from "@sayedhfatimi/cairn/core";
@@ -99,6 +105,20 @@ export class PiCairnManager {
     return this.store.hasActiveEvents();
   }
 
+  /**
+   * Returns the effective controllerMode for the active Pi branch without opening
+   * or mutating storage on idle branches.
+   */
+  async getEffectiveControllerMode(
+    model?: PiModelInfo,
+  ): Promise<ControllerMode> {
+    if (!this.hasActiveState()) {
+      return this.options.controllerMode ?? "human";
+    }
+    const session = await this.getOrOpen(model);
+    return session.state.controllerMode;
+  }
+
   private resolveModelId(model?: PiModelInfo): string {
     const info = model ?? this.activeModel;
     const provider = info.provider ?? "pi";
@@ -162,6 +182,7 @@ export class PiCairnManager {
       clock: this.clock,
       budget: this.buildBudget(),
       approvalMode: this.options.approvalMode ?? "strict",
+      controllerMode: this.options.controllerMode ?? "human",
       coldCacheMode: this.options.coldCacheMode ?? "advisory",
       snapshotIntervalEvents: 10,
     });
@@ -184,6 +205,7 @@ export class PiCairnManager {
   async closeAndAdvanceTask(params: {
     readonly outcome: "completed" | "abandoned";
     readonly stubLine: string;
+    readonly actor?: EpistemicAuthority;
     readonly model?: PiModelInfo;
     readonly nowMs?: number;
   }): Promise<{
@@ -211,13 +233,52 @@ export class PiCairnManager {
       branchMessages = [];
     }
 
-    let syncedCount = Math.min(
-      cursor.syncedMessageCount,
-      branchMessages.length,
+    // Detect an in-flight assistant tool-call message at the tail (model-invoked close
+    // runs mid-turn before its toolResult is appended). When Pi executes multiple tool
+    // calls sequentially from a single assistant message, earlier tool calls' toolResults
+    // may already sit after that assistant message, so walk backward past trailing
+    // toolResult messages before checking for an unpaired toolCall.
+    let inFlightCallIndex: number | null = null;
+    if (params.actor === "model_autonomous" && branchMessages.length > 0) {
+      let tailIdx = branchMessages.length - 1;
+      const trailingResultIds = new Set<string>();
+      while (tailIdx >= 0 && branchMessages[tailIdx]?.role === "toolResult") {
+        const tr = branchMessages[tailIdx] as ToolResultMessage;
+        trailingResultIds.add(tr.toolCallId);
+        tailIdx -= 1;
+      }
+      const tailMsg = tailIdx >= 0 ? branchMessages[tailIdx] : undefined;
+      if (tailMsg !== undefined && tailMsg.role === "assistant") {
+        const hasUnpairedCall = (tailMsg as AssistantMessage).content.some(
+          (b) => b.type === "toolCall" && !trailingResultIds.has(b.id),
+        );
+        if (hasUnpairedCall) {
+          inFlightCallIndex = tailIdx;
+        }
+      }
+    }
+    const safePrevStart = snapToAtomicBoundary(
+      branchMessages,
+      Math.min(cursor.activeTaskStartIndex, branchMessages.length),
     );
-    if (branchMessages.length > syncedCount) {
+    const preservePrecedingUser =
+      inFlightCallIndex !== null &&
+      inFlightCallIndex > 0 &&
+      inFlightCallIndex - 1 > safePrevStart &&
+      branchMessages[inFlightCallIndex - 1]?.role === "user";
+    const syncEndIndex =
+      preservePrecedingUser && inFlightCallIndex !== null
+        ? inFlightCallIndex - 1
+        : (inFlightCallIndex ?? branchMessages.length);
+    const syncSlice =
+      syncEndIndex < branchMessages.length
+        ? branchMessages.slice(0, syncEndIndex)
+        : branchMessages;
+
+    let syncedCount = Math.min(cursor.syncedMessageCount, syncSlice.length);
+    if (syncSlice.length > syncedCount) {
       const { turns, nextSyncedCount } = convertPiMessagesToTurns(
-        branchMessages,
+        syncSlice,
         syncedCount,
         nowMs,
         session.state.turns.size,
@@ -235,6 +296,7 @@ export class PiCairnManager {
     const closed = await session.closeTask({
       outcome: params.outcome,
       stubLine: params.stubLine,
+      ...(params.actor !== undefined ? { actor: params.actor } : {}),
     });
     const stub = session.state.stubs.get(closed.stubId);
     const nextTaskId = await session.startTask(
@@ -247,15 +309,21 @@ export class PiCairnManager {
     );
     const nextStart =
       branchMessages.length > 0
-        ? snapToAtomicBoundary(branchMessages, branchMessages.length)
+        ? snapToAtomicBoundary(
+            branchMessages,
+            inFlightCallIndex !== null ? syncEndIndex : branchMessages.length,
+          )
         : knownCount;
 
     await this.saveCursor({
       ...cursor,
       activeTaskStartIndex: nextStart,
-      syncedMessageCount: syncedCount,
+      syncedMessageCount: Math.min(syncedCount, nextStart),
       lastObservedMessageCount: knownCount,
-      pendingBoundaryAdvance: branchMessages.length === 0 && knownCount > 0,
+      pendingBoundaryAdvance:
+        inFlightCallIndex === null &&
+        branchMessages.length === 0 &&
+        knownCount > 0,
     });
 
     const sessionId = this.store.resolveActiveCairnSessionId();
@@ -430,6 +498,7 @@ export function formatStatusBar(
     snapshot.activeLessons.length > 0 ||
     snapshot.activeStubs.length > 0 ||
     snapshot.pendingProposals.length > 0 ||
+    snapshot.controllerMode !== "human" ||
     cursor.activeTaskStartIndex > 0;
 
   if (!hasActivity) return undefined;
@@ -441,7 +510,13 @@ export function formatStatusBar(
       : rawTaskId.length > 14
         ? `T${snapshot.taskCount}`
         : rawTaskId;
-  const parts: string[] = [`cairn:${taskLabel}`];
+  const modeSuffix =
+    snapshot.controllerMode === "autonomous"
+      ? "[auto]"
+      : snapshot.controllerMode === "reversible"
+        ? "[rev]"
+        : "";
+  const parts: string[] = [`cairn${modeSuffix}:${taskLabel}`];
   if (totalPins > 0) {
     parts.push(`${totalPins}pin`);
   }
@@ -468,7 +543,12 @@ export function formatCompactionPreservation(
   if (allPins.length > 0) {
     sections.push(
       "Authoritative Pins (preserve verbatim):\n" +
-        allPins.map((p) => `- [${p.pinId}] ${p.content}`).join("\n"),
+        allPins
+          .map(
+            (p) =>
+              `- [${p.pinId}${p.authority === "model_autonomous" ? ", MODEL" : ""}] ${p.content}`,
+          )
+          .join("\n"),
     );
   }
   if (snapshot.activeLessons.length > 0) {
@@ -485,7 +565,7 @@ export function formatCompactionPreservation(
         snapshot.activeStubs
           .map(
             (s) =>
-              `- [${s.outcome}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
+              `- [${s.outcome}${s.authority === "model_autonomous" ? ", MODEL" : ""}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
           )
           .join("\n"),
     );
@@ -535,7 +615,7 @@ export function formatInspection(
         }`;
 
   const lines: string[] = [
-    `cairn session: ${snapshot.sessionId ?? "unopened"} (events=${snapshot.eventCount}, mode=${snapshot.approvalMode}, coldCache=${snapshot.coldCacheMode})`,
+    `cairn session: ${snapshot.sessionId ?? "unopened"} (events=${snapshot.eventCount}, mode=${snapshot.approvalMode}, controller=${snapshot.controllerMode}, coldCache=${snapshot.coldCacheMode})`,
     `Active task: ${snapshot.activeTask?.taskId ?? "none"} (${snapshot.activeTask?.turnIds.length ?? 0} archived turns, Zone 4 pruned prefix=${cursor.activeTaskStartIndex} Pi msgs)`,
     `Window & Cache: ~${snapshot.activeTaskEstimatedTokens} working tok (compaction threshold ${snapshot.budget.compactionThreshold}) | ${cacheStatus}`,
     `Living Plan: ${planPreview}`,
@@ -548,7 +628,8 @@ export function formatInspection(
   if (snapshot.consolidatedPins.length > 0) {
     lines.push("Consolidated Pins (Zone 3):");
     for (const p of snapshot.consolidatedPins) {
-      lines.push(`  - ${p.pinId}: ${p.content}`);
+      const tag = p.authority === "model_autonomous" ? " [MODEL]" : "";
+      lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
     }
   }
   if (snapshot.inPlacePins.length > 0) {
@@ -556,7 +637,8 @@ export function formatInspection(
       "In-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):",
     );
     for (const p of snapshot.inPlacePins) {
-      lines.push(`  - ${p.pinId}: ${p.content}`);
+      const tag = p.authority === "model_autonomous" ? " [MODEL]" : "";
+      lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
     }
   }
   if (snapshot.activeLessons.length > 0) {
@@ -568,8 +650,9 @@ export function formatInspection(
   if (snapshot.activeStubs.length > 0) {
     lines.push("Archived Task Stubs:");
     for (const stub of snapshot.activeStubs) {
+      const tag = stub.authority === "model_autonomous" ? ", MODEL" : "";
       lines.push(
-        `  - [${stub.outcome}] ${stub.summaryLine} (${stub.archiveRefs.join(", ")})`,
+        `  - [${stub.outcome}${tag}] ${stub.summaryLine} (${stub.archiveRefs.join(", ")})`,
       );
     }
   }

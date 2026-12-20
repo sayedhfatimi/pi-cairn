@@ -65,6 +65,7 @@ function parsePartialOptions(
   if (raw === undefined) return {};
   const result: {
     approvalMode?: "strict" | "provisional";
+    controllerMode?: "human" | "reversible" | "autonomous";
     coldCacheMode?: "advisory" | "confirm";
     autoMask?: boolean;
     defaultContextWindow?: number;
@@ -75,6 +76,13 @@ function parsePartialOptions(
 
   if (raw.approvalMode === "strict" || raw.approvalMode === "provisional") {
     result.approvalMode = raw.approvalMode;
+  }
+  if (
+    raw.controllerMode === "human" ||
+    raw.controllerMode === "reversible" ||
+    raw.controllerMode === "autonomous"
+  ) {
+    result.controllerMode = raw.controllerMode;
   }
   if (raw.coldCacheMode === "advisory" || raw.coldCacheMode === "confirm") {
     result.coldCacheMode = raw.coldCacheMode;

@@ -135,6 +135,19 @@ If a worker attempt fails verification (tests fail, wrong design, tool loop), se
 
 > **Reference implementation:** [`scripts/pi-rpc-harness.ts`](../scripts/pi-rpc-harness.ts) and [`scripts/live-coding-sprint.ts`](../scripts/live-coding-sprint.ts) demonstrate this exact automated RPC pattern end-to-end against a real local `pi` process across Anthropic, OpenAI, and Google Gemini.
 
+### Optional: Autonomous / Reversible Controller Modes (Opt-In)
+
+By default (`controllerMode: "human"`), only the human or external orchestrator closes tasks and promotes pins, and zero extra controller tool schemas are sent in Zone 1. If you want the model itself to manage task boundaries (or `[MODEL]` pins) without manual `/cairn` commands, opt in per session or in `cairn.json`:
+
+```text
+/cairn controller reversible   # exposes cairn_close_task & cairn_abandon_task (lossless/reversible only)
+/cairn controller autonomous   # also exposes cairn_pin, cairn_unpin, cairn_supersede_pin ([MODEL]-tagged)
+/cairn controller human        # restores default human-only control (zero extra tool schemas)
+```
+
+- **Human-pin protection:** Even in `"autonomous"` mode, core `cairn` strictly forbids `model_autonomous` from unpinning or superseding human-authored Pins (`/cairn pin` or `/cairn approve`). Model-authored pins and stubs are explicitly tagged `[MODEL]` in Zone 3, Zone 4, `/cairn inspect`, and compaction preservation.
+- **Footer HUD:** Displays `cairn[rev]:...` in `"reversible"` mode and `cairn[auto]:...` in `"autonomous"` mode.
+
 ### Optional: Provisional mode
 
 If you (or your orchestrator) want pending model proposals to be immediately visible to the worker as clearly marked `[PROVISIONAL — UNAPPROVED]` notes in Zone 4 before formal approval, switch modes:
@@ -164,36 +177,42 @@ Switch back to `"strict"` anytime with `/cairn mode strict`.
 
 ## Command Reference (`/cairn`)
 
-| Command                                 | Description                                                                                   |
-| --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/cairn` or `/cairn inspect`            | Show full session HUD (Living Plan, Pins, Lessons, Stubs, Proposals, pruned count, prefix FP) |
-| `/cairn help`                           | Print command summary                                                                         |
-| `/cairn plan <text>`                    | Create or update the Zone 2 Living Plan                                                       |
-| `/cairn pin <text>`                     | Record an authoritative verbatim Pin in-place in Zone 4 (promotes to Zone 3 on close)         |
-| `/cairn unpin <pinId>`                  | Deactivate an existing Pin                                                                    |
-| `/cairn lesson <text>`                  | Record a durable cross-task Lesson (enforces `budget.lessonsCap`)                             |
-| `/cairn close <stub>`                   | Zero-summarization task-boundary prune: promotes mid-task Pins to Zone 3, resets Zone 4       |
-| `/cairn abandon <stub>`                 | Mark the active task abandoned and reset Zone 4                                               |
-| `/cairn restore <cairn://...>`          | Restore an archived task, turn, or masked tool output into Zone 4                             |
-| `/cairn approve <proposalId>`           | Promote a pending model proposal to authoritative state                                       |
-| `/cairn reject <proposalId>`            | Reject a pending model proposal                                                               |
-| `/cairn mask`                           | Manually run Stage-1 deterministic batch masking on older large tool outputs                  |
-| `/cairn mode <strict\|provisional>`     | Switch epistemic approval mode                                                                |
-| `/cairn cold-cache <advisory\|confirm>` | Switch cold-cache resume guardrail mode                                                       |
-| `/cairn ack`                            | Acknowledge a cold-cache confirmation prompt for the next turn                                |
-| `/cairn reset`                          | Append a `cairn:reset` marker for the current Pi branch (leaves Pi history untouched)         |
+| Command                                             | Description                                                                                   |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/cairn` or `/cairn inspect`                        | Show full session HUD (Living Plan, Pins, Lessons, Stubs, Proposals, pruned count, prefix FP) |
+| `/cairn help`                                       | Print command summary                                                                         |
+| `/cairn plan <text>`                                | Create or update the Zone 2 Living Plan                                                       |
+| `/cairn pin <text>`                                 | Record an authoritative verbatim Pin in-place in Zone 4 (promotes to Zone 3 on close)         |
+| `/cairn unpin <pinId>`                              | Deactivate an existing Pin                                                                    |
+| `/cairn lesson <text>`                              | Record a durable cross-task Lesson (enforces `budget.lessonsCap`)                             |
+| `/cairn close <stub>`                               | Zero-summarization task-boundary prune: promotes mid-task Pins to Zone 3, resets Zone 4       |
+| `/cairn abandon <stub>`                             | Mark the active task abandoned and reset Zone 4                                               |
+| `/cairn restore <cairn://...>`                      | Restore an archived task, turn, or masked tool output into Zone 4                             |
+| `/cairn approve <proposalId>`                       | Promote a pending model proposal to authoritative state                                       |
+| `/cairn reject <proposalId>`                        | Reject a pending model proposal                                                               |
+| `/cairn mask`                                       | Manually run Stage-1 deterministic batch masking on older large tool outputs                  |
+| `/cairn mode <strict\|provisional>`                 | Switch epistemic approval mode                                                                |
+| `/cairn controller <human\|reversible\|autonomous>` | Switch opt-in controller authority mode (dynamically updates Pi's active tool list)           |
+| `/cairn cold-cache <advisory\|confirm>`             | Switch cold-cache resume guardrail mode                                                       |
+| `/cairn ack`                                        | Acknowledge a cold-cache confirmation prompt for the next turn                                |
+| `/cairn reset`                                      | Append a `cairn:reset` marker for the current Pi branch (leaves Pi history untouched)         |
 
 ## Model-Callable Tools
 
-`pi-cairn` registers five tools for the agent:
+`pi-cairn` registers five core tools by default (`controllerMode: "human"`), plus up to five opt-in controller tools dynamically toggled via Pi's `setActiveTools` (zero Zone 1 schema overhead when disabled):
 
-| Tool                        | Authority                           | Purpose                                                                                        |
-| --------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `cairn_inspect`             | Read-only                           | Inspect Living Plan, Pins, Lessons, archived Task Stubs (`ArchiveRef`s), and pending proposals |
-| `cairn_propose_pin`         | Derived (requires `/cairn approve`) | Suggest a settled decision or invariant to pin                                                 |
-| `cairn_propose_lesson`      | Derived (requires `/cairn approve`) | Suggest a cross-task engineering lesson                                                        |
-| `cairn_propose_plan_update` | Derived (requires `/cairn approve`) | Suggest a Living Plan revision                                                                 |
-| `cairn_restore`             | Read-only (Zone 4)                  | Restore verbatim archived task/turn/tool content by `ArchiveRef` without busting Zones 1–3     |
+| Tool                        | Mode Required                | Authority                           | Purpose                                                                                        |
+| --------------------------- | ---------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `cairn_inspect`             | Always active                | Read-only                           | Inspect Living Plan, Pins, Lessons, archived Task Stubs (`ArchiveRef`s), and pending proposals |
+| `cairn_propose_pin`         | Always active                | Derived (requires `/cairn approve`) | Suggest a settled decision or invariant to pin                                                 |
+| `cairn_propose_lesson`      | Always active                | Derived (requires `/cairn approve`) | Suggest a cross-task engineering lesson                                                        |
+| `cairn_propose_plan_update` | Always active                | Derived (requires `/cairn approve`) | Suggest a Living Plan revision                                                                 |
+| `cairn_restore`             | Always active                | Read-only (Zone 4)                  | Filtered, read-only lookup of archived task/turn/tool content by `ArchiveRef`                  |
+| `cairn_close_task`          | `reversible` or `autonomous` | `model_autonomous` (reversible)     | Close & archive completed task into a `[MODEL]` stub and prune Zone 4 losslessly               |
+| `cairn_abandon_task`        | `reversible` or `autonomous` | `model_autonomous` (reversible)     | Abandon dead-end task into a `[MODEL]` stub and reset Zone 4 losslessly                        |
+| `cairn_pin`                 | `autonomous` only            | `model_autonomous` (`[MODEL]`)      | Create an in-place `[MODEL]` Pin in Zone 4 (promotes to Zone 3 on task close)                  |
+| `cairn_unpin`               | `autonomous` only            | `model_autonomous` (`[MODEL]` only) | Unpin an existing `[MODEL]` Pin (strictly blocked on human Pins)                               |
+| `cairn_supersede_pin`       | `autonomous` only            | `model_autonomous` (`[MODEL]` only) | Replace an existing `[MODEL]` Pin (strictly blocked on human Pins)                             |
 
 ---
 
@@ -204,6 +223,7 @@ Place optional configuration in `~/.pi/agent/cairn.json` (or `$PI_CODING_AGENT_D
 ```json
 {
   "approvalMode": "strict",
+  "controllerMode": "human",
   "coldCacheMode": "advisory",
   "autoMask": true,
   "showStatus": true,
@@ -218,15 +238,16 @@ Place optional configuration in `~/.pi/agent/cairn.json` (or `$PI_CODING_AGENT_D
 }
 ```
 
-| Option                 | Default          | Description                                                                                                                                                                                                   |
-| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `approvalMode`         | `"strict"`       | `"strict"` hides pending model proposals from prompts until approved; `"provisional"` renders them in Zone 4 marked `[PROVISIONAL — UNAPPROVED]`                                                              |
-| `coldCacheMode`        | `"advisory"`     | `"advisory"` emits a non-blocking notice after `idle > cacheTTL`; `"confirm"` inserts a cold-cache confirmation notice in Zone 4 (preserving Zones 2–3, pins, and masks) until `/cairn ack` or `/cairn close` |
-| `autoMask`             | `true`           | Automatically run Stage-1 deterministic batch masking (never Stage-2 summarization) when Zone 4 exceeds `budget.compactionThreshold`                                                                          |
-| `showStatus`           | `true`           | Display compact status (`cairn:<task> <N>pin <M>pruned`) in Pi's TUI footer bar once active                                                                                                                   |
-| `defaultContextWindow` | `200000`         | Fallback context window budget (tokens) when the active model omits `contextWindow`                                                                                                                           |
-| `defaultCacheTTLMs`    | `300000`         | Provider prompt-cache TTL in ms (default 5 min) used for cold-cache detection                                                                                                                                 |
-| `budget`               | `cairn` defaults | Partial `BudgetConfig` overrides (`compactionThreshold`, `maskRecencyTurns`, `minMaskTargetTokens`, `minReclaimTokens`, `lessonsCap`, `pinsSoftCap`, `minWorkingHeadroom`, etc.)                              |
+| Option                 | Default          | Description                                                                                                                                                                                                                                                        |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `approvalMode`         | `"strict"`       | `"strict"` hides pending model proposals from prompts until approved; `"provisional"` renders them in Zone 4 marked `[PROVISIONAL — UNAPPROVED]`                                                                                                                   |
+| `controllerMode`       | `"human"`        | `"human"` exposes only the 5 core tools (zero extra Zone 1 tool schemas); `"reversible"` adds `cairn_close_task` & `cairn_abandon_task`; `"autonomous"` adds `[MODEL]`-tagged `cairn_pin` / `cairn_unpin` / `cairn_supersede_pin` (strictly protecting human Pins) |
+| `coldCacheMode`        | `"advisory"`     | `"advisory"` emits a non-blocking notice after `idle > cacheTTL`; `"confirm"` inserts a cold-cache confirmation notice in Zone 4 (preserving Zones 2–3, pins, and masks) until `/cairn ack` or `/cairn close`                                                      |
+| `autoMask`             | `true`           | Automatically run Stage-1 deterministic batch masking (never Stage-2 summarization) when Zone 4 exceeds `budget.compactionThreshold`                                                                                                                               |
+| `showStatus`           | `true`           | Display compact status (`cairn:<task> <N>pin <M>pruned`) in Pi's TUI footer bar once active                                                                                                                                                                        |
+| `defaultContextWindow` | `200000`         | Fallback context window budget (tokens) when the active model omits `contextWindow`                                                                                                                                                                                |
+| `defaultCacheTTLMs`    | `300000`         | Provider prompt-cache TTL in ms (default 5 min) used for cold-cache detection                                                                                                                                                                                      |
+| `budget`               | `cairn` defaults | Partial `BudgetConfig` overrides (`compactionThreshold`, `maskRecencyTurns`, `minMaskTargetTokens`, `minReclaimTokens`, `lessonsCap`, `pinsSoftCap`, `minWorkingHeadroom`, etc.)                                                                                   |
 
 ---
 

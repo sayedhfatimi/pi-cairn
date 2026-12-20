@@ -50,7 +50,7 @@
     "check": "biome check . && bun run typecheck && bun test"
   },
   "dependencies": {
-    "@sayedhfatimi/cairn": "^0.6.0"
+    "@sayedhfatimi/cairn": "^0.7.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-agent-core": "*",
