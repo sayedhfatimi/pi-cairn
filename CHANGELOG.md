@@ -2,6 +2,20 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.4.0 - 2026-12-20
+
+### Features
+
+- **Upgraded to `@sayedhfatimi/cairn@^0.7.0` with 3-tier opt-in `controllerMode` (`src/types.ts`, `src/config.ts`, `src/tools.ts`, `src/commands.ts`, `src/extension.ts`, `src/session-manager.ts`, `src/projector.ts`):**
+  - Added `controllerMode?: "human" | "reversible" | "autonomous"` (default `"human"`) in `cairn.json`, `PiCairnOptions`, and `/cairn controller <human|reversible|autonomous>` (with TUI tab completion and footer HUD tags `cairn[rev]:` / `cairn[auto]:`).
+  - Registered `cairn_close_task` and `cairn_abandon_task` (`reversible` + `autonomous`) and `cairn_pin`, `cairn_unpin`, `cairn_supersede_pin` (`autonomous` only) with `defaultActive: false` and dynamic `pi.setActiveTools()` synchronization so `"human"` mode adds **zero** Zone 1 tool-schema tokens and enforces explicit mode allowlists at execution time.
+  - Preserved mid-turn atomic `toolCall`/`toolResult` pairing during model-invoked `cairn_close_task` — including Pi's sequential multi-tool turns where earlier tool results (e.g. `cairn_pin`) already sit behind the in-flight assistant turn — while also preserving a fresh Task N+1 user prompt when the model closes as its first action.
+  - Rendered `[MODEL]` provenance tags consistently across Zone 3 survivors, Zone 4 in-place pins, `/cairn inspect`, `cairn_inspect`, and `formatCompactionPreservation`, with core `fold()` strictly protecting human Pins from `model_autonomous` mutation.
+- **Live autonomous Tier-2 benchmark verification (`scripts/live-quality.ts`, `docs/benchmarks.md`, `README.md`):**
+  - Added `--modes=autonomous` to `scripts/live-quality.ts` (zero `/cairn` commands sent by the harness).
+  - On `anthropic/claude-sonnet-5-5`, `pi-cairn@0.4.0` in `autonomous` mode achieved **100.00 / 100** quality (44/44 checks, 440 fuzz trials, 0 warnings), **−75.5% input tokens** (`665,968` vs. `2,719,090` stock), and **−10.7% USD cost** (`$0.80124` vs. `$0.89705` stock), autonomously pinning 9 `[MODEL]` invariants, closing 9 tasks, and invoking `cairn_restore` twice to recover deleted-log markers.
+- **Tests:** Added `tests/autonomous-controller.test.ts` covering all 3 controller tiers, dynamic tool toggling, human-pin protection, `[MODEL]` rendering, mid-turn close boundaries, and sequential multi-tool turns (**20/20 tests, 220 expect() calls passing**).
+
 ## 0.3.0 - 2026-12-20
 
 ### Features
