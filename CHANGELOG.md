@@ -2,6 +2,16 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.5.0 - 2026-12-20
+
+### Features
+
+- **Upgraded to `@sayedhfatimi/cairn@^0.8.0` with KV-cache-safe in-loop Zone 4 pressure nudge (`src/types.ts`, `src/config.ts`, `src/branch-store.ts`, `src/session-manager.ts`, `src/projector.ts`):**
+  - Anchors `Zone4PressureAdvisory` (`<cairn_advisory>`) **at most once per task** in place on the brand-new trusted `user` turn boundary (falling back to `toolResult` only after 6+ post-user messages in long single-prompt loops, avoiding prompt-injection suppression on `tool_result` outputs). Earlier cached turns are never mutated, and subsequent turns in the same task stay 100% byte-identical for provider KV caches.
+  - Automatically wakes idle `"reversible"` / `"autonomous"` sessions once live Zone 4 working tokens reach `zone4NudgeThreshold` (default 75% of `compactionThreshold` = `36,000` tokens; `0` disables) on a nudgeable tail, while keeping default `"human"` sessions and sub-threshold idle sessions 100% zero-storage and untouched.
+  - Whitelisted `budget.zone4NudgeThreshold` in `sanitizeBudgetPatch`, persisted `(nudgedTaskId, nudgedMsgIndex, nudgedMessage)` atomically in `PiBranchSessionStore`, cleared anchors cleanly on `cairn_close_task`, host compaction, history shrink, or mid-task mode downgrade (`"human"` / `"reversible"`), and surfaced the active nudge threshold in `/cairn inspect`.
+- **Verification:** Verified live unprompted autonomous self-triggering on `anthropic/claude-sonnet-5-5` (zero `/cairn` commands and zero cairn prompt wording: model autonomously called `cairn_pin` → `edit` → `cairn_close_task`, pruning 9 messages from `~3,370 → ~114` working tokens with `33,554` cache reads warm), plus unit coverage in `tests/autonomous-controller.test.ts` (**21/21 tests, 250 assertions passing**).
+
 ## 0.4.0 - 2026-12-20
 
 ### Features

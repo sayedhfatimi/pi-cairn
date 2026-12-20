@@ -74,6 +74,14 @@ function sanitizeCursor(raw: unknown): PiSessionCursor {
     raw.lastObservedMessageCount >= 0
       ? raw.lastObservedMessageCount
       : 0;
+  const hasValidNudgeAnchor =
+    typeof raw.nudgedTaskId === "string" &&
+    raw.nudgedTaskId.trim().length > 0 &&
+    typeof raw.nudgedMsgIndex === "number" &&
+    Number.isInteger(raw.nudgedMsgIndex) &&
+    raw.nudgedMsgIndex >= 0 &&
+    typeof raw.nudgedMessage === "string" &&
+    raw.nudgedMessage.trim().length > 0;
   return {
     activeTaskStartIndex,
     syncedMessageCount,
@@ -82,6 +90,13 @@ function sanitizeCursor(raw: unknown): PiSessionCursor {
     acknowledgeNextColdCache: raw.acknowledgeNextColdCache === true,
     ...(typeof raw.lastModelId === "string"
       ? { lastModelId: raw.lastModelId }
+      : {}),
+    ...(hasValidNudgeAnchor
+      ? {
+          nudgedTaskId: raw.nudgedTaskId as string,
+          nudgedMsgIndex: raw.nudgedMsgIndex as number,
+          nudgedMessage: raw.nudgedMessage as string,
+        }
       : {}),
   };
 }

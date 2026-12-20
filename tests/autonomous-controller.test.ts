@@ -706,4 +706,341 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
       "export const MAX_RETRIES = 3;",
     );
   });
+
+  test("Zone 4 pressure nudge: zero in human mode, fires once per task mid-tool-loop without busting KV cache, wakes idle autonomous sessions, resets on close, and respects 0 opt-out", async () => {
+    // 1. Human mode: zero nudge and zero storage writes even above threshold
+    const humanHost = createMockPiHostWithActiveTools();
+    createPiCairnExtension({
+      controllerMode: "human",
+      autoMask: false,
+      budget: { compactionThreshold: 400, zone4NudgeThreshold: 250 },
+    })(humanHost.pi);
+    await humanHost.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const bigUserMsg: AgentMessage = {
+      role: "user",
+      content: `Audit this module:\n${"H".repeat(1_500)}`,
+      timestamp: 1000,
+    };
+    const humanCtx = await humanHost.emit("context", {
+      type: "context",
+      messages: [bigUserMsg],
+    });
+    expect(humanCtx).toBeUndefined();
+    expect(
+      humanHost.sm
+        .getBranch()
+        .filter(
+          (e) => e.type === "custom" && e.customType.startsWith("cairn:"),
+        ),
+    ).toHaveLength(0);
+
+    // 2. Idle autonomous session with zero prior /cairn commands:
+    //    - stays zero-storage below threshold
+    //    - wakes up and anchors nudge onto brand-new toolResult mid-tool-loop
+    //    - keeps prior turns untouched and anchored turn byte-identical across next turns (once per task!)
+    //    - resets after cairn_close_task so Task 2 can nudge again
+    const autoHost = createMockPiHostWithActiveTools();
+    createPiCairnExtension({
+      controllerMode: "autonomous",
+      autoMask: false,
+      budget: { compactionThreshold: 400, zone4NudgeThreshold: 250 },
+    })(autoHost.pi);
+    await autoHost.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+
+    // Small turn 1: below 250 tokens -> ZERO storage writes!
+    autoHost.sm.appendMessage({
+      role: "user",
+      content: "Start auditing billing.ts",
+      timestamp: 2000,
+    });
+    const branchSmall = autoHost.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    const smallRes = await autoHost.emit("context", {
+      type: "context",
+      messages: branchSmall,
+    });
+    expect(smallRes).toBeUndefined();
+    expect(
+      autoHost.sm
+        .getBranch()
+        .filter(
+          (e) => e.type === "custom" && e.customType.startsWith("cairn:"),
+        ),
+    ).toHaveLength(0);
+
+    // Mid-tool-loop turn 2: assistant calls read, big toolResult crosses 250-token threshold
+    autoHost.sm.appendMessage({
+      role: "assistant",
+      content: [
+        {
+          type: "toolCall",
+          id: "tc-nudge-1",
+          name: "read",
+          arguments: { path: "billing.ts" },
+        },
+      ],
+      api: "anthropic-messages",
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "toolUse",
+      timestamp: 2001,
+    });
+    autoHost.sm.appendMessage({
+      role: "toolResult",
+      toolCallId: "tc-nudge-1",
+      toolName: "read",
+      content: [{ type: "text", text: `LOG_DATA:\n${"L".repeat(1_400)}` }],
+      isError: false,
+      timestamp: 2002,
+    });
+
+    // Early toolResult (only 2 msgs after U0): defers nudge so models don't ignore
+    // advisories inside tool_result outputs; stays zero-storage on idle session!
+    const branchEarlyTool = autoHost.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    const earlyToolRes = await autoHost.emit("context", {
+      type: "context",
+      messages: branchEarlyTool,
+    });
+    expect(earlyToolRes).toBeUndefined();
+
+    // Long single-prompt tool loop (6+ post-user messages): falls back to anchoring onto
+    // the brand-new toolResult tail without mutating any earlier cached turns!
+    for (let step = 2; step <= 3; step += 1) {
+      autoHost.sm.appendMessage({
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: `tc-nudge-${step}`,
+            name: "read",
+            arguments: { path: `part${step}.ts` },
+          },
+        ],
+        api: "anthropic-messages",
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        stopReason: "toolUse",
+        timestamp: 2001 + step * 2,
+      });
+      autoHost.sm.appendMessage({
+        role: "toolResult",
+        toolCallId: `tc-nudge-${step}`,
+        toolName: "read",
+        content: [{ type: "text", text: `STEP_${step}_DATA` }],
+        isError: false,
+        timestamp: 2002 + step * 2,
+      });
+    }
+
+    const branchCrossed = autoHost.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    const projCrossed = (await autoHost.emit("context", {
+      type: "context",
+      messages: branchCrossed,
+    })) as { messages: AgentMessage[] };
+
+    expect(projCrossed).toBeDefined();
+    expect(projCrossed.messages).toHaveLength(7);
+    // All prior messages [0..5] are completely untouched (100% KV-cache hit on prefix!)
+    for (let i = 0; i < 6; i += 1) {
+      expect(JSON.stringify(projCrossed.messages[i])).not.toContain(
+        "<cairn_advisory>",
+      );
+    }
+    // Brand-new TR3 (index 6) carries the autonomous nudge (both cairn_pin and cairn_close_task)
+    const trTailFirst = JSON.stringify(projCrossed.messages[6]);
+    expect(trTailFirst).toContain("<cairn_advisory>");
+    expect(trTailFirst).toContain("cairn_pin");
+    expect(trTailFirst).toContain("cairn_close_task");
+
+    // Next step in the SAME task: model does another tool call without closing yet
+    autoHost.sm.appendMessage({
+      role: "assistant",
+      content: [
+        {
+          type: "toolCall",
+          id: "tc-nudge-4",
+          name: "read",
+          arguments: { path: "pricing.ts" },
+        },
+      ],
+      api: "anthropic-messages",
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "toolUse",
+      timestamp: 2010,
+    });
+    autoHost.sm.appendMessage({
+      role: "toolResult",
+      toolCallId: "tc-nudge-4",
+      toolName: "read",
+      content: [{ type: "text", text: `MORE_DATA:\n${"M".repeat(800)}` }],
+      isError: false,
+      timestamp: 2011,
+    });
+    const branchNext = autoHost.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    const projNext = (await autoHost.emit("context", {
+      type: "context",
+      messages: branchNext,
+    })) as { messages: AgentMessage[] };
+
+    expect(projNext.messages).toHaveLength(9);
+    // Prefix through TR3 is 100% BYTE-IDENTICAL to previous turn -> 100% KV-cache hit!
+    expect(JSON.stringify(projNext.messages.slice(0, 7))).toBe(
+      JSON.stringify(projCrossed.messages),
+    );
+    // TR4 does NOT get spammed with a second nudge!
+    expect(JSON.stringify(projNext.messages[8])).not.toContain(
+      "<cairn_advisory>",
+    );
+
+    // Close Task 1 -> Task 2 resets nudge state and can nudge again when crossing threshold
+    await execTool(
+      autoHost.tools,
+      "cairn_close_task",
+      { stubLine: "Finished billing.ts audit" },
+      autoHost.ctx,
+    );
+    autoHost.sm.appendMessage({
+      role: "user",
+      content: `Task 2 huge prompt:\n${"T".repeat(1_400)}`,
+      timestamp: 2005,
+    });
+    const branchTask2 = autoHost.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    const projTask2 = (await autoHost.emit("context", {
+      type: "context",
+      messages: branchTask2,
+    })) as { messages: AgentMessage[] };
+    expect(projTask2.messages).toHaveLength(1);
+    const task2Str = JSON.stringify(projTask2.messages[0]);
+    expect(task2Str).toContain("Finished billing.ts audit");
+    expect(task2Str).toContain("<cairn_advisory>");
+    expect(task2Str).toContain("cairn_close_task");
+
+    // Host compaction clears anchored nudge and does NOT re-nudge a small post-compaction window
+    await autoHost.emit("session_compact", { type: "session_compact" });
+    const postCompact = (await autoHost.emit("context", {
+      type: "context",
+      messages: [
+        {
+          role: "user",
+          content: "Short post-compaction follow-up",
+          timestamp: 2006,
+        },
+      ],
+    })) as { messages: AgentMessage[] } | undefined;
+    expect(JSON.stringify(postCompact?.messages ?? [])).not.toContain(
+      "<cairn_advisory>",
+    );
+
+    // 3. Explicit zone4NudgeThreshold: 0 disables nudge completely even in autonomous mode
+    const optOutHost = createMockPiHostWithActiveTools();
+    createPiCairnExtension({
+      controllerMode: "autonomous",
+      autoMask: false,
+      budget: { compactionThreshold: 400, zone4NudgeThreshold: 0 },
+    })(optOutHost.pi);
+    await optOutHost.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const optOutRes = await optOutHost.emit("context", {
+      type: "context",
+      messages: [bigUserMsg],
+    });
+    expect(optOutRes).toBeUndefined();
+
+    // 4. Mid-task downgrade from autonomous -> human stops replaying anchored nudge AND clears cursor anchor
+    const downgradeHost = createMockPiHostWithActiveTools();
+    createPiCairnExtension({
+      controllerMode: "autonomous",
+      autoMask: false,
+      budget: { compactionThreshold: 400, zone4NudgeThreshold: 250 },
+    })(downgradeHost.pi);
+    await downgradeHost.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const dgMsgs: AgentMessage[] = [
+      {
+        role: "user",
+        content: `Heavy autonomous task:\n${"D".repeat(1_400)}`,
+        timestamp: 3000,
+      },
+    ];
+    const dgFirst = (await downgradeHost.emit("context", {
+      type: "context",
+      messages: dgMsgs,
+    })) as { messages: AgentMessage[] };
+    expect(JSON.stringify(dgFirst.messages)).toContain("<cairn_advisory>");
+    expect(JSON.stringify(dgFirst.messages)).toContain("cairn_pin");
+
+    // Downgrade to human -> nudge stops immediately AND does not resurrect after /cairn pin
+    const dgCmd = downgradeHost.commands.get("cairn");
+    await dgCmd?.handler("controller human", downgradeHost.ctx);
+    const dgAfterHuman = (await downgradeHost.emit("context", {
+      type: "context",
+      messages: [
+        ...dgMsgs,
+        { role: "user", content: "Next human turn", timestamp: 3001 },
+      ],
+    })) as { messages: AgentMessage[] } | undefined;
+    expect(JSON.stringify(dgAfterHuman?.messages ?? [])).not.toContain(
+      "<cairn_advisory>",
+    );
+
+    await dgCmd?.handler("pin Human pin after downgrade", downgradeHost.ctx);
+    const dgAfterPin = (await downgradeHost.emit("context", {
+      type: "context",
+      messages: [
+        ...dgMsgs,
+        { role: "user", content: "Next human turn", timestamp: 3001 },
+        { role: "user", content: "Turn after pin", timestamp: 3002 },
+      ],
+    })) as { messages: AgentMessage[] };
+    expect(JSON.stringify(dgAfterPin.messages)).toContain(
+      "Human pin after downgrade",
+    );
+    expect(JSON.stringify(dgAfterPin.messages)).not.toContain(
+      "<cairn_advisory>",
+    );
+  });
 });

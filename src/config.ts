@@ -12,6 +12,11 @@ const INTEGER_BUDGET_KEYS = new Set<keyof BudgetConfig>([
   "compactionKeepRecentTurns",
 ]);
 
+const ALLOWED_BUDGET_KEYS: readonly (keyof BudgetConfig)[] = [
+  ...(Object.keys(DEFAULT_BUDGET_CONFIG) as (keyof BudgetConfig)[]),
+  "zone4NudgeThreshold",
+];
+
 export function sanitizeBudgetPatch(
   raw: unknown,
 ): Partial<BudgetConfig> | undefined {
@@ -25,9 +30,7 @@ export function sanitizeBudgetPatch(
   }
   const obj = raw as Record<string, unknown>;
   const clean: Record<string, number> = {};
-  for (const key of Object.keys(
-    DEFAULT_BUDGET_CONFIG,
-  ) as (keyof BudgetConfig)[]) {
+  for (const key of ALLOWED_BUDGET_KEYS) {
     const val = obj[key];
     if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
       continue;

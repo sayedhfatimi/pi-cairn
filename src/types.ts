@@ -39,6 +39,12 @@ export interface PiSessionCursor {
   readonly acknowledgeNextColdCache: boolean;
   /** Last active provider/model string ("provider/modelId") to detect mid-session switches. */
   readonly lastModelId?: string;
+  /** Active taskId for which a once-per-task Zone 4 pressure nudge was anchored. */
+  readonly nudgedTaskId?: string;
+  /** Absolute Pi message index where the deterministic Zone 4 pressure nudge is anchored. */
+  readonly nudgedMsgIndex?: number;
+  /** Exact deterministic Zone 4 pressure nudge text re-applied at `nudgedMsgIndex` for KV-cache stability. */
+  readonly nudgedMessage?: string;
 }
 
 export const DEFAULT_PI_CURSOR: PiSessionCursor = {

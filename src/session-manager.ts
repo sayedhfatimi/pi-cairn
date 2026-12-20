@@ -12,6 +12,7 @@ import {
   defaultClock,
   type EpistemicAuthority,
   type RequestProjection,
+  resolveZone4NudgeThreshold,
   type SessionSnapshot,
 } from "@sayedhfatimi/cairn/core";
 import {
@@ -22,6 +23,8 @@ import {
 import { sanitizeBudgetPatch } from "./config.js";
 import {
   convertPiMessagesToTurns,
+  estimatePiMessagesTokens,
+  isNudgeablePiTail,
   projectPiContext,
   snapToAtomicBoundary,
 } from "./projector.js";
@@ -315,8 +318,14 @@ export class PiCairnManager {
           )
         : knownCount;
 
+    const {
+      nudgedTaskId: _nt,
+      nudgedMsgIndex: _ni,
+      nudgedMessage: _nm,
+      ...cursorBase
+    } = cursor;
     await this.saveCursor({
-      ...cursor,
+      ...cursorBase,
       activeTaskStartIndex: nextStart,
       syncedMessageCount: Math.min(syncedCount, nextStart),
       lastObservedMessageCount: knownCount,
@@ -348,14 +357,22 @@ export class PiCairnManager {
     }
 
     // Zero-harm fast path: if no cairn events exist on this branch yet AND Zone 4 isn't
-    // near compactionThreshold, avoid writing any cairn entries on idle sessions.
+    // near compactionThreshold (or zone4NudgeThreshold when opted into reversible/autonomous),
+    // avoid writing any cairn entries on idle sessions.
     if (!this.hasActiveState()) {
-      const threshold = this.buildBudget().compactionThreshold;
-      const approxTokens = params.messages.reduce(
-        (acc, m) => acc + JSON.stringify(m).length / 4,
-        0,
-      );
-      if (this.options.autoMask === false || approxTokens < threshold) {
+      const budget = this.buildBudget();
+      const effectiveMode = this.options.controllerMode ?? "human";
+      const nudgeThreshold =
+        effectiveMode !== "human" ? resolveZone4NudgeThreshold(budget) : 0;
+      const approxTokens = estimatePiMessagesTokens(params.messages);
+      const needsAutoMask =
+        this.options.autoMask !== false &&
+        approxTokens >= budget.compactionThreshold;
+      const needsNudge =
+        nudgeThreshold > 0 &&
+        approxTokens >= nudgeThreshold &&
+        isNudgeablePiTail(params.messages, 0);
+      if (!needsAutoMask && !needsNudge) {
         return {
           modified: false,
           cursor: {
@@ -388,7 +405,11 @@ export class PiCairnManager {
       result.cursor.activeTaskStartIndex !== cursor.activeTaskStartIndex ||
       result.cursor.syncedMessageCount !== cursor.syncedMessageCount ||
       result.cursor.pendingBoundaryAdvance !== cursor.pendingBoundaryAdvance ||
-      result.cursor.acknowledgeNextColdCache !== cursor.acknowledgeNextColdCache
+      result.cursor.acknowledgeNextColdCache !==
+        cursor.acknowledgeNextColdCache ||
+      result.cursor.nudgedTaskId !== cursor.nudgedTaskId ||
+      result.cursor.nudgedMsgIndex !== cursor.nudgedMsgIndex ||
+      result.cursor.nudgedMessage !== cursor.nudgedMessage
     ) {
       await this.saveCursor(result.cursor);
     }
@@ -470,8 +491,14 @@ export class PiCairnManager {
     } catch {
       keptCount = 0;
     }
+    const {
+      nudgedTaskId: _nt,
+      nudgedMsgIndex: _ni,
+      nudgedMessage: _nm,
+      ...cursorBase
+    } = cursor;
     await this.saveCursor({
-      ...cursor,
+      ...cursorBase,
       activeTaskStartIndex: 0,
       syncedMessageCount: keptCount,
       lastObservedMessageCount: keptCount,
@@ -614,10 +641,15 @@ export function formatInspection(
             : snapshot.livingPlan.content.replace(/\s+/g, " ")
         }`;
 
+  const nudgeThreshold = resolveZone4NudgeThreshold(snapshot.budget);
+  const nudgeSummary =
+    snapshot.controllerMode !== "human"
+      ? `, nudge ${nudgeThreshold > 0 ? nudgeThreshold : "off"}`
+      : "";
   const lines: string[] = [
     `cairn session: ${snapshot.sessionId ?? "unopened"} (events=${snapshot.eventCount}, mode=${snapshot.approvalMode}, controller=${snapshot.controllerMode}, coldCache=${snapshot.coldCacheMode})`,
     `Active task: ${snapshot.activeTask?.taskId ?? "none"} (${snapshot.activeTask?.turnIds.length ?? 0} archived turns, Zone 4 pruned prefix=${cursor.activeTaskStartIndex} Pi msgs)`,
-    `Window & Cache: ~${snapshot.activeTaskEstimatedTokens} working tok (compaction threshold ${snapshot.budget.compactionThreshold}) | ${cacheStatus}`,
+    `Window & Cache: ~${snapshot.activeTaskEstimatedTokens} working tok (compaction threshold ${snapshot.budget.compactionThreshold}${nudgeSummary}) | ${cacheStatus}`,
     `Living Plan: ${planPreview}`,
     `Pins: ${snapshot.consolidatedPins.length} consolidated (Zone 3), ${snapshot.inPlacePins.length} in-place (Zone 4)`,
     `Lessons: ${snapshot.activeLessons.length} | Task Stubs: ${snapshot.activeStubs.length} | Pending Proposals: ${snapshot.pendingProposals.length}`,

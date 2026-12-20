@@ -14,6 +14,7 @@ import {
   type ContextSession,
   type HarnessHeader,
   type RequestProjection,
+  resolveZone4NudgeThreshold,
   type SessionSnapshot,
   type TextBlock,
   type ToolResultBlock,
@@ -601,6 +602,99 @@ export interface PiProjectionResult {
   readonly prefixFingerprint: string | null;
 }
 
+/** Cheap in-memory token estimator for idle-session threshold checks (zero storage writes). */
+export function estimatePiMessagesTokens(
+  messages: readonly AgentMessage[],
+): number {
+  let chars = 0;
+  for (const msg of messages) {
+    if (msg.role === "user") {
+      chars += extractContentText((msg as UserMessage).content).length;
+    } else if (msg.role === "toolResult") {
+      chars += extractContentText((msg as ToolResultMessage).content).length;
+    } else if (msg.role === "assistant") {
+      for (const block of (msg as AssistantMessage).content) {
+        if (block.type === "text") {
+          chars += block.text.length;
+        } else if (block.type === "toolCall") {
+          chars += block.name.length;
+          try {
+            chars += JSON.stringify(block.arguments ?? {}).length;
+          } catch {
+            // ignore non-serializable args
+          }
+        }
+      }
+    }
+  }
+  return Math.ceil(chars / 4);
+}
+
+/**
+ * Minimum number of post-user messages (assistant + toolResult turns) within a single
+ * user turn before falling back to anchoring a Zone 4 pressure nudge on a `toolResult`
+ * message. Preferring `role === "user"` boundaries avoids models treating advisories
+ * appended to tool outputs as untrusted data, while still nudging long single-prompt loops.
+ */
+const SINGLE_TURN_TOOL_FALLBACK_MIN_MSGS = 6;
+
+/** Returns true when the tail message of `messages` (within `[safeStart, length)`) can carry an anchored Zone 4 nudge. */
+export function isNudgeablePiTail(
+  messages: readonly AgentMessage[],
+  safeStart = 0,
+): boolean {
+  if (messages.length <= safeStart) return false;
+  const tailIdx = messages.length - 1;
+  const tailMsg = messages[tailIdx];
+  if (tailMsg === undefined) return false;
+  if (tailMsg.role === "user") return true;
+  if (tailMsg.role !== "toolResult") return false;
+  let lastUserIdx = -1;
+  for (let i = tailIdx - 1; i >= safeStart; i -= 1) {
+    if (messages[i]?.role === "user") {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  const msgsSinceUser =
+    lastUserIdx >= 0 ? tailIdx - lastUserIdx : tailIdx - safeStart + 1;
+  return msgsSinceUser >= SINGLE_TURN_TOOL_FALLBACK_MIN_MSGS;
+}
+
+/**
+ * Anchors a deterministic once-per-task Zone 4 pressure advisory onto a single immutable
+ * `user` or `toolResult` message so prior cached turns are never mutated and subsequent
+ * turns in the same task stay 100% byte-identical for provider KV caches.
+ */
+function attachAnchoredNudgeToPiMessage(
+  msg: AgentMessage,
+  nudgeMessage: string,
+): AgentMessage | null {
+  const advisoryBlock: TextContent = {
+    type: "text",
+    text: `<cairn_advisory>\n${nudgeMessage}\n</cairn_advisory>`,
+  };
+  if (msg.role === "user") {
+    const existing = msg as UserMessage;
+    const updatedContent: UserMessage["content"] =
+      typeof existing.content === "string"
+        ? [{ type: "text", text: existing.content }, advisoryBlock]
+        : [...existing.content, advisoryBlock];
+    return {
+      ...existing,
+      content: updatedContent,
+    };
+  }
+  if (msg.role === "toolResult") {
+    const existing = msg as ToolResultMessage;
+    return {
+      ...existing,
+      content: [...existing.content, advisoryBlock],
+    };
+  }
+  return null;
+}
+
 /**
  * Projects Pi's `context` event messages through a cairn ContextSession.
  *
@@ -622,17 +716,16 @@ export async function projectPiContext(params: {
   const nowMs = params.nowMs ?? Date.now();
   const { session, messages, options } = params;
 
-  let activeTaskStartIndex = Math.min(
-    params.cursor.activeTaskStartIndex,
-    messages.length,
-  );
-  let syncedMessageCount = Math.min(
-    params.cursor.syncedMessageCount,
-    messages.length,
-  );
+  const historyShrank = messages.length < params.cursor.syncedMessageCount;
+  let activeTaskStartIndex = historyShrank
+    ? 0
+    : Math.min(params.cursor.activeTaskStartIndex, messages.length);
+  let syncedMessageCount = historyShrank
+    ? 0
+    : Math.min(params.cursor.syncedMessageCount, messages.length);
 
   // Advance pending boundary if /cairn close ran without branch message visibility.
-  if (params.cursor.pendingBoundaryAdvance === true) {
+  if (params.cursor.pendingBoundaryAdvance === true && !historyShrank) {
     const trailingIsUser =
       messages.length > 0 && messages[messages.length - 1]?.role === "user";
     const boundary = trailingIsUser ? messages.length - 1 : messages.length;
@@ -656,26 +749,61 @@ export async function projectPiContext(params: {
   }
   syncedMessageCount = nextSyncedCount;
 
-  const updatedCursor: PiSessionCursor = {
-    activeTaskStartIndex,
+  const safeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
+  const activeTaskId = session.state.activeTaskId;
+  const autoMask = options.autoMask ?? true;
+  const activeFeatures = hasAnyCairnFeatures(session, params.cursor);
+  const nudgeEnabled =
+    session.state.controllerMode !== "human" &&
+    resolveZone4NudgeThreshold(session.state.budget) > 0;
+
+  const carriedNudgeValid =
+    nudgeEnabled &&
+    !historyShrank &&
+    params.cursor.pendingBoundaryAdvance !== true &&
+    activeTaskId !== null &&
+    params.cursor.nudgedTaskId === activeTaskId &&
+    params.cursor.nudgedMsgIndex !== undefined &&
+    params.cursor.nudgedMessage !== undefined &&
+    params.cursor.nudgedMsgIndex >= safeStart &&
+    params.cursor.nudgedMsgIndex < messages.length &&
+    !(
+      session.state.controllerMode === "reversible" &&
+      params.cursor.nudgedMessage.includes("cairn_pin")
+    );
+
+  let nudgedTaskId: string | undefined = carriedNudgeValid
+    ? params.cursor.nudgedTaskId
+    : undefined;
+  let nudgedMsgIndex: number | undefined = carriedNudgeValid
+    ? params.cursor.nudgedMsgIndex
+    : undefined;
+  let nudgedMessage: string | undefined = carriedNudgeValid
+    ? params.cursor.nudgedMessage
+    : undefined;
+
+  const buildUpdatedCursor = (): PiSessionCursor => ({
+    activeTaskStartIndex: safeStart,
     syncedMessageCount,
     lastObservedMessageCount: messages.length,
     pendingBoundaryAdvance: false,
     acknowledgeNextColdCache: false,
     lastModelId: params.modelKey,
-  };
+    ...(nudgedTaskId !== undefined &&
+    nudgedMsgIndex !== undefined &&
+    nudgedMessage !== undefined
+      ? { nudgedTaskId, nudgedMsgIndex, nudgedMessage }
+      : {}),
+  });
 
   const header: HarnessHeader = {
     systemPrompt: params.systemPromptText || "Pi coding assistant",
   };
 
-  const autoMask = options.autoMask ?? true;
-  const activeFeatures = hasAnyCairnFeatures(session, params.cursor);
-
-  if (!activeFeatures && !autoMask) {
+  if (!activeFeatures && !autoMask && !nudgeEnabled) {
     return {
       modified: false,
-      cursor: updatedCursor,
+      cursor: buildUpdatedCursor(),
       prunedCount: 0,
       maskedCount: 0,
       zone23Injected: false,
@@ -737,10 +865,46 @@ export async function projectPiContext(params: {
     }
   }
 
-  if (!activeFeatures && session.state.maskBatches.length === 0) {
+  // Anchor Zone4PressureAdvisory at most once per task onto the brand-new tail message
+  // (user or toolResult) so earlier cached turns stay untouched and subsequent turns stay
+  // byte-identical without repeating the nudge.
+  // Also verify the live active slice is actually near the threshold (e.g. not right after
+  // Pi compacted the live transcript while canonical turns remain archived in cairn).
+  const pressureAdvisory = prepared.advisories.find(
+    (a) => a.kind === "Zone4PressureAdvisory",
+  );
+  let newlyAnchored = false;
+  if (
+    nudgedTaskId === undefined &&
+    activeTaskId !== null &&
+    pressureAdvisory !== undefined &&
+    messages.length > safeStart &&
+    estimatePiMessagesTokens(messages.slice(safeStart)) >=
+      Math.floor(pressureAdvisory.nudgeThreshold * 0.85)
+  ) {
+    const tailIdx = messages.length - 1;
+    const isFreshTail =
+      historyShrank ||
+      params.cursor.lastObservedMessageCount === 0 ||
+      tailIdx >= params.cursor.lastObservedMessageCount;
+    if (isFreshTail && isNudgeablePiTail(messages, safeStart)) {
+      nudgedTaskId = activeTaskId;
+      nudgedMsgIndex = tailIdx;
+      nudgedMessage = pressureAdvisory.message;
+      newlyAnchored = true;
+    }
+  }
+
+  const hasAnchoredNudge =
+    nudgedMsgIndex !== undefined && nudgedMessage !== undefined;
+  if (
+    !activeFeatures &&
+    session.state.maskBatches.length === 0 &&
+    !hasAnchoredNudge
+  ) {
     return {
       modified: false,
-      cursor: updatedCursor,
+      cursor: buildUpdatedCursor(),
       prunedCount: 0,
       maskedCount: 0,
       zone23Injected: false,
@@ -754,6 +918,7 @@ export async function projectPiContext(params: {
   const advisories: string[] = [];
   const seenAdvisoryKinds = new Set<string>();
   for (const adv of [...prepared.advisories, ...initialAdvisories]) {
+    if (adv.kind === "Zone4PressureAdvisory") continue;
     const key = `${adv.kind}:${adv.message}`;
     if (seenAdvisoryKinds.has(key)) continue;
     seenAdvisoryKinds.add(key);
@@ -773,7 +938,6 @@ export async function projectPiContext(params: {
     );
   }
 
-  const safeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
   const prunedCount = safeStart;
 
   const maskedMap =
@@ -825,6 +989,35 @@ export async function projectPiContext(params: {
   const { messages: maskedMessages, maskedCount } =
     applyStage1MasksToPiMessages(sliced, maskedMap);
 
+  let nudgeApplied = false;
+  if (nudgedMsgIndex !== undefined && nudgedMessage !== undefined) {
+    const relIdx = nudgedMsgIndex - safeStart;
+    const targetMsg = maskedMessages[relIdx];
+    // Only apply onto an unmasked target message at its exact active-slice index.
+    if (
+      relIdx >= 0 &&
+      relIdx < maskedMessages.length &&
+      targetMsg !== undefined &&
+      targetMsg === sliced[relIdx]
+    ) {
+      const annotated = attachAnchoredNudgeToPiMessage(
+        targetMsg,
+        nudgedMessage,
+      );
+      if (annotated !== null) {
+        maskedMessages[relIdx] = annotated;
+        nudgeApplied = true;
+      }
+    }
+  }
+  // If a brand-new nudge could not be delivered (e.g. maskRecencyTurns === 0 masked the
+  // tail message on the same turn), clear the anchor so the task can still nudge later.
+  if (newlyAnchored && !nudgeApplied) {
+    nudgedTaskId = undefined;
+    nudgedMsgIndex = undefined;
+    nudgedMessage = undefined;
+  }
+
   // Never drop Zones 2–3 even when prepareRequest returned blocked!
   const zone23Text =
     projection !== null
@@ -840,13 +1033,14 @@ export async function projectPiContext(params: {
   const hasAnyMutation =
     prunedCount > 0 ||
     maskedCount > 0 ||
+    nudgeApplied ||
     zone23Text.length > 0 ||
     zone4Text.length > 0;
 
   if (!hasAnyMutation) {
     return {
       modified: false,
-      cursor: { ...updatedCursor, activeTaskStartIndex: safeStart },
+      cursor: buildUpdatedCursor(),
       prunedCount: 0,
       maskedCount: 0,
       zone23Injected: false,
@@ -882,7 +1076,7 @@ export async function projectPiContext(params: {
   return {
     modified: true,
     messages: projectedMessages,
-    cursor: { ...updatedCursor, activeTaskStartIndex: safeStart },
+    cursor: buildUpdatedCursor(),
     prunedCount,
     maskedCount,
     zone23Injected: zone23Text.length > 0,
