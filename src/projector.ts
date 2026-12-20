@@ -10,13 +10,16 @@ import {
   type AtomicTurnGroup,
   asToolCallId,
   asTurnId,
+  type CanonicalSessionState,
   type ContextSession,
   type HarnessHeader,
   type RequestProjection,
+  type SessionSnapshot,
   type TextBlock,
   type ToolResultBlock,
   type ToolUseBlock,
 } from "@sayedhfatimi/cairn/core";
+import { sanitizeCairnIdSegment } from "./branch-store.js";
 import type { PiCairnOptions, PiSessionCursor } from "./types.js";
 
 function extractContentText(
@@ -135,11 +138,37 @@ export function convertPiMessagesToTurns(
 
     if (msg.role === "assistant") {
       const assistantMsg = msg as AssistantMessage;
+
+      // Skip aborted/errored assistant messages (matching Pi's transform-messages.js)
+      // and advance past any partial toolResults so syncedMessageCount never wedges.
+      if (
+        assistantMsg.stopReason === "error" ||
+        assistantMsg.stopReason === "aborted"
+      ) {
+        let j = i + 1;
+        while (j < messages.length && messages[j]?.role === "toolResult") {
+          j += 1;
+        }
+        i = j;
+        continue;
+      }
+
       const toolCalls: ToolCall[] = [];
+      const seenCallIds = new Set<string>();
       const textParts: TextBlock[] = [];
       for (const block of assistantMsg.content) {
-        if (block.type === "toolCall") {
-          toolCalls.push(block);
+        if (
+          block.type === "toolCall" &&
+          typeof block.name === "string" &&
+          block.name.trim().length > 0 &&
+          typeof block.id === "string" &&
+          block.id.trim().length > 0
+        ) {
+          const sanitized = sanitizeCairnIdSegment(block.id, "tool");
+          if (!seenCallIds.has(sanitized)) {
+            seenCallIds.add(sanitized);
+            toolCalls.push(block);
+          }
         } else if (block.type === "text" && block.text.trim().length > 0) {
           textParts.push({ kind: "text", text: block.text });
         }
@@ -164,9 +193,10 @@ export function convertPiMessagesToTurns(
       while (j < messages.length && messages[j]?.role === "toolResult") {
         const tr = messages[j] as ToolResultMessage;
         const text = extractContentText(tr.content);
+        const sanitized = sanitizeCairnIdSegment(tr.toolCallId, "tool");
         toolResultsById.set(tr.toolCallId, {
           kind: "tool_result",
-          toolCallId: asToolCallId(tr.toolCallId),
+          toolCallId: asToolCallId(sanitized),
           content: text.length > 0 ? text : "(empty tool output)",
           ...(tr.isError ? { isError: true } : {}),
         });
@@ -175,18 +205,29 @@ export function convertPiMessagesToTurns(
 
       const allPaired = toolCalls.every((tc) => toolResultsById.has(tc.id));
       if (!allPaired) {
-        // Wait until all tool results land so we never emit an orphaned toolCall.
-        break;
+        // Only wait when at the tail of messages (tool execution still in flight).
+        // If subsequent messages already exist, synthesize error placeholders for missing
+        // tool results (matching Pi's transform-messages.js) so sync never stalls.
+        if (j >= messages.length) {
+          break;
+        }
       }
 
       const toolUses: ToolUseBlock[] = [];
       const toolResults: ToolResultBlock[] = [];
       for (const tc of toolCalls) {
-        const resultBlock = toolResultsById.get(tc.id);
-        if (resultBlock === undefined) continue;
+        const sanitizedId = asToolCallId(sanitizeCairnIdSegment(tc.id, "tool"));
+        const resultBlock =
+          toolResultsById.get(tc.id) ??
+          ({
+            kind: "tool_result",
+            toolCallId: sanitizedId,
+            content: "Tool execution was aborted or skipped.",
+            isError: true,
+          } satisfies ToolResultBlock);
         toolUses.push({
           kind: "tool_use",
-          toolCallId: asToolCallId(tc.id),
+          toolCallId: resultBlock.toolCallId,
           name: tc.name,
           input: tc.arguments,
           ...(tc.thoughtSignature !== undefined
@@ -196,15 +237,17 @@ export function convertPiMessagesToTurns(
         toolResults.push(resultBlock);
       }
 
-      turns.push({
-        kind: "tool_exchange",
-        turnId: allocTurnId(i),
-        ...(textParts.length > 0 ? { assistantPreamble: textParts } : {}),
-        toolUses,
-        toolResults,
-        timestamp: assistantMsg.timestamp ?? ts,
-      });
-      ts += 1;
+      if (toolUses.length > 0) {
+        turns.push({
+          kind: "tool_exchange",
+          turnId: allocTurnId(i),
+          ...(textParts.length > 0 ? { assistantPreamble: textParts } : {}),
+          toolUses,
+          toolResults,
+          timestamp: assistantMsg.timestamp ?? ts,
+        });
+        ts += 1;
+      }
       i = j;
       continue;
     }
@@ -273,12 +316,77 @@ export function renderZones23(projection: RequestProjection): string {
   ].join("\n\n");
 }
 
+/** Fallback renderer for Zones 2–3 when `prepareRequest` returns blocked (never strips authoritative state). */
+function renderZones23FromSnapshot(snapshot: SessionSnapshot): string {
+  const sections: string[] = [];
+  if (snapshot.livingPlan !== null) {
+    sections.push(
+      [
+        `## Living Plan (rev ${snapshot.livingPlan.revision})`,
+        snapshot.livingPlan.content,
+      ].join("\n"),
+    );
+  }
+  const z3Lines: string[] = [];
+  if (snapshot.consolidatedPins.length > 0) {
+    z3Lines.push(
+      "### Active Pins (Authoritative Decisions — do not contradict)",
+      ...snapshot.consolidatedPins.map(
+        (pin) =>
+          `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}) ${pin.content}`,
+      ),
+    );
+  }
+  if (snapshot.activeLessons.length > 0) {
+    z3Lines.push(
+      "### Lessons Learned",
+      ...snapshot.activeLessons.map(
+        (lesson) => `- [${lesson.lessonId}] ${lesson.content}`,
+      ),
+    );
+  }
+  if (snapshot.activeStubs.length > 0) {
+    z3Lines.push(
+      "### Completed / Archived Tasks (Restorable via cairn_restore)",
+      ...snapshot.activeStubs.map(
+        (stub) =>
+          `- [${stub.outcome}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
+      ),
+    );
+  }
+  if (z3Lines.length > 0) {
+    sections.push(["## Consolidated Survivors (cairn)", ...z3Lines].join("\n"));
+  }
+  if (sections.length === 0) return "";
+  return [
+    "<cairn_session_context>",
+    ...sections,
+    "</cairn_session_context>",
+  ].join("\n\n");
+}
+
+function collectActiveTaskMaskMap(
+  state: CanonicalSessionState,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  if (state.activeTaskId === null) return map;
+  for (const batch of state.maskBatches) {
+    if (batch.taskId !== state.activeTaskId) continue;
+    for (const target of batch.targets) {
+      map.set(target.toolCallId, target.placeholder);
+    }
+  }
+  return map;
+}
+
 function buildZone4Envelope(
   projection: RequestProjection | null,
+  state: CanonicalSessionState,
   advisories: readonly string[],
-  restoredRefsInToolResults: ReadonlySet<string>,
+  suppressedRestoreRefs: ReadonlySet<string>,
 ): string {
   const lines: string[] = [];
+  const emittedRestoreRefs = new Set<string>();
 
   if (projection !== null) {
     for (const entry of projection.zone4WorkingMaterial) {
@@ -287,16 +395,53 @@ function buildZone4Envelope(
           `[ACTIVE PIN (in-place, ${entry.pinId}, ${entry.pinKind})]: ${entry.content}`,
         );
       } else if (entry.kind === "restored_span") {
-        // When restored via the cairn_restore tool, the verbatim content is already present
-        // at its immutable turn position inside the toolResult; skip duplicating it at the tail.
-        if (restoredRefsInToolResults.has(entry.archiveRef)) {
+        if (
+          suppressedRestoreRefs.has(entry.archiveRef) ||
+          emittedRestoreRefs.has(entry.archiveRef)
+        ) {
           continue;
         }
+        emittedRestoreRefs.add(entry.archiveRef);
         lines.push(`[RESTORED ARCHIVE ${entry.archiveRef}]:`, entry.content);
       } else if (entry.kind === "provisional_proposal") {
         lines.push(
           `${entry.marker} (${entry.proposalId}, ${entry.proposalKind}): ${entry.content}`,
         );
+      }
+    }
+  } else if (state.activeTaskId !== null) {
+    // Fallback when prepareRequest returned blocked: preserve active in-place pins,
+    // restored spans, and provisional proposals (when in provisional mode).
+    for (const pin of state.pins.values()) {
+      if (
+        pin.status === "active" &&
+        pin.placement === "in-place" &&
+        pin.createdTaskId === state.activeTaskId
+      ) {
+        lines.push(
+          `[ACTIVE PIN (in-place, ${pin.pinId}, ${pin.kind})]: ${pin.content}`,
+        );
+      }
+    }
+    for (let i = state.restoredSpans.length - 1; i >= 0; i--) {
+      const span = state.restoredSpans[i];
+      if (
+        span !== undefined &&
+        span.taskId === state.activeTaskId &&
+        !suppressedRestoreRefs.has(span.archiveRef) &&
+        !emittedRestoreRefs.has(span.archiveRef)
+      ) {
+        emittedRestoreRefs.add(span.archiveRef);
+        lines.push(`[RESTORED ARCHIVE ${span.archiveRef}]:`, span.content);
+      }
+    }
+    if (state.approvalMode === "provisional") {
+      for (const prop of state.proposals.values()) {
+        if (prop.status === "proposed") {
+          lines.push(
+            `[PROVISIONAL — UNAPPROVED] (${prop.proposalId}, ${prop.kind}): ${prop.payload.content}`,
+          );
+        }
       }
     }
   }
@@ -345,8 +490,10 @@ function prependLeadingContext(
 }
 
 /**
- * Appends Zone 4 in-place working context (mid-task Pins, restored archive spans,
- * provisional proposals, cold-cache notice) at the tail without mutating Zones 1–3.
+ * Attaches Zone 4 in-place working context (mid-task Pins, manual restored spans,
+ * provisional proposals, cold-cache notice) to the most recent `user` message in the active
+ * task without mutating Zones 1–3, avoiding consecutive `role: "user"` messages after
+ * `toolResult` turns AND keeping the Zone 4 prefix cache-warm across multi-tool loops.
  */
 function appendTrailingContext(
   messages: readonly AgentMessage[],
@@ -354,16 +501,23 @@ function appendTrailingContext(
   nowMs: number,
 ): AgentMessage[] {
   const next = [...messages];
-  const lastIdx = next.length - 1;
-  const last = lastIdx >= 0 ? next[lastIdx] : undefined;
-  if (last !== undefined && last.role === "user") {
-    const existing = last as UserMessage;
+  // Prefer the most recent `user` message so tool loops ([..., U, A1, TR1, A2, TR2]) keep U
+  // byte-identical across every tool step and never emit consecutive `user` turns after `toolResult`.
+  let targetIdx = -1;
+  for (let idx = next.length - 1; idx >= 0; idx -= 1) {
+    if (next[idx]?.role === "user") {
+      targetIdx = idx;
+      break;
+    }
+  }
+  if (targetIdx >= 0) {
+    const existing = next[targetIdx] as UserMessage;
     const suffixBlock: TextContent = { type: "text", text };
     const updatedContent: UserMessage["content"] =
       typeof existing.content === "string"
         ? [{ type: "text", text: existing.content }, suffixBlock]
         : [...existing.content, suffixBlock];
-    next[lastIdx] = {
+    next[targetIdx] = {
       ...existing,
       content: updatedContent,
     };
@@ -394,7 +548,9 @@ function applyStage1MasksToPiMessages(
   let maskedCount = 0;
   const updated = messages.map((msg) => {
     if (msg.role !== "toolResult") return msg;
-    const placeholder = maskedByCallId.get(msg.toolCallId);
+    const sanitized = sanitizeCairnIdSegment(msg.toolCallId, "tool");
+    const placeholder =
+      maskedByCallId.get(sanitized) ?? maskedByCallId.get(msg.toolCallId);
     if (placeholder === undefined) return msg;
     maskedCount += 1;
     return {
@@ -414,6 +570,7 @@ function hasAnyCairnFeatures(
   return (
     cursor.activeTaskStartIndex > 0 ||
     cursor.pendingBoundaryAdvance === true ||
+    snap.coldCacheMode === "confirm" ||
     snap.livingPlan !== null ||
     snap.consolidatedPins.length > 0 ||
     snap.inPlacePins.length > 0 ||
@@ -421,7 +578,8 @@ function hasAnyCairnFeatures(
     snap.activeStubs.length > 0 ||
     snap.pendingProposals.length > 0 ||
     snap.restoredSpanCount > 0 ||
-    snap.maskBatchCount > 0
+    snap.maskBatchCount > 0 ||
+    snap.compactionCount > 0
   );
 }
 
@@ -517,16 +675,50 @@ export async function projectPiContext(params: {
     };
   }
 
+  // Avoid double-counting trailing user message when already ingested into activeTask.
   const lastMsg = messages[messages.length - 1];
+  const trailingUserAlreadySynced =
+    lastMsg !== undefined &&
+    lastMsg.role === "user" &&
+    syncedMessageCount >= messages.length;
   const pendingInput: TextBlock[] =
-    lastMsg !== undefined && lastMsg.role === "user"
+    lastMsg !== undefined &&
+    lastMsg.role === "user" &&
+    !trailingUserAlreadySynced
       ? extractTextBlocks(lastMsg.content)
       : [];
 
-  const prepared = await session.prepareRequest(header, pendingInput, {
-    autoCompact: autoMask,
+  // Run Stage-1 deterministic masking explicitly (never silently committing unprojected
+  // Stage-2 compaction inside prepareRequest).
+  let prepared = await session.prepareRequest(header, pendingInput, {
+    autoCompact: false,
     acknowledgeColdCache: params.cursor.acknowledgeNextColdCache === true,
   });
+
+  const zone4TotalTokens =
+    prepared.telemetry.zoneTokens.zone4WorkingMaterial +
+    prepared.telemetry.zoneTokens.pendingInput;
+  const shouldRunStage1 =
+    autoMask &&
+    ((prepared.status === "ready" &&
+      zone4TotalTokens > session.state.budget.compactionThreshold) ||
+      (prepared.status === "blocked" &&
+        prepared.reason.kind === "BudgetConflict" &&
+        prepared.reason.cause === "working_material_overflow"));
+
+  const initialAdvisories = prepared.advisories;
+  if (shouldRunStage1) {
+    const masked = await session.compactWorkingMaterial({
+      runStage1: true,
+      runStage2: false,
+    });
+    if (masked.stage1MaskedCount > 0) {
+      prepared = await session.prepareRequest(header, pendingInput, {
+        autoCompact: false,
+        acknowledgeColdCache: params.cursor.acknowledgeNextColdCache === true,
+      });
+    }
+  }
 
   if (!activeFeatures && session.state.maskBatches.length === 0) {
     return {
@@ -543,7 +735,11 @@ export async function projectPiContext(params: {
   }
 
   const advisories: string[] = [];
-  for (const adv of prepared.advisories) {
+  const seenAdvisoryKinds = new Set<string>();
+  for (const adv of [...prepared.advisories, ...initialAdvisories]) {
+    const key = `${adv.kind}:${adv.message}`;
+    if (seenAdvisoryKinds.has(key)) continue;
+    seenAdvisoryKinds.add(key);
     advisories.push(adv.message);
   }
 
@@ -563,42 +759,97 @@ export async function projectPiContext(params: {
   const safeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
   const prunedCount = safeStart;
 
-  const maskedMap = new Map<string, string>();
-  if (projection !== null) {
-    for (const entry of projection.zone4WorkingMaterial) {
-      if (
-        entry.kind === "turn_group" &&
-        entry.maskedToolOutputs !== undefined
-      ) {
-        for (const mask of entry.maskedToolOutputs) {
-          maskedMap.set(mask.toolCallId, mask.placeholder);
+  const maskedMap =
+    projection !== null
+      ? (() => {
+          const m = new Map<string, string>();
+          for (const entry of projection.zone4WorkingMaterial) {
+            if (
+              entry.kind === "turn_group" &&
+              entry.maskedToolOutputs !== undefined
+            ) {
+              for (const mask of entry.maskedToolOutputs) {
+                m.set(mask.toolCallId, mask.placeholder);
+              }
+            }
+          }
+          return m;
+        })()
+      : collectActiveTaskMaskMap(session.state);
+
+  const sliced = messages.slice(safeStart);
+
+  // Track cairn_restore toolResults that were intentionally Stage-1 masked so masking
+  // doesn't immediately re-inject the unmasked archive unless a newer SpanRestored exists.
+  const latestMaskSeqByRef = new Map<string, number>();
+  const activeTaskId = session.state.activeTaskId;
+  for (const msg of sliced) {
+    if (msg.role !== "toolResult") continue;
+    const tr = msg as ToolResultMessage;
+    if (tr.toolName !== "cairn_restore" || tr.isError) continue;
+    const sanitizedId = sanitizeCairnIdSegment(tr.toolCallId, "tool");
+    if (!maskedMap.has(sanitizedId) && !maskedMap.has(tr.toolCallId)) continue;
+    const rawText = extractContentText(tr.content);
+    const match = rawText.match(/^Restored (cairn:\/\/[^\s]+)/);
+    if (match?.[1] && activeTaskId !== null) {
+      const ref = match[1];
+      for (const batch of session.state.maskBatches) {
+        if (batch.taskId !== activeTaskId) continue;
+        if (
+          batch.targets.some(
+            (t) =>
+              t.toolCallId === sanitizedId || t.toolCallId === tr.toolCallId,
+          )
+        ) {
+          latestMaskSeqByRef.set(
+            ref,
+            Math.max(latestMaskSeqByRef.get(ref) ?? 0, batch.createdSeq),
+          );
         }
       }
     }
   }
 
-  const sliced = messages.slice(safeStart);
   const { messages: maskedMessages, maskedCount } =
     applyStage1MasksToPiMessages(sliced, maskedMap);
 
-  // Detect archiveRefs already returned verbatim by a cairn_restore toolResult in the active task.
-  const restoredRefsInToolResults = new Set<string>();
-  for (const msg of sliced) {
+  // Scan post-mask messages so unmasked cairn_restore toolResults aren't duplicated,
+  // while intentionally masked restores stay suppressed unless re-restored manually later.
+  const suppressedRestoreRefs = new Set<string>();
+  for (const msg of maskedMessages) {
     if (msg.role !== "toolResult") continue;
     const tr = msg as ToolResultMessage;
-    if (tr.toolName !== "cairn_restore") continue;
+    if (tr.toolName !== "cairn_restore" || tr.isError) continue;
     const text = extractContentText(tr.content);
     const match = text.match(/^Restored (cairn:\/\/[^\s]+)/);
     if (match?.[1]) {
-      restoredRefsInToolResults.add(match[1]);
+      suppressedRestoreRefs.add(match[1]);
+    }
+  }
+  for (const [ref, maskSeq] of latestMaskSeqByRef) {
+    const hasNewerRestore =
+      activeTaskId !== null &&
+      session.state.restoredSpans.some(
+        (s) =>
+          s.taskId === activeTaskId &&
+          s.archiveRef === ref &&
+          s.createdSeq > maskSeq,
+      );
+    if (!hasNewerRestore) {
+      suppressedRestoreRefs.add(ref);
     }
   }
 
-  const zone23Text = projection !== null ? renderZones23(projection) : "";
+  // Never drop Zones 2–3 even when prepareRequest returned blocked!
+  const zone23Text =
+    projection !== null
+      ? renderZones23(projection)
+      : renderZones23FromSnapshot(session.inspect());
   const zone4Text = buildZone4Envelope(
     projection,
+    session.state,
     advisories,
-    restoredRefsInToolResults,
+    suppressedRestoreRefs,
   );
 
   const hasAnyMutation =

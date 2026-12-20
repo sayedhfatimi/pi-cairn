@@ -213,20 +213,20 @@ Place optional configuration in `~/.pi/agent/cairn.json` (or `$PI_CODING_AGENT_D
     "compactionThreshold": 48000,
     "maskRecencyTurns": 2,
     "minMaskTargetTokens": 400,
-    "minReclaimTokens": 1500
+    "minReclaimTokens": 2000
   }
 }
 ```
 
-| Option                 | Default          | Description                                                                                                                                                                      |
-| ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `approvalMode`         | `"strict"`       | `"strict"` hides pending model proposals from prompts until approved; `"provisional"` renders them in Zone 4 marked `[PROVISIONAL — UNAPPROVED]`                                 |
-| `coldCacheMode`        | `"advisory"`     | `"advisory"` emits a non-blocking notice after `idle > cacheTTL`; `"confirm"` requests `/cairn ack` or `/cairn close`                                                            |
-| `autoMask`             | `true`           | Automatically run Stage-1 deterministic batch masking when Zone 4 exceeds `budget.compactionThreshold`                                                                           |
-| `showStatus`           | `true`           | Display compact status (`cairn:<task> <N>pin <M>pruned`) in Pi's TUI footer bar once active                                                                                      |
-| `defaultContextWindow` | `200000`         | Fallback context window budget (tokens) when the active model omits `contextWindow`                                                                                              |
-| `defaultCacheTTLMs`    | `300000`         | Provider prompt-cache TTL in ms (default 5 min) used for cold-cache detection                                                                                                    |
-| `budget`               | `cairn` defaults | Partial `BudgetConfig` overrides (`compactionThreshold`, `maskRecencyTurns`, `minMaskTargetTokens`, `minReclaimTokens`, `lessonsCap`, `pinsSoftCap`, `minWorkingHeadroom`, etc.) |
+| Option                 | Default          | Description                                                                                                                                                                                                   |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approvalMode`         | `"strict"`       | `"strict"` hides pending model proposals from prompts until approved; `"provisional"` renders them in Zone 4 marked `[PROVISIONAL — UNAPPROVED]`                                                              |
+| `coldCacheMode`        | `"advisory"`     | `"advisory"` emits a non-blocking notice after `idle > cacheTTL`; `"confirm"` inserts a cold-cache confirmation notice in Zone 4 (preserving Zones 2–3, pins, and masks) until `/cairn ack` or `/cairn close` |
+| `autoMask`             | `true`           | Automatically run Stage-1 deterministic batch masking (never Stage-2 summarization) when Zone 4 exceeds `budget.compactionThreshold`                                                                          |
+| `showStatus`           | `true`           | Display compact status (`cairn:<task> <N>pin <M>pruned`) in Pi's TUI footer bar once active                                                                                                                   |
+| `defaultContextWindow` | `200000`         | Fallback context window budget (tokens) when the active model omits `contextWindow`                                                                                                                           |
+| `defaultCacheTTLMs`    | `300000`         | Provider prompt-cache TTL in ms (default 5 min) used for cold-cache detection                                                                                                                                 |
+| `budget`               | `cairn` defaults | Partial `BudgetConfig` overrides (`compactionThreshold`, `maskRecencyTurns`, `minMaskTargetTokens`, `minReclaimTokens`, `lessonsCap`, `pinsSoftCap`, `minWorkingHeadroom`, etc.)                              |
 
 ---
 

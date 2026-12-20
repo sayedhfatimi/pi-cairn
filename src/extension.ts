@@ -10,11 +10,7 @@ import {
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
 import type { PiModelInfo } from "./provider-bridge.js";
-import {
-  formatCompactionPreservation,
-  formatStatusBar,
-  PiCairnManager,
-} from "./session-manager.js";
+import { formatStatusBar, PiCairnManager } from "./session-manager.js";
 import { registerCairnTools } from "./tools.js";
 import type { PiCairnOptions } from "./types.js";
 
@@ -82,7 +78,9 @@ export function createPiCairnExtension(
         return;
       }
       try {
-        const { snapshot, cursor } = await manager.inspect(toModelInfo(ctx));
+        const { snapshot, cursor } = await manager.runExclusive(() =>
+          manager.inspect(toModelInfo(ctx)),
+        );
         ctx.ui.setStatus(STATUS_KEY, formatStatusBar(snapshot, cursor));
       } catch {
         // Non-fatal UI status refresh error.
@@ -91,6 +89,7 @@ export function createPiCairnExtension(
 
     // 1. Session lifecycle hooks (startup, reload, resume, fork, tree navigation, shutdown)
     pi.on("session_start", async (_event, ctx) => {
+      activeSystemPrompt = "";
       syncContext(ctx, true);
       await refreshStatus(ctx);
     });
@@ -114,44 +113,55 @@ export function createPiCairnExtension(
       activeSystemPrompt = event.systemPrompt;
     });
 
-    // 2. Context hook: 4-zone KV-cache-aware projection with universal Zone 1 immutability
+    // 2. Context hook: 4-zone KV-cache-aware projection with universal Zone 1 immutability (fail-open)
     pi.on("context", async (event, ctx) => {
       syncContext(ctx, false);
-      const result = await manager.runExclusive(() =>
-        manager.projectContext({
-          messages: event.messages,
-          systemPromptText: activeSystemPrompt || ctx.getSystemPrompt(),
-          model: toModelInfo(ctx),
-        }),
-      );
-      await refreshStatus(ctx);
-      if (!result.modified || result.messages === undefined) {
+      try {
+        const result = await manager.runExclusive(() =>
+          manager.projectContext({
+            messages: event.messages,
+            systemPromptText: activeSystemPrompt || ctx.getSystemPrompt(),
+            model: toModelInfo(ctx),
+          }),
+        );
+        await refreshStatus(ctx);
+        if (!result.modified || result.messages === undefined) {
+          return undefined;
+        }
+        return { messages: result.messages };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(`pi-cairn: context hook failed open (${message})`);
         return undefined;
       }
-      return { messages: result.messages };
     });
 
-    // 3. Compaction coordination: preserve authoritative Zones 2–3 if Pi compacts
+    // 3. Compaction coordination: cancel redundant threshold compaction when cairn already pruned Zone 4
     pi.on("session_before_compact", async (event, ctx) => {
       syncContext(ctx, false);
       if (!manager.hasActiveState()) return undefined;
-      const { snapshot } = await manager.inspect(toModelInfo(ctx));
-      const preservation = formatCompactionPreservation(snapshot);
-      if (preservation === undefined) return undefined;
-
-      // Also record a non-LLM custom entry so cairn's state survives cleanly on the branch.
-      if (event.reason === "overflow" && ctx.hasUI) {
-        ctx.ui.notify(
-          "cairn: preserving authoritative Living Plan, Pins, Lessons, and Stubs across Pi compaction.",
-          "info",
-        );
-      }
-      return undefined;
+      return manager.runExclusive(async () => {
+        if (event.reason === "threshold") {
+          const shouldCancel = await manager.shouldCancelThresholdCompaction(
+            toModelInfo(ctx),
+          );
+          if (shouldCancel) {
+            return { cancel: true };
+          }
+        }
+        if (event.reason === "overflow" && ctx.hasUI) {
+          ctx.ui.notify(
+            "cairn: preserving authoritative Living Plan, Pins, Lessons, and Stubs across Pi compaction.",
+            "info",
+          );
+        }
+        return undefined;
+      });
     });
 
     pi.on("session_compact", async (_event, ctx) => {
       syncContext(ctx, false);
-      await manager.onPiCompacted();
+      await manager.runExclusive(() => manager.onPiCompacted());
       await refreshStatus(ctx);
     });
 

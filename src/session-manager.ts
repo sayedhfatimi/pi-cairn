@@ -13,6 +13,7 @@ import {
   PiBranchSessionStore,
   type PiSessionManagerLike,
 } from "./branch-store.js";
+import { sanitizeBudgetPatch } from "./config.js";
 import {
   convertPiMessagesToTurns,
   projectPiContext,
@@ -48,8 +49,11 @@ export class PiCairnManager {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    this.queue = prev.then(() => gate);
-    await prev;
+    this.queue = prev.then(
+      () => gate,
+      () => gate,
+    );
+    await prev.catch(() => undefined);
     try {
       return await fn();
     } finally {
@@ -121,7 +125,7 @@ export class PiCairnManager {
   private buildBudget(): BudgetConfig {
     return {
       ...DEFAULT_BUDGET_CONFIG,
-      ...this.options.budget,
+      ...(sanitizeBudgetPatch(this.options.budget) ?? {}),
     };
   }
 
@@ -140,20 +144,14 @@ export class PiCairnManager {
     const exists = await this.store.exists(sessionId);
 
     if (exists) {
-      const session = await ContextSession.resume({
+      return ContextSession.resume({
         sessionId,
         store: this.store,
         provider,
         summarizer: this.summarizer,
         clock: this.clock,
+        snapshotIntervalEvents: 10,
       });
-      if (
-        session.state.lastModelId !== undefined &&
-        session.state.lastModelId !== provider.modelId
-      ) {
-        return session.switchProvider(provider);
-      }
-      return session;
     }
 
     return ContextSession.open({
@@ -165,6 +163,7 @@ export class PiCairnManager {
       budget: this.buildBudget(),
       approvalMode: this.options.approvalMode ?? "strict",
       coldCacheMode: this.options.coldCacheMode ?? "advisory",
+      snapshotIntervalEvents: 10,
     });
   }
 
@@ -191,6 +190,7 @@ export class PiCairnManager {
     readonly stubId: string;
     readonly archiveRef: string;
     readonly promotedCount: number;
+    readonly pendingProposalCount: number;
     readonly nextTaskId: string;
     readonly prunedMessageCount: number;
   }> {
@@ -263,6 +263,7 @@ export class PiCairnManager {
       stubId: closed.stubId,
       archiveRef: stub?.archiveRefs[0] ?? `cairn://${sessionId}`,
       promotedCount: closed.promotedPinIds.length,
+      pendingProposalCount: closed.pendingProposals.length,
       nextTaskId,
       prunedMessageCount: nextStart,
     };
@@ -281,9 +282,7 @@ export class PiCairnManager {
     // Zero-harm fast path: if no cairn events exist on this branch yet AND Zone 4 isn't
     // near compactionThreshold, avoid writing any cairn entries on idle sessions.
     if (!this.hasActiveState()) {
-      const threshold =
-        this.options.budget?.compactionThreshold ??
-        DEFAULT_BUDGET_CONFIG.compactionThreshold;
+      const threshold = this.buildBudget().compactionThreshold;
       const approxTokens = params.messages.reduce(
         (acc, m) => acc + JSON.stringify(m).length / 4,
         0,
@@ -329,16 +328,57 @@ export class PiCairnManager {
     return result;
   }
 
+  /**
+   * Read-only inspection: returns `snapshot: null` when cairn is inactive on the current
+   * Pi branch so inspecting never mutates the JSONL session tree.
+   */
   async inspect(model?: PiModelInfo): Promise<{
-    readonly snapshot: SessionSnapshot;
+    readonly snapshot: SessionSnapshot | null;
     readonly cursor: PiSessionCursor;
   }> {
+    if (!this.hasActiveState()) {
+      return {
+        snapshot: null,
+        cursor: { ...DEFAULT_PI_CURSOR },
+      };
+    }
     const session = await this.getOrOpen(model);
     const cursor = await this.loadCursor();
     return {
       snapshot: session.inspect(),
       cursor,
     };
+  }
+
+  /** Estimates whether Pi's automatic threshold compaction can be safely cancelled because cairn pruned Zone 4. */
+  async shouldCancelThresholdCompaction(model?: PiModelInfo): Promise<boolean> {
+    if (!this.hasActiveState()) return false;
+    const cursor = await this.loadCursor();
+    if (cursor.activeTaskStartIndex <= 0) return false;
+    let branchMessages: readonly AgentMessage[] = [];
+    try {
+      branchMessages = this.getSessionManager()
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    } catch {
+      return false;
+    }
+    const safeStart = snapToAtomicBoundary(
+      branchMessages,
+      Math.min(cursor.activeTaskStartIndex, branchMessages.length),
+    );
+    const activeSlice = branchMessages.slice(safeStart);
+    const activeApproxTokens = activeSlice.reduce(
+      (acc, m) => acc + JSON.stringify(m).length / 4,
+      0,
+    );
+    const maxWindow =
+      typeof model?.contextWindow === "number" &&
+      Number.isFinite(model.contextWindow) &&
+      model.contextWindow > 0
+        ? model.contextWindow
+        : (this.options.defaultContextWindow ?? 200_000);
+    return activeApproxTokens < maxWindow * 0.6;
   }
 
   async acknowledgeNextColdCache(): Promise<void> {
@@ -352,11 +392,21 @@ export class PiCairnManager {
   async onPiCompacted(): Promise<void> {
     if (!this.hasActiveState()) return;
     const cursor = await this.loadCursor();
+    // Reconcile syncedMessageCount against Pi's post-compaction kept messages so kept turns
+    // are NOT re-archived as duplicate turns on the next context hook.
+    let keptCount = 0;
+    try {
+      keptCount = this.getSessionManager()
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system").length;
+    } catch {
+      keptCount = 0;
+    }
     await this.saveCursor({
       ...cursor,
       activeTaskStartIndex: 0,
-      syncedMessageCount: 0,
-      lastObservedMessageCount: 0,
+      syncedMessageCount: keptCount,
+      lastObservedMessageCount: keptCount,
       pendingBoundaryAdvance: false,
     });
   }
@@ -368,9 +418,10 @@ export class PiCairnManager {
 
 /** Concise one-line TUI footer status string (returns undefined when cairn is inactive). */
 export function formatStatusBar(
-  snapshot: SessionSnapshot,
+  snapshot: SessionSnapshot | null,
   cursor: PiSessionCursor,
 ): string | undefined {
+  if (snapshot === null) return undefined;
   const totalPins =
     snapshot.consolidatedPins.length + snapshot.inPlacePins.length;
   const hasActivity =
@@ -383,7 +434,14 @@ export function formatStatusBar(
 
   if (!hasActivity) return undefined;
 
-  const parts: string[] = [`cairn:${snapshot.activeTask?.taskId ?? "idle"}`];
+  const rawTaskId = snapshot.activeTask?.taskId;
+  const taskLabel =
+    rawTaskId === undefined
+      ? "idle"
+      : rawTaskId.length > 14
+        ? `T${snapshot.taskCount}`
+        : rawTaskId;
+  const parts: string[] = [`cairn:${taskLabel}`];
   if (totalPins > 0) {
     parts.push(`${totalPins}pin`);
   }
@@ -438,13 +496,26 @@ export function formatCompactionPreservation(
 
 /** Renders a human-readable HUD snapshot for `/cairn inspect` and `cairn_inspect`. */
 export function formatInspection(
-  snapshot: SessionSnapshot,
+  snapshot: SessionSnapshot | null,
   cursor: PiSessionCursor,
 ): string {
+  if (snapshot === null) {
+    return "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start).";
+  }
+
+  const planPreview =
+    snapshot.livingPlan === null
+      ? "(none)"
+      : `rev ${snapshot.livingPlan.revision} — ${
+          snapshot.livingPlan.content.length > 100
+            ? `${snapshot.livingPlan.content.slice(0, 100).replace(/\s+/g, " ")}...`
+            : snapshot.livingPlan.content.replace(/\s+/g, " ")
+        }`;
+
   const lines: string[] = [
     `cairn session: ${snapshot.sessionId ?? "unopened"} (events=${snapshot.eventCount}, mode=${snapshot.approvalMode}, coldCache=${snapshot.coldCacheMode})`,
     `Active task: ${snapshot.activeTask?.taskId ?? "none"} (${snapshot.activeTask?.turnIds.length ?? 0} archived turns, Zone 4 pruned prefix=${cursor.activeTaskStartIndex} Pi msgs)`,
-    `Living Plan: ${snapshot.livingPlan ? `rev ${snapshot.livingPlan.revision} — ${snapshot.livingPlan.content.slice(0, 100)}` : "(none)"}`,
+    `Living Plan: ${planPreview}`,
     `Pins: ${snapshot.consolidatedPins.length} consolidated (Zone 3), ${snapshot.inPlacePins.length} in-place (Zone 4)`,
     `Lessons: ${snapshot.activeLessons.length} | Task Stubs: ${snapshot.activeStubs.length} | Pending Proposals: ${snapshot.pendingProposals.length}`,
     `Mask Batches: ${snapshot.maskBatchCount} | Compactions: ${snapshot.compactionCount} | Restored Spans: ${snapshot.restoredSpanCount}`,
@@ -465,6 +536,12 @@ export function formatInspection(
       lines.push(`  - ${p.pinId}: ${p.content}`);
     }
   }
+  if (snapshot.activeLessons.length > 0) {
+    lines.push("Active Lessons (Zone 3):");
+    for (const l of snapshot.activeLessons) {
+      lines.push(`  - ${l.lessonId}: ${l.content}`);
+    }
+  }
   if (snapshot.activeStubs.length > 0) {
     lines.push("Archived Task Stubs:");
     for (const stub of snapshot.activeStubs) {
@@ -478,8 +555,10 @@ export function formatInspection(
       "Pending Proposals (use /cairn approve <id> or /cairn reject <id>):",
     );
     for (const prop of snapshot.pendingProposals) {
+      const suffix =
+        prop.payload.kind === "plan" ? ` (reason: ${prop.payload.reason})` : "";
       lines.push(
-        `  - ${prop.proposalId} (${prop.kind}): ${prop.payload.content}`,
+        `  - ${prop.proposalId} (${prop.kind}): ${prop.payload.content}${suffix}`,
       );
     }
   }

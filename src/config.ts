@@ -1,9 +1,46 @@
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
-import type { BudgetConfig } from "@sayedhfatimi/cairn/core";
+import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
+import {
+  type BudgetConfig,
+  DEFAULT_BUDGET_CONFIG,
+} from "@sayedhfatimi/cairn/core";
 import type { PiCairnOptions } from "./types.js";
+
+const INTEGER_BUDGET_KEYS = new Set<keyof BudgetConfig>([
+  "maskRecencyTurns",
+  "compactionKeepRecentTurns",
+]);
+
+export function sanitizeBudgetPatch(
+  raw: unknown,
+): Partial<BudgetConfig> | undefined {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw !== "object" ||
+    Array.isArray(raw)
+  ) {
+    return undefined;
+  }
+  const obj = raw as Record<string, unknown>;
+  const clean: Record<string, number> = {};
+  for (const key of Object.keys(
+    DEFAULT_BUDGET_CONFIG,
+  ) as (keyof BudgetConfig)[]) {
+    const val = obj[key];
+    if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
+      continue;
+    }
+    if (INTEGER_BUDGET_KEYS.has(key) && !Number.isInteger(val)) {
+      continue;
+    }
+    clean[key] = val;
+  }
+  return Object.keys(clean).length > 0
+    ? (clean as Partial<BudgetConfig>)
+    : undefined;
+}
 
 function readJsonFile(filePath: string): Record<string, unknown> | undefined {
   if (!existsSync(filePath)) return undefined;
@@ -62,12 +99,9 @@ function parsePartialOptions(
   if (typeof raw.showStatus === "boolean") {
     result.showStatus = raw.showStatus;
   }
-  if (
-    raw.budget !== null &&
-    typeof raw.budget === "object" &&
-    !Array.isArray(raw.budget)
-  ) {
-    result.budget = raw.budget as Partial<BudgetConfig>;
+  const budget = sanitizeBudgetPatch(raw.budget);
+  if (budget !== undefined) {
+    result.budget = budget;
   }
   return result;
 }
@@ -81,9 +115,7 @@ export function loadPiCairnOptions(params: {
   readonly isProjectTrusted: boolean;
   readonly overrides?: PiCairnOptions;
 }): PiCairnOptions {
-  const agentDir =
-    process.env.PI_CODING_AGENT_DIR ??
-    join(homedir(), CONFIG_DIR_NAME, "agent");
+  const agentDir = getAgentDir();
   const globalRaw = readJsonFile(join(agentDir, "cairn.json"));
   const projectRaw = params.isProjectTrusted
     ? readJsonFile(join(params.cwd, CONFIG_DIR_NAME, "cairn.json"))
@@ -92,17 +124,19 @@ export function loadPiCairnOptions(params: {
   const globalOpts = parsePartialOptions(globalRaw);
   const projectOpts = parsePartialOptions(projectRaw);
   const overrides = params.overrides ?? {};
+  const { budget: rawOverrideBudget, ...restOverrides } = overrides;
+  const overrideBudget = sanitizeBudgetPatch(rawOverrideBudget);
 
   const mergedBudget: Partial<BudgetConfig> = {
     ...(globalOpts.budget ?? {}),
     ...(projectOpts.budget ?? {}),
-    ...(overrides.budget ?? {}),
+    ...(overrideBudget ?? {}),
   };
 
   return {
     ...globalOpts,
     ...projectOpts,
-    ...overrides,
+    ...restOverrides,
     ...(Object.keys(mergedBudget).length > 0 ? { budget: mergedBudget } : {}),
   };
 }

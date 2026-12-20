@@ -121,7 +121,7 @@ describe("projectPiContext", () => {
       options: {
         autoMask: true,
         budget: {
-          compactionThreshold: 1200,
+          compactionThreshold: 900,
           maskRecencyTurns: 1,
           minMaskTargetTokens: 200,
           minReclaimTokens: 200,
@@ -169,10 +169,16 @@ describe("projectPiContext", () => {
     expect(midRes.modified).toBe(true);
     expect(midRes.zone23Injected).toBe(true);
     expect(midRes.prunedCount).toBe(0);
+    expect(midRes.maskedCount).toBeGreaterThan(0);
     expect(midRes.messages).toBeDefined();
     const firstText = JSON.stringify(midRes.messages?.[0]);
     expect(firstText).toContain("<cairn_session_context>");
     expect(firstText).toContain("Living Plan");
+    const maskedToolText = JSON.stringify(midRes.messages?.[2]);
+    expect(maskedToolText).toContain("cairn://");
+    expect(maskedToolText).not.toContain(
+      "export function validateToken() {}\n".repeat(120),
+    );
     const lastText = JSON.stringify(
       midRes.messages?.[midRes.messages.length - 1],
     );

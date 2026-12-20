@@ -87,8 +87,9 @@ export function getCairnArgumentCompletions(
   prefix: string,
 ): AutocompleteItem[] | null {
   const trimmedStart = prefix.trimStart();
-  if (trimmedStart.includes(" ")) {
-    const [sub, ...restParts] = trimmedStart.split(/\s+/);
+  if (/\s/.test(trimmedStart)) {
+    const [rawSub, ...restParts] = trimmedStart.split(/\s+/);
+    const sub = rawSub?.toLowerCase() ?? "";
     const argPrefix = restParts.join(" ").toLowerCase();
     if (sub === "mode") {
       const modes = ["strict", "provisional"].filter((m) =>
@@ -140,11 +141,9 @@ async function executeCairnCommandInner(
     return `${formatInspection(snapshot, cursor)}\n\nRun "/cairn help" for all subcommands.`;
   }
 
-  const spaceIdx = trimmed.indexOf(" ");
-  const sub = (
-    spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)
-  ).toLowerCase();
-  const rest = spaceIdx === -1 ? "" : trimmed.slice(spaceIdx + 1).trim();
+  const match = trimmed.match(/^(\S+)(?:\s+([\s\S]*))?$/);
+  const sub = (match?.[1] ?? trimmed).toLowerCase();
+  const rest = (match?.[2] ?? "").trim();
 
   if (sub === "help") {
     return HELP_TEXT;
@@ -170,13 +169,16 @@ async function executeCairnCommandInner(
       stubLine: rest,
       model,
     });
-    return `Task ${outcome} (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.`;
+    const pendingWarning =
+      closed.pendingProposalCount > 0
+        ? ` (${closed.pendingProposalCount} pending proposal(s) remain unapproved — run "/cairn inspect")`
+        : "";
+    return `Task ${outcome} (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.${pendingWarning}`;
   }
-
-  const session = await manager.getOrOpen(model);
 
   if (sub === "plan") {
     if (rest.length === 0) return "Usage: /cairn plan <living plan text>";
+    const session = await manager.getOrOpen(model);
     await session.updatePlan(rest, "Updated via /cairn plan");
     const rev = session.state.livingPlan?.revision ?? 1;
     return `Living Plan updated to rev ${rev}.`;
@@ -184,18 +186,24 @@ async function executeCairnCommandInner(
 
   if (sub === "pin") {
     if (rest.length === 0) return "Usage: /cairn pin <settled decision text>";
+    const session = await manager.getOrOpen(model);
     const pinId = await session.pin({ kind: "verbatim", content: rest });
     return `Pinned ${pinId} in-place (Zone 4 — zero prefix invalidation; promotes to Zone 3 on /cairn close).`;
   }
 
   if (sub === "unpin") {
     if (rest.length === 0) return "Usage: /cairn unpin <pinId>";
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch.";
+    }
+    const session = await manager.getOrOpen(model);
     await session.unpin(asPinId(rest), "Unpinned via /cairn unpin");
     return `Unpinned ${rest}.`;
   }
 
   if (sub === "lesson") {
     if (rest.length === 0) return "Usage: /cairn lesson <lesson text>";
+    const session = await manager.getOrOpen(model);
     const lessonId = await session.addLesson(rest);
     return `Recorded Lesson ${lessonId}.`;
   }
@@ -206,23 +214,39 @@ async function executeCairnCommandInner(
     }
     const ref = rest as ArchiveRef;
     parseArchiveRef(ref);
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch to restore from.";
+    }
+    const session = await manager.getOrOpen(model);
     const restoreId = await session.restore(ref);
     return `Restored ${rest} into Zone 4 (restoreId=${restoreId}; Zones 1–3 prefix unchanged).`;
   }
 
   if (sub === "approve") {
     if (rest.length === 0) return "Usage: /cairn approve <proposalId>";
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch.";
+    }
+    const session = await manager.getOrOpen(model);
     await session.approveProposal(asProposalId(rest));
     return `Approved proposal ${rest}.`;
   }
 
   if (sub === "reject") {
     if (rest.length === 0) return "Usage: /cairn reject <proposalId>";
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch.";
+    }
+    const session = await manager.getOrOpen(model);
     await session.rejectProposal(asProposalId(rest));
     return `Rejected proposal ${rest}.`;
   }
 
   if (sub === "mask") {
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch to mask.";
+    }
+    const session = await manager.getOrOpen(model);
     const result = await session.compactWorkingMaterial({
       runStage1: true,
       runStage2: false,
@@ -234,6 +258,7 @@ async function executeCairnCommandInner(
     if (rest !== "strict" && rest !== "provisional") {
       return "Usage: /cairn mode <strict|provisional>";
     }
+    const session = await manager.getOrOpen(model);
     await session.setApprovalMode(rest as ApprovalMode);
     return `Approval mode set to "${rest}".`;
   }
@@ -242,11 +267,15 @@ async function executeCairnCommandInner(
     if (rest !== "advisory" && rest !== "confirm") {
       return "Usage: /cairn cold-cache <advisory|confirm>";
     }
+    const session = await manager.getOrOpen(model);
     await session.setColdCacheMode(rest as ColdCacheMode);
     return `Cold-cache mode set to "${rest}".`;
   }
 
   if (sub === "ack") {
+    if (!manager.hasActiveState()) {
+      return "No active cairn state on this Pi branch.";
+    }
     await manager.acknowledgeNextColdCache();
     return "Cold-cache resume acknowledged for the next request.";
   }

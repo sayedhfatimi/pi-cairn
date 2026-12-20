@@ -41,18 +41,17 @@ export function registerCairnTools(
     ],
     parameters: Type.Object({}),
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-      manager.updateContext(
-        () => ctx.sessionManager,
-        undefined,
-        toModelInfo(ctx),
+      const model = toModelInfo(ctx);
+      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const { snapshot, cursor } = await manager.runExclusive(() =>
+        manager.inspect(model),
       );
-      const { snapshot, cursor } = await manager.inspect(toModelInfo(ctx));
       return {
         content: [{ type: "text", text: formatInspection(snapshot, cursor) }],
         details: {
-          sessionId: snapshot.sessionId,
-          activeTaskId: snapshot.activeTask?.taskId ?? null,
-          eventCount: snapshot.eventCount,
+          sessionId: snapshot?.sessionId ?? null,
+          activeTaskId: snapshot?.activeTask?.taskId ?? null,
+          eventCount: snapshot?.eventCount ?? 0,
         },
       };
     },
@@ -81,6 +80,10 @@ export function registerCairnTools(
       ),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const content = params.content.trim();
+      if (content.length === 0) {
+        throw new Error("cairn_propose_pin: content must not be empty.");
+      }
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
       const kind =
@@ -91,7 +94,7 @@ export function registerCairnTools(
         const session = await manager.getOrOpen(model);
         return session.proposePin({
           kind,
-          content: params.content,
+          content,
         });
       });
       await refreshStatus(ctx);
@@ -102,7 +105,7 @@ export function registerCairnTools(
             text: `Proposed Pin (${proposalId}, status=pending). Run "/cairn approve ${proposalId}" to promote it.`,
           },
         ],
-        details: { proposalId, kind: params.kind ?? "distilled" },
+        details: { proposalId, kind },
       };
     },
   });
@@ -123,11 +126,15 @@ export function registerCairnTools(
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const content = params.content.trim();
+      if (content.length === 0) {
+        throw new Error("cairn_propose_lesson: content must not be empty.");
+      }
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
-        return session.proposeLesson(params.content);
+        return session.proposeLesson(content);
       });
       await refreshStatus(ctx);
       return {
@@ -161,11 +168,21 @@ export function registerCairnTools(
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const content = params.content.trim();
+      const reason = params.reason.trim();
+      if (content.length === 0) {
+        throw new Error(
+          "cairn_propose_plan_update: content must not be empty.",
+        );
+      }
+      if (reason.length === 0) {
+        throw new Error("cairn_propose_plan_update: reason must not be empty.");
+      }
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
-        return session.proposePlanUpdate(params.content, params.reason);
+        return session.proposePlanUpdate(content, reason);
       });
       await refreshStatus(ctx);
       return {
@@ -197,11 +214,17 @@ export function registerCairnTools(
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const rawRef = params.archiveRef.trim();
+      const ref = rawRef as ArchiveRef;
+      parseArchiveRef(ref);
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
-      const ref = params.archiveRef as ArchiveRef;
-      parseArchiveRef(ref);
       const { restoreId, content } = await manager.runExclusive(async () => {
+        if (!manager.hasActiveState()) {
+          throw new Error(
+            "cairn_restore: no active cairn state on this Pi branch.",
+          );
+        }
         const session = await manager.getOrOpen(model);
         const id = await session.restore(ref);
         const span = session.state.restoredSpans.find(
@@ -214,10 +237,10 @@ export function registerCairnTools(
         content: [
           {
             type: "text",
-            text: `Restored ${params.archiveRef} (restoreId=${restoreId}):\n${content}`,
+            text: `Restored ${rawRef} (restoreId=${restoreId}):\n${content}`,
           },
         ],
-        details: { archiveRef: params.archiveRef, restoreId },
+        details: { archiveRef: rawRef, restoreId },
       };
     },
   });
