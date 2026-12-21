@@ -7,6 +7,7 @@ import {
   type ArchiveRef,
   asPinId,
   type ControllerMode,
+  formatRestoreToolResult,
   parseArchiveRef,
   type RestoreOptions,
   type SessionSnapshot,
@@ -353,7 +354,7 @@ export function registerCairnTools(
       };
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
-      const { content } = await manager.runExclusive(async () => {
+      const resolved = await manager.runExclusive(async () => {
         if (!manager.hasActiveState()) {
           throw new Error(
             "cairn_restore: no active cairn state on this Pi branch.",
@@ -362,16 +363,13 @@ export function registerCairnTools(
         const session = await manager.getOrOpen(model);
         // Pure read-only archive lookup: tool-result delivers content at immutable turn position
         // without injecting a moving Zone 4 <cairn_working_context> restored span.
-        const resolved = session.readArchive(ref, restoreOptions);
-        return {
-          content: resolved.content.length > 0 ? resolved.content : "(empty)",
-        };
+        return session.readArchive(ref, restoreOptions);
       });
       return {
         content: [
           {
             type: "text",
-            text: `Restored ${rawRef} (read-only):\n${content}`,
+            text: formatRestoreToolResult(rawRef, resolved.content),
           },
         ],
         details: {

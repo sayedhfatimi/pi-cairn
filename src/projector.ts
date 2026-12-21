@@ -10,8 +10,10 @@ import {
   type AtomicTurnGroup,
   asToolCallId,
   asTurnId,
+  CAIRN_TOOL_NAMES,
   type CanonicalSessionState,
   type ContextSession,
+  extractLegacyRestoreIds,
   type HarnessHeader,
   inferCacheWriteToReadRatio,
   type RequestProjection,
@@ -971,22 +973,13 @@ export async function projectPiContext(params: {
   // as tool-results by pre-readArchive versions of `cairn_restore`. Read-only `cairn_restore`
   // tool results never append SpanRestored events and MUST NEVER suppress a subsequent human
   // `/cairn restore <sameRef>` in the same task.
-  const extractLegacyRestoreIds = (rawText: string): string[] => {
-    const ids: string[] = [];
-    const re = /Restored cairn:\/\/[^\s"'\\,})\]]+ \(restoreId=([^\s)]+)\)/g;
-    let m: RegExpExecArray | null = re.exec(rawText);
-    while (m !== null) {
-      if (m[1] !== undefined) ids.push(m[1]);
-      m = re.exec(rawText);
-    }
-    return ids;
-  };
-
   const suppressedRestoreIds = new Set<string>();
   for (const msg of sliced) {
     if (msg.role !== "toolResult") continue;
     const tr = msg as ToolResultMessage;
-    if (tr.toolName !== "cairn_restore" || tr.isError) continue;
+    // Exact name match only (not core isCairnRestoreToolName, which also accepts
+    // prefixed / upper-case names).
+    if (tr.toolName !== CAIRN_TOOL_NAMES.restore || tr.isError) continue;
     const rawText = extractContentText(tr.content);
     for (const restoreId of extractLegacyRestoreIds(rawText)) {
       suppressedRestoreIds.add(restoreId);
