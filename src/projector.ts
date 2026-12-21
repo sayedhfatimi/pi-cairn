@@ -57,20 +57,20 @@ function hasAnyCairnFeatures(
   session: ContextSession<RequestProjection>,
   cursor: PiSessionCursor,
 ): boolean {
-  const snap = session.inspect();
+  const snapshot = session.inspect();
   return (
     cursor.activeTaskStartIndex > 0 ||
     cursor.pendingBoundaryAdvance === true ||
-    snap.coldCacheMode === "confirm" ||
-    snap.livingPlan !== null ||
-    snap.consolidatedPins.length > 0 ||
-    snap.inPlacePins.length > 0 ||
-    snap.activeLessons.length > 0 ||
-    snap.activeStubs.length > 0 ||
-    snap.pendingProposals.length > 0 ||
-    snap.restoredSpanCount > 0 ||
-    snap.maskBatchCount > 0 ||
-    snap.compactionCount > 0
+    snapshot.coldCacheMode === "confirm" ||
+    snapshot.livingPlan !== null ||
+    snapshot.consolidatedPins.length > 0 ||
+    snapshot.inPlacePins.length > 0 ||
+    snapshot.activeLessons.length > 0 ||
+    snapshot.activeStubs.length > 0 ||
+    snapshot.pendingProposals.length > 0 ||
+    snapshot.restoredSpanCount > 0 ||
+    snapshot.maskBatchCount > 0 ||
+    snapshot.compactionCount > 0
   );
 }
 
@@ -150,10 +150,10 @@ export async function projectPiContext(params: {
   }
   syncedMessageCount = nextSyncedCount;
 
-  const safeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
+  const activeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
   const activeTaskId = session.state.activeTaskId;
-  const autoMask = resolveAutoMask(options);
-  const activeFeatures = hasAnyCairnFeatures(session, params.cursor);
+  const autoMaskEnabled = resolveAutoMask(options);
+  const hasActiveFeatures = hasAnyCairnFeatures(session, params.cursor);
   const nudgeEnabled =
     session.state.controllerMode !== "human" &&
     resolveZone4NudgeThreshold(session.state.budget) > 0;
@@ -166,7 +166,7 @@ export async function projectPiContext(params: {
     params.cursor.nudgedTaskId === activeTaskId &&
     params.cursor.nudgedMsgIndex !== undefined &&
     params.cursor.nudgedMessage !== undefined &&
-    params.cursor.nudgedMsgIndex >= safeStart &&
+    params.cursor.nudgedMsgIndex >= activeStart &&
     params.cursor.nudgedMsgIndex < messages.length &&
     !(
       session.state.controllerMode === "reversible" &&
@@ -184,7 +184,7 @@ export async function projectPiContext(params: {
     : undefined;
 
   const buildUpdatedCursor = (): PiSessionCursor => ({
-    activeTaskStartIndex: safeStart,
+    activeTaskStartIndex: activeStart,
     syncedMessageCount,
     lastObservedMessageCount: messages.length,
     pendingBoundaryAdvance: false,
@@ -201,7 +201,7 @@ export async function projectPiContext(params: {
     systemPrompt: params.systemPromptText || "Pi coding assistant",
   };
 
-  if (!activeFeatures && !autoMask && !nudgeEnabled) {
+  if (!hasActiveFeatures && !autoMaskEnabled && !nudgeEnabled) {
     return {
       modified: false,
       cursor: buildUpdatedCursor(),
@@ -236,7 +236,7 @@ export async function projectPiContext(params: {
     prepared.telemetry.zoneTokens.zone4WorkingMaterial +
     prepared.telemetry.zoneTokens.pendingInput;
   const shouldRunStage1 =
-    autoMask &&
+    autoMaskEnabled &&
     ((prepared.status === "ready" &&
       zone4TotalTokens > session.state.budget.compactionThreshold) ||
       (prepared.status === "blocked" &&
@@ -279,8 +279,8 @@ export async function projectPiContext(params: {
     nudgedTaskId === undefined &&
     activeTaskId !== null &&
     pressureAdvisory !== undefined &&
-    messages.length > safeStart &&
-    estimatePiMessagesTokens(messages.slice(safeStart)) >=
+    messages.length > activeStart &&
+    estimatePiMessagesTokens(messages.slice(activeStart)) >=
       Math.floor(pressureAdvisory.nudgeThreshold * NUDGE_TAIL_PRESSURE_RATIO)
   ) {
     const tailIdx = messages.length - 1;
@@ -288,7 +288,7 @@ export async function projectPiContext(params: {
       historyShrank ||
       params.cursor.lastObservedMessageCount === 0 ||
       tailIdx >= params.cursor.lastObservedMessageCount;
-    if (isFreshTail && isNudgeablePiTail(messages, safeStart)) {
+    if (isFreshTail && isNudgeablePiTail(messages, activeStart)) {
       const tailMsg = messages[tailIdx];
       const isSingleTurnFallback = tailMsg?.role !== "user";
       nudgedTaskId = activeTaskId;
@@ -303,7 +303,7 @@ export async function projectPiContext(params: {
   const hasAnchoredNudge =
     nudgedMsgIndex !== undefined && nudgedMessage !== undefined;
   if (
-    !activeFeatures &&
+    !hasActiveFeatures &&
     session.state.maskBatches.length === 0 &&
     !hasAnchoredNudge
   ) {
@@ -321,12 +321,12 @@ export async function projectPiContext(params: {
   }
 
   const advisories: string[] = [];
-  const seenAdvisoryKinds = new Set<string>();
+  const seenAdvisoryKeys = new Set<string>();
   for (const adv of [...prepared.advisories, ...initialAdvisories]) {
     if (adv.kind === "Zone4PressureAdvisory") continue;
     const key = `${adv.kind}:${adv.message}`;
-    if (seenAdvisoryKinds.has(key)) continue;
-    seenAdvisoryKinds.add(key);
+    if (seenAdvisoryKeys.has(key)) continue;
+    seenAdvisoryKeys.add(key);
     advisories.push(adv.message);
   }
 
@@ -343,27 +343,27 @@ export async function projectPiContext(params: {
     );
   }
 
-  const prunedCount = safeStart;
+  const prunedCount = activeStart;
 
   const maskedMap =
     projection !== null
       ? (() => {
-          const m = new Map<string, string>();
+          const masks = new Map<string, string>();
           for (const entry of projection.zone4WorkingMaterial) {
             if (
               entry.kind === "turn_group" &&
               entry.maskedToolOutputs !== undefined
             ) {
               for (const mask of entry.maskedToolOutputs) {
-                m.set(mask.toolCallId, mask.placeholder);
+                masks.set(mask.toolCallId, mask.placeholder);
               }
             }
           }
-          return m;
+          return masks;
         })()
       : collectActiveTaskMaskMap(session.state);
 
-  const sliced = messages.slice(safeStart);
+  const sliced = messages.slice(activeStart);
 
   // Legacy dedup: suppress ONLY specific `restoreId`s that were already emitted (or masked)
   // as tool-results by pre-readArchive versions of `cairn_restore`. Read-only `cairn_restore`
@@ -372,11 +372,12 @@ export async function projectPiContext(params: {
   const suppressedRestoreIds = new Set<string>();
   for (const msg of sliced) {
     if (msg.role !== "toolResult") continue;
-    const tr = msg as ToolResultMessage;
+    const toolResult = msg as ToolResultMessage;
     // Exact name match only (not core isCairnRestoreToolName, which also accepts
     // prefixed / upper-case names).
-    if (tr.toolName !== CAIRN_TOOL_NAMES.restore || tr.isError) continue;
-    const rawText = extractContentText(tr.content);
+    if (toolResult.toolName !== CAIRN_TOOL_NAMES.restore || toolResult.isError)
+      continue;
+    const rawText = extractContentText(toolResult.content);
     for (const restoreId of extractLegacyRestoreIds(rawText)) {
       suppressedRestoreIds.add(restoreId);
     }
@@ -387,7 +388,7 @@ export async function projectPiContext(params: {
 
   let nudgeApplied = false;
   if (nudgedMsgIndex !== undefined && nudgedMessage !== undefined) {
-    const relIdx = nudgedMsgIndex - safeStart;
+    const relIdx = nudgedMsgIndex - activeStart;
     const targetMsg = maskedMessages[relIdx];
     // Only apply onto an unmasked target message at its exact active-slice index.
     if (

@@ -228,16 +228,19 @@ export class PiBranchSessionStore implements SessionStore {
     // Scan from the latest branch event backward so we always find the most recent
     // cached snapshot whose anchorEventId actually lies on the active Pi branch.
     for (let i = folded.events.length - 1; i >= 0; i--) {
-      const ev = folded.events[i];
-      if (ev === undefined) continue;
-      const key = this.snapshotKey(sessionId, ev.eventId);
-      const snap = this.snapshots.get(key);
-      if (snap === undefined) continue;
-      if (isValidStateSnapshot(snap, sessionId) && snap.seq === ev.seq) {
+      const event = folded.events[i];
+      if (event === undefined) continue;
+      const key = this.snapshotKey(sessionId, event.eventId);
+      const snapshot = this.snapshots.get(key);
+      if (snapshot === undefined) continue;
+      if (
+        isValidStateSnapshot(snapshot, sessionId) &&
+        snapshot.seq === event.seq
+      ) {
         // Refresh LRU order
         this.snapshots.delete(key);
-        this.snapshots.set(key, snap);
-        return snap;
+        this.snapshots.set(key, snapshot);
+        return snapshot;
       }
       this.snapshots.delete(key);
     }

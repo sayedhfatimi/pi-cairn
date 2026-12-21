@@ -18,38 +18,38 @@ export function renderZones23(projection: RequestProjection): string {
     );
   }
 
-  const z3 = projection.zone3Survivors;
-  if (z3 !== null) {
-    const z3Lines: string[] = [];
-    if (z3.activePins.length > 0) {
-      z3Lines.push(
+  const zone3 = projection.zone3Survivors;
+  if (zone3 !== null) {
+    const zone3Lines: string[] = [];
+    if (zone3.activePins.length > 0) {
+      zone3Lines.push(
         "### Active Pins (Authoritative Decisions — do not contradict)",
-        ...z3.activePins.map(
+        ...zone3.activePins.map(
           (pin) =>
             `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${pin.authority === "model_autonomous" ? ", MODEL" : ""}) ${pin.content}`,
         ),
       );
     }
-    if (z3.activeLessons.length > 0) {
-      z3Lines.push(
+    if (zone3.activeLessons.length > 0) {
+      zone3Lines.push(
         "### Lessons Learned",
-        ...z3.activeLessons.map(
+        ...zone3.activeLessons.map(
           (lesson) => `- [${lesson.lessonId}] ${lesson.content}`,
         ),
       );
     }
-    if (z3.taskStubs.length > 0) {
-      z3Lines.push(
+    if (zone3.taskStubs.length > 0) {
+      zone3Lines.push(
         "### Completed / Archived Tasks (Restorable via cairn_restore)",
-        ...z3.taskStubs.map(
+        ...zone3.taskStubs.map(
           (stub) =>
             `- [${stub.outcome}${stub.authority === "model_autonomous" ? ", MODEL" : ""}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
         ),
       );
     }
-    if (z3Lines.length > 0) {
+    if (zone3Lines.length > 0) {
       sections.push(
-        ["## Consolidated Survivors (cairn)", ...z3Lines].join("\n"),
+        ["## Consolidated Survivors (cairn)", ...zone3Lines].join("\n"),
       );
     }
   }
@@ -73,9 +73,9 @@ export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
       ].join("\n"),
     );
   }
-  const z3Lines: string[] = [];
+  const zone3Lines: string[] = [];
   if (snapshot.consolidatedPins.length > 0) {
-    z3Lines.push(
+    zone3Lines.push(
       "### Active Pins (Authoritative Decisions — do not contradict)",
       ...snapshot.consolidatedPins.map(
         (pin) =>
@@ -84,7 +84,7 @@ export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
     );
   }
   if (snapshot.activeLessons.length > 0) {
-    z3Lines.push(
+    zone3Lines.push(
       "### Lessons Learned",
       ...snapshot.activeLessons.map(
         (lesson) => `- [${lesson.lessonId}] ${lesson.content}`,
@@ -92,7 +92,7 @@ export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
     );
   }
   if (snapshot.activeStubs.length > 0) {
-    z3Lines.push(
+    zone3Lines.push(
       "### Completed / Archived Tasks (Restorable via cairn_restore)",
       ...snapshot.activeStubs.map(
         (stub) =>
@@ -100,8 +100,10 @@ export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
       ),
     );
   }
-  if (z3Lines.length > 0) {
-    sections.push(["## Consolidated Survivors (cairn)", ...z3Lines].join("\n"));
+  if (zone3Lines.length > 0) {
+    sections.push(
+      ["## Consolidated Survivors (cairn)", ...zone3Lines].join("\n"),
+    );
   }
   if (sections.length === 0) return "";
   return [

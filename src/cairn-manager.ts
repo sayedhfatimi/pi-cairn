@@ -162,9 +162,9 @@ export class PiCairnManager {
     }
     const sessionId = this.store.resolveActiveCairnSessionId();
     const provider = this.buildProvider(model);
-    const exists = await this.store.exists(sessionId);
+    const sessionExists = await this.store.exists(sessionId);
 
-    if (exists) {
+    if (sessionExists) {
       return ContextSession.resume({
         sessionId,
         store: this.store,
@@ -244,8 +244,8 @@ export class PiCairnManager {
       let tailIdx = branchMessages.length - 1;
       const trailingResultIds = new Set<string>();
       while (tailIdx >= 0 && branchMessages[tailIdx]?.role === "toolResult") {
-        const tr = branchMessages[tailIdx] as ToolResultMessage;
-        trailingResultIds.add(tr.toolCallId);
+        const toolResult = branchMessages[tailIdx] as ToolResultMessage;
+        trailingResultIds.add(toolResult.toolCallId);
         tailIdx -= 1;
       }
       const tailMsg = tailIdx >= 0 ? branchMessages[tailIdx] : undefined;

@@ -186,14 +186,14 @@ export function convertPiMessagesToTurns(
       const toolResultsById = new Map<string, ToolResultBlock>();
       let j = i + 1;
       while (j < messages.length && messages[j]?.role === "toolResult") {
-        const tr = messages[j] as ToolResultMessage;
-        const text = extractContentText(tr.content);
-        const sanitized = sanitizeIdSegment(tr.toolCallId, "tool");
-        toolResultsById.set(tr.toolCallId, {
+        const toolResult = messages[j] as ToolResultMessage;
+        const text = extractContentText(toolResult.content);
+        const sanitized = sanitizeIdSegment(toolResult.toolCallId, "tool");
+        toolResultsById.set(toolResult.toolCallId, {
           kind: "tool_result",
           toolCallId: asToolCallId(sanitized),
           content: text.length > 0 ? text : "(empty tool output)",
-          ...(tr.isError ? { isError: true } : {}),
+          ...(toolResult.isError ? { isError: true } : {}),
         });
         j += 1;
       }
@@ -396,26 +396,26 @@ export function estimatePiMessagesTokens(
  */
 const SINGLE_TURN_TOOL_FALLBACK_MIN_MSGS = 6;
 
-/** Returns true when the tail message of `messages` (within `[safeStart, length)`) can carry an anchored Zone 4 nudge. */
+/** Returns true when the tail message of `messages` (within `[activeStart, length)`) can carry an anchored Zone 4 nudge. */
 export function isNudgeablePiTail(
   messages: readonly AgentMessage[],
-  safeStart = 0,
+  activeStart = 0,
 ): boolean {
-  if (messages.length <= safeStart) return false;
+  if (messages.length <= activeStart) return false;
   const tailIdx = messages.length - 1;
   const tailMsg = messages[tailIdx];
   if (tailMsg === undefined) return false;
   if (tailMsg.role === "user") return true;
   if (tailMsg.role !== "toolResult") return false;
   let lastUserIdx = -1;
-  for (let i = tailIdx - 1; i >= safeStart; i -= 1) {
+  for (let i = tailIdx - 1; i >= activeStart; i -= 1) {
     if (messages[i]?.role === "user") {
       lastUserIdx = i;
       break;
     }
   }
   const msgsSinceUser =
-    lastUserIdx >= 0 ? tailIdx - lastUserIdx : tailIdx - safeStart + 1;
+    lastUserIdx >= 0 ? tailIdx - lastUserIdx : tailIdx - activeStart + 1;
   return msgsSinceUser >= SINGLE_TURN_TOOL_FALLBACK_MIN_MSGS;
 }
 
