@@ -1,15 +1,20 @@
-import type {
-  CompactSpanInput,
-  CompactSpanResult,
-  ConsolidationDraft,
-  ConsolidationDraftInput,
-  DistillPinInput,
-  DistillPinResult,
-  ProviderAdapter,
-  ProviderCapabilities,
-  RequestProjection,
-  SummarizationPort,
+import {
+  type CompactSpanInput,
+  type CompactSpanResult,
+  type ConsolidationDraft,
+  type ConsolidationDraftInput,
+  type DistillPinInput,
+  type DistillPinResult,
+  inferCacheWriteToReadRatio,
+  ProjectionPassthroughAdapter,
+  type SummarizationPort,
 } from "@sayedhfatimi/cairn/core";
+
+/**
+ * Re-exported from cairn core (X-01): the multi-vendor cache-write / cache-read pricing
+ * ratio, so voluntary Stage-1 masking avoids mid-task prefix cache busts that cannot amortize.
+ */
+export { inferCacheWriteToReadRatio };
 
 export interface PiModelInfo {
   readonly provider?: string;
@@ -26,66 +31,32 @@ export interface PiProviderAdapterOptions {
 }
 
 /**
- * Infers provider cache-write to cache-read pricing ratio so voluntary Stage-1 masking
- * avoids mid-task prefix cache busts that cannot amortize.
- */
-export function inferCacheWriteToReadRatio(modelId: string): number {
-  // Claude 5.x (Anthropic, Vertex AI @date, Bedrock :0, reversed): 25:1 ($2.50/M write vs $0.10/M read)
-  if (
-    /claude-(?:(?:sonnet|opus|haiku|fable)-5|5(?:[.-]\d+)?-(?:sonnet|opus|haiku|fable))(?:[.\-:@]|$)/i.test(
-      modelId,
-    )
-  ) {
-    return 25;
-  }
-  // Claude 4.x / 3.x: 12.5:1 (1.25x base write vs 0.10x base read)
-  if (/(?:^anthropic\/|claude-)/i.test(modelId)) {
-    return 12.5;
-  }
-  // OpenAI GPT-5 / o3 / o4 (90% cached discount -> 10:1) and Gemini Flash (90% discount -> 10:1)
-  if (
-    /(?:^|\/)(?:gpt-5|o3|o4)(?:[.\-:@]|$)/i.test(modelId) ||
-    /gemini-[^/]*flash/i.test(modelId)
-  ) {
-    return 10;
-  }
-  // OpenAI GPT-4o (50% cached discount -> 2:1)
-  if (/(?:^|\/)gpt-4o(?:[.\-:@]|$)/i.test(modelId)) {
-    return 2;
-  }
-  // Default (GPT-4.1 / Gemini Pro: 75% cached discount -> 4:1)
-  return 4;
-}
-
-/**
  * Lightweight ProviderAdapter bridging Pi's active model metadata into cairn's
  * ContextSession. `@earendil-works/pi-ai` owns wire serialization; cairn produces
  * the 4-zone RequestProjection that projector.ts projects onto Pi's context hook.
+ * Core `ProjectionPassthroughAdapter` with the adapter id `"pi"`.
  */
-export class PiProviderAdapter implements ProviderAdapter<RequestProjection> {
-  readonly id = "pi";
-  readonly modelId: string;
-  readonly capabilities: ProviderCapabilities;
-
+export class PiProviderAdapter extends ProjectionPassthroughAdapter<"pi"> {
   constructor(options: PiProviderAdapterOptions) {
-    this.modelId = options.modelId;
-    this.capabilities = {
-      maxContextWindow: options.maxContextWindow ?? 200_000,
-      cacheTTLMs: options.cacheTTLMs ?? 5 * 60 * 1_000,
-      supportsExplicitCacheBreakpoints:
-        options.supportsExplicitCacheBreakpoints ?? true,
-      cacheWriteToReadRatio:
-        options.cacheWriteToReadRatio ??
-        inferCacheWriteToReadRatio(options.modelId),
-    };
-  }
-
-  countTokens(text: string): number {
-    return Math.max(1, Math.ceil(text.length / 4));
-  }
-
-  serialize(projection: RequestProjection): RequestProjection {
-    return projection;
+    // Read each option with a property get (inherited and getter-backed options work as
+    // before); keep absent options absent.
+    const {
+      modelId,
+      maxContextWindow,
+      cacheTTLMs,
+      supportsExplicitCacheBreakpoints,
+      cacheWriteToReadRatio,
+    } = options;
+    super({
+      id: "pi",
+      modelId,
+      ...(maxContextWindow !== undefined ? { maxContextWindow } : {}),
+      ...(cacheTTLMs !== undefined ? { cacheTTLMs } : {}),
+      ...(supportsExplicitCacheBreakpoints !== undefined
+        ? { supportsExplicitCacheBreakpoints }
+        : {}),
+      ...(cacheWriteToReadRatio !== undefined ? { cacheWriteToReadRatio } : {}),
+    });
   }
 }
 

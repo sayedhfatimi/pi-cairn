@@ -13,6 +13,7 @@ import {
   type CanonicalSessionState,
   type ContextSession,
   type HarnessHeader,
+  inferCacheWriteToReadRatio,
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionSnapshot,
@@ -21,7 +22,6 @@ import {
   type ToolResultBlock,
   type ToolUseBlock,
 } from "@sayedhfatimi/cairn/core";
-import { inferCacheWriteToReadRatio } from "./provider-bridge.js";
 import type { PiCairnOptions, PiSessionCursor } from "./types.js";
 
 function extractContentText(
