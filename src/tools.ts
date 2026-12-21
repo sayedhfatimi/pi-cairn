@@ -17,7 +17,7 @@ import {
 import { Type } from "typebox";
 import type { PiCairnManager } from "./cairn-manager.js";
 import { formatInspection, formatModelPinHygieneHint } from "./format.js";
-import type { PiModelInfo } from "./types.js";
+import { toModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
 
@@ -87,15 +87,6 @@ export function syncActiveControllerTools(
     return;
   }
   pi.setActiveTools(next);
-}
-
-function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
-  if (ctx.model === undefined) return undefined;
-  return {
-    provider: ctx.model.provider,
-    id: ctx.model.id,
-    contextWindow: ctx.model.contextWindow,
-  };
 }
 
 /**

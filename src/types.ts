@@ -1,3 +1,4 @@
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type {
   ApprovalMode,
   BudgetConfig,
@@ -12,6 +13,16 @@ export interface PiModelInfo {
   readonly provider?: string;
   readonly id?: string;
   readonly contextWindow?: number;
+}
+
+/** The active Pi model's identity and context window (`undefined` before a model is set). */
+export function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
+  if (ctx.model === undefined) return undefined;
+  return {
+    provider: ctx.model.provider,
+    id: ctx.model.id,
+    contextWindow: ctx.model.contextWindow,
+  };
 }
 
 export interface PiCairnOptions {

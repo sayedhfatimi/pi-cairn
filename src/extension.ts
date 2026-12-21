@@ -12,18 +12,9 @@ import {
 import { loadPiCairnOptions } from "./config.js";
 import { formatStatusBar } from "./format.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
-import type { PiCairnOptions, PiModelInfo } from "./types.js";
+import { type PiCairnOptions, toModelInfo } from "./types.js";
 
 const STATUS_KEY = "cairn";
-
-function toModelInfo(ctx: ExtensionContext): PiModelInfo | undefined {
-  if (ctx.model === undefined) return undefined;
-  return {
-    provider: ctx.model.provider,
-    id: ctx.model.id,
-    contextWindow: ctx.model.contextWindow,
-  };
-}
 
 /**
  * Factory creating the Pi coding agent extension for `@sayedhfatimi/cairn`.
