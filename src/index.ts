@@ -5,26 +5,40 @@ export {
   PiBranchSessionStore,
   type PiSessionManagerLike,
 } from "./branch-store.js";
-export { PiCairnManager } from "./cairn-manager.js";
+export {
+  type CloseAndAdvanceTaskParams,
+  type CloseAndAdvanceTaskResult,
+  type PiCairnInspection,
+  PiCairnManager,
+  type PiCairnManagerParams,
+  type ProjectContextParams,
+} from "./cairn-manager.js";
 export {
   executeCairnCommand,
   getCairnArgumentCompletions,
 } from "./commands.js";
-export { loadPiCairnOptions } from "./config.js";
+export { type LoadPiCairnOptionsParams, loadPiCairnOptions } from "./config.js";
 export { createPiCairnExtension } from "./extension.js";
 export {
+  type FormatInspectionOptions,
   formatCompactionPreservation,
   formatInspection,
   formatStatusBar,
 } from "./format.js";
 export {
   convertPiMessagesToTurns,
+  type PiTurnConversion,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
-export { type PiProjectionResult, projectPiContext } from "./projector.js";
+export {
+  type PiProjectionResult,
+  type ProjectPiContextParams,
+  projectPiContext,
+} from "./projector.js";
 export {
   inferCacheWriteToReadRatio,
   PiProviderAdapter,
+  type PiProviderAdapterOptions,
   PiSummarizer,
 } from "./provider-bridge.js";
 export {

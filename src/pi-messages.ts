@@ -55,6 +55,12 @@ export function snapToAtomicBoundary(
   return start;
 }
 
+/** `convertPiMessagesToTurns` result: the turns and the message count now synced. */
+export interface PiTurnConversion {
+  readonly turns: readonly AtomicTurnGroup[];
+  readonly nextSyncedCount: number;
+}
+
 /**
  * Converts a slice of Pi AgentMessages into cairn AtomicTurnGroups,
  * pairing assistant ToolCalls with their immediately following ToolResultMessages 1-to-1.
@@ -64,10 +70,7 @@ export function convertPiMessagesToTurns(
   startOffset: number,
   nowMs: number,
   nextTurnSeq = 0,
-): {
-  readonly turns: readonly AtomicTurnGroup[];
-  readonly nextSyncedCount: number;
-} {
+): PiTurnConversion {
   const turns: AtomicTurnGroup[] = [];
   let i = Math.max(0, startOffset);
   let ts = nowMs;

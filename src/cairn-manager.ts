@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import {
+  type ArchiveRef,
   type BudgetConfig,
   type Clock,
   ContextSession,
@@ -12,6 +13,9 @@ import {
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionInspection,
+  type StubId,
+  type TaskCloseOutcome,
+  type TaskId,
 } from "@sayedhfatimi/cairn/core";
 import {
   type AppendCustomEntryFn,
@@ -25,7 +29,7 @@ import {
   isNudgeablePiTail,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
-import { projectPiContext } from "./projector.js";
+import { type PiProjectionResult, projectPiContext } from "./projector.js";
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
   APPROX_CHARS_PER_TOKEN,
@@ -51,6 +55,43 @@ const THRESHOLD_COMPACTION_CANCEL_RATIO = 0.6;
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
 
+export interface PiCairnManagerParams {
+  readonly getSessionManager: () => PiSessionManagerLike;
+  readonly appendEntry: AppendCustomEntryFn;
+  readonly options?: PiCairnOptions;
+  readonly clock?: Clock;
+}
+
+export interface CloseAndAdvanceTaskParams {
+  readonly outcome: TaskCloseOutcome;
+  readonly stubLine: string;
+  readonly actor?: EpistemicAuthority;
+  readonly model?: PiModelInfo;
+  readonly nowMs?: number;
+}
+
+export interface CloseAndAdvanceTaskResult {
+  readonly stubId: StubId;
+  readonly archiveRef: ArchiveRef;
+  readonly promotedCount: number;
+  readonly pendingProposalCount: number;
+  readonly nextTaskId: TaskId;
+  readonly prunedMessageCount: number;
+}
+
+export interface ProjectContextParams {
+  readonly messages: readonly AgentMessage[];
+  readonly systemPromptText: string;
+  readonly model?: PiModelInfo;
+  readonly nowMs?: number;
+}
+
+/** `inspect()` result: `snapshot` is `null` while cairn is inactive on the branch. */
+export interface PiCairnInspection {
+  readonly snapshot: SessionInspection | null;
+  readonly cursor: PiSessionCursor;
+}
+
 /**
  * Coordinates cairn's ContextSession over the active Pi session branch.
  * Re-reads cleanly from Pi's session tree across `/resume`, `/fork`, `/clone`, `/tree`, and `/reload`.
@@ -64,12 +105,7 @@ export class PiCairnManager {
   private activeModel: PiModelInfo = {};
   private readonly mutex = new KeyedMutex();
 
-  constructor(params: {
-    readonly getSessionManager: () => PiSessionManagerLike;
-    readonly appendEntry: AppendCustomEntryFn;
-    readonly options?: PiCairnOptions;
-    readonly clock?: Clock;
-  }) {
+  constructor(params: PiCairnManagerParams) {
     this.getSessionManager = params.getSessionManager;
     this.options = params.options ?? {};
     this.clock = params.clock ?? defaultClock;
@@ -200,20 +236,9 @@ export class PiCairnManager {
    * so Task N's final assistant reply is archived verbatim for lossless `cairn_restore`,
    * then closes the task and advances `activeTaskStartIndex` cleanly.
    */
-  async closeAndAdvanceTask(params: {
-    readonly outcome: "completed" | "abandoned";
-    readonly stubLine: string;
-    readonly actor?: EpistemicAuthority;
-    readonly model?: PiModelInfo;
-    readonly nowMs?: number;
-  }): Promise<{
-    readonly stubId: string;
-    readonly archiveRef: string;
-    readonly promotedCount: number;
-    readonly pendingProposalCount: number;
-    readonly nextTaskId: string;
-    readonly prunedMessageCount: number;
-  }> {
+  async closeAndAdvanceTask(
+    params: CloseAndAdvanceTaskParams,
+  ): Promise<CloseAndAdvanceTaskResult> {
     const nowMs = params.nowMs ?? Date.now();
     const session = await this.getOrOpen(params.model);
     const cursor = await this.loadCursor();
@@ -333,7 +358,8 @@ export class PiCairnManager {
     const sessionId = this.store.resolveActiveCairnSessionId();
     return {
       stubId: closed.stubId,
-      archiveRef: stub?.archiveRefs[0] ?? `cairn://${sessionId}`,
+      archiveRef:
+        stub?.archiveRefs[0] ?? (`cairn://${sessionId}` as ArchiveRef),
       promotedCount: closed.promotedPinIds.length,
       pendingProposalCount: closed.pendingProposals.length,
       nextTaskId,
@@ -341,12 +367,9 @@ export class PiCairnManager {
     };
   }
 
-  async projectContext(params: {
-    readonly messages: readonly AgentMessage[];
-    readonly systemPromptText: string;
-    readonly model?: PiModelInfo;
-    readonly nowMs?: number;
-  }) {
+  async projectContext(
+    params: ProjectContextParams,
+  ): Promise<PiProjectionResult> {
     if (params.model !== undefined) {
       this.activeModel = params.model;
     }
@@ -418,10 +441,7 @@ export class PiCairnManager {
    * Read-only inspection: returns `snapshot: null` when cairn is inactive on the current
    * Pi branch so inspecting never mutates the JSONL session tree.
    */
-  async inspect(model?: PiModelInfo): Promise<{
-    readonly snapshot: SessionInspection | null;
-    readonly cursor: PiSessionCursor;
-  }> {
+  async inspect(model?: PiModelInfo): Promise<PiCairnInspection> {
     if (!this.hasActiveState()) {
       return {
         snapshot: null,

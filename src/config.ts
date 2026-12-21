@@ -83,15 +83,19 @@ function parsePartialOptions(
   return result;
 }
 
+export interface LoadPiCairnOptionsParams {
+  readonly cwd: string;
+  readonly isProjectTrusted: boolean;
+  readonly overrides?: PiCairnOptions;
+}
+
 /**
  * Loads optional cairn configuration from global (~/.pi/agent/cairn.json or PI_CODING_AGENT_DIR/cairn.json)
  * and, only when the project is trusted, project-local (<cwd>/<CONFIG_DIR_NAME>/cairn.json).
  */
-export function loadPiCairnOptions(params: {
-  readonly cwd: string;
-  readonly isProjectTrusted: boolean;
-  readonly overrides?: PiCairnOptions;
-}): PiCairnOptions {
+export function loadPiCairnOptions(
+  params: LoadPiCairnOptionsParams,
+): PiCairnOptions {
   const agentDir = getAgentDir();
   const globalRaw = readJsonFile(join(agentDir, "cairn.json"));
   const projectRaw = params.isProjectTrusted

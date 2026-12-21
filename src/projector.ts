@@ -73,6 +73,16 @@ function hasAnyCairnFeatures(
   );
 }
 
+export interface ProjectPiContextParams {
+  readonly session: ContextSession<RequestProjection>;
+  readonly cursor: PiSessionCursor;
+  readonly messages: readonly AgentMessage[];
+  readonly systemPromptText: string;
+  readonly modelKey: string;
+  readonly options: PiCairnOptions;
+  readonly nowMs?: number;
+}
+
 export interface PiProjectionResult {
   readonly modified: boolean;
   readonly messages?: AgentMessage[];
@@ -104,15 +114,9 @@ const SINGLE_TURN_SUBPHASE_HINT =
  *   Zones 2–3 are placed cleanly at the top of the projected conversation.
  * - Atomic tool-call pairing: never orphans a ToolCall or ToolResultMessage.
  */
-export async function projectPiContext(params: {
-  readonly session: ContextSession<RequestProjection>;
-  readonly cursor: PiSessionCursor;
-  readonly messages: readonly AgentMessage[];
-  readonly systemPromptText: string;
-  readonly modelKey: string;
-  readonly options: PiCairnOptions;
-  readonly nowMs?: number;
-}): Promise<PiProjectionResult> {
+export async function projectPiContext(
+  params: ProjectPiContextParams,
+): Promise<PiProjectionResult> {
   const nowMs = params.nowMs ?? Date.now();
   const { session, messages, options } = params;
 
