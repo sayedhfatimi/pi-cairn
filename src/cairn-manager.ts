@@ -8,7 +8,9 @@ import {
   DEFAULT_BUDGET_CONFIG,
   defaultClock,
   type EpistemicAuthority,
+  InvariantViolationError,
   KeyedMutex,
+  makeArchiveRef,
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionInspection,
@@ -319,11 +321,18 @@ export class PiCairnManager {
       syncedCount = nextSyncedCount;
     }
 
+    // Core closes the task active now and archives it under
+    // makeArchiveRef(sessionId, closedTaskId): the fallback ref below.
+    const closedTaskId = session.state.activeTaskId;
     const closed = await session.closeTask({
       outcome: params.outcome,
       stubLine: params.stubLine,
       ...(params.actor !== undefined ? { actor: params.actor } : {}),
     });
+    if (closedTaskId === null) {
+      // Unreachable: core's closeTask throws when no task is active.
+      throw new InvariantViolationError("No active task to close.");
+    }
     const stub = session.state.stubs.get(closed.stubId);
     const nextTaskId = await session.startTask(
       `Task ${session.state.stubs.size + 1}`,
@@ -356,7 +365,7 @@ export class PiCairnManager {
     return {
       stubId: closed.stubId,
       archiveRef:
-        stub?.archiveRefs[0] ?? (`cairn://${sessionId}` as ArchiveRef),
+        stub?.archiveRefs[0] ?? makeArchiveRef(sessionId, closedTaskId),
       promotedCount: closed.promotedPinIds.length,
       pendingProposalCount: closed.pendingProposals.length,
       nextTaskId,
