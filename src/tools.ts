@@ -13,37 +13,13 @@ import {
   PIN_KINDS,
   parseArchiveRef,
   type RestoreOptions,
-  type SessionInspection,
 } from "@sayedhfatimi/cairn/core";
 import { Type } from "typebox";
-import { formatInspection, type PiCairnManager } from "./session-manager.js";
+import { formatInspection, formatModelPinHygieneHint } from "./format.js";
+import type { PiCairnManager } from "./session-manager.js";
 import type { PiModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
-const MODEL_PIN_HYGIENE_THRESHOLD = 3;
-const MAX_HYGIENE_PIN_LIST = 10;
-
-function formatModelPinHygieneHint(snapshot: SessionInspection): string {
-  const modelPins = [
-    ...snapshot.consolidatedPins,
-    ...snapshot.inPlacePins,
-  ].filter((p) => p.authority === "model_autonomous");
-  if (modelPins.length < MODEL_PIN_HYGIENE_THRESHOLD) {
-    return "";
-  }
-  const shown = modelPins.slice(0, MAX_HYGIENE_PIN_LIST);
-  const overflow = modelPins.length - shown.length;
-  const lines = shown.map((p) => {
-    const compact = p.content.replace(/\s+/g, " ").trim();
-    const preview =
-      compact.length > 72 ? `${compact.slice(0, 72)}...` : compact;
-    return `  - ${p.pinId}: ${preview}`;
-  });
-  if (overflow > 0) {
-    lines.push(`  ... and ${overflow} more (run cairn_inspect for full list)`);
-  }
-  return `\nActive [MODEL] pins (${modelPins.length}):\n${lines.join("\n")}\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates.`;
-}
 
 export const REVERSIBLE_CAIRN_TOOLS = [
   CAIRN_TOOL_NAMES.closeTask,

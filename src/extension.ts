@@ -9,7 +9,8 @@ import {
   getCairnArgumentCompletions,
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
-import { formatStatusBar, PiCairnManager } from "./session-manager.js";
+import { formatStatusBar } from "./format.js";
+import { PiCairnManager } from "./session-manager.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
 import type { PiCairnOptions, PiModelInfo } from "./types.js";
 

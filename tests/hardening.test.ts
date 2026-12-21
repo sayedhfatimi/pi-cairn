@@ -12,13 +12,14 @@ import {
 } from "../src/commands.js";
 import { loadPiCairnOptions, sanitizeBudgetPatch } from "../src/config.js";
 import { createPiCairnExtension } from "../src/extension.js";
+import { formatInspection } from "../src/format.js";
 import { convertPiMessagesToTurns } from "../src/pi-messages.js";
 import {
   inferCacheWriteToReadRatio,
   PiProviderAdapter,
   PiSummarizer,
 } from "../src/provider-bridge.js";
-import { formatInspection, PiCairnManager } from "../src/session-manager.js";
+import { PiCairnManager } from "../src/session-manager.js";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
   CAIRN_EVENT_ENTRY_TYPE,

@@ -2,10 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { getCairnArgumentCompletions } from "../src/commands.js";
 import { createPiCairnExtension } from "../src/extension.js";
-import {
-  formatCompactionPreservation,
-  PiCairnManager,
-} from "../src/session-manager.js";
+import { formatCompactionPreservation } from "../src/format.js";
+import { PiCairnManager } from "../src/session-manager.js";
 import type { PiCairnOptions } from "../src/types.js";
 import { createMockPiHost, execTool } from "./helpers.js";
 

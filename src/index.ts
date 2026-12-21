@@ -12,6 +12,11 @@ export {
 export { loadPiCairnOptions } from "./config.js";
 export { createPiCairnExtension } from "./extension.js";
 export {
+  formatCompactionPreservation,
+  formatInspection,
+  formatStatusBar,
+} from "./format.js";
+export {
   convertPiMessagesToTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
@@ -21,12 +26,7 @@ export {
   PiProviderAdapter,
   PiSummarizer,
 } from "./provider-bridge.js";
-export {
-  formatCompactionPreservation,
-  formatInspection,
-  formatStatusBar,
-  PiCairnManager,
-} from "./session-manager.js";
+export { PiCairnManager } from "./session-manager.js";
 export {
   ALL_CONTROLLER_CAIRN_TOOLS,
   AUTONOMOUS_ONLY_CAIRN_TOOLS,
