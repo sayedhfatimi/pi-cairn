@@ -2,10 +2,16 @@ import {
   resolveZone4NudgeThreshold,
   type SessionInspection,
 } from "@sayedhfatimi/cairn/core";
-import type { PiSessionCursor } from "./types.js";
+import { DEFAULT_CACHE_TTL_MS, type PiSessionCursor } from "./types.js";
 
 const MODEL_PIN_HYGIENE_THRESHOLD = 3;
 const MAX_HYGIENE_PIN_LIST = 10;
+/** Characters of each pin shown in the hygiene hint. */
+const HYGIENE_PIN_PREVIEW_CHARS = 72;
+/** Longer active task ids show as `T<n>` in the status bar. */
+const STATUS_TASK_ID_MAX_CHARS = 14;
+/** Characters of the Living Plan shown in inspection output. */
+const PLAN_PREVIEW_CHARS = 100;
 
 export function formatModelPinHygieneHint(snapshot: SessionInspection): string {
   const modelPins = [
@@ -20,7 +26,9 @@ export function formatModelPinHygieneHint(snapshot: SessionInspection): string {
   const lines = shown.map((p) => {
     const compact = p.content.replace(/\s+/g, " ").trim();
     const preview =
-      compact.length > 72 ? `${compact.slice(0, 72)}...` : compact;
+      compact.length > HYGIENE_PIN_PREVIEW_CHARS
+        ? `${compact.slice(0, HYGIENE_PIN_PREVIEW_CHARS)}...`
+        : compact;
     return `  - ${p.pinId}: ${preview}`;
   });
   if (overflow > 0) {
@@ -52,7 +60,7 @@ export function formatStatusBar(
   const taskLabel =
     rawTaskId === undefined
       ? "idle"
-      : rawTaskId.length > 14
+      : rawTaskId.length > STATUS_TASK_ID_MAX_CHARS
         ? `T${snapshot.taskCount}`
         : rawTaskId;
   const modeSuffix =
@@ -135,7 +143,7 @@ export function formatInspection(
   }
 
   const nowMs = opts?.nowMs ?? Date.now();
-  const cacheTTLMs = opts?.cacheTTLMs ?? 5 * 60 * 1_000;
+  const cacheTTLMs = opts?.cacheTTLMs ?? DEFAULT_CACHE_TTL_MS;
   let cacheStatus = "idle n/a (no requests sent yet)";
   if (snapshot.lastRequestAt !== null) {
     const idleSec = Math.max(
@@ -154,8 +162,8 @@ export function formatInspection(
     snapshot.livingPlan === null
       ? "(none)"
       : `rev ${snapshot.livingPlan.revision} — ${
-          snapshot.livingPlan.content.length > 100
-            ? `${snapshot.livingPlan.content.slice(0, 100).replace(/\s+/g, " ")}...`
+          snapshot.livingPlan.content.length > PLAN_PREVIEW_CHARS
+            ? `${snapshot.livingPlan.content.slice(0, PLAN_PREVIEW_CHARS).replace(/\s+/g, " ")}...`
             : snapshot.livingPlan.content.replace(/\s+/g, " ")
         }`;
 

@@ -57,6 +57,27 @@ export interface PiSessionCursor extends HarnessCursorBase {
   readonly nudgedMessage?: string;
 }
 
+/** Fallback context window when the active model reports none (`defaultContextWindow`). */
+export const DEFAULT_CONTEXT_WINDOW = 200_000;
+/** Fallback prompt-cache TTL (`defaultCacheTTLMs`). */
+export const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1_000;
+export const DEFAULT_APPROVAL_MODE: ApprovalMode = "strict";
+export const DEFAULT_CONTROLLER_MODE: ControllerMode = "autonomous";
+export const DEFAULT_COLD_CACHE_MODE: ColdCacheMode = "advisory";
+export const DEFAULT_AUTO_MASK = true;
+/**
+ * `ContextSession` snapshot cadence (committed events) for Pi sessions. OpenCode uses 25;
+ * both values are kept as they are (tracker B7).
+ */
+export const SNAPSHOT_INTERVAL_EVENTS = 10;
+/** Rough characters-per-token estimate for host messages (no tokenizer). */
+export const APPROX_CHARS_PER_TOKEN = 4;
+
+/** Effective `autoMask` option (on unless set to `false`). */
+export function resolveAutoMask(options: PiCairnOptions): boolean {
+  return options.autoMask ?? DEFAULT_AUTO_MASK;
+}
+
 export const DEFAULT_PI_CURSOR: PiSessionCursor = {
   activeTaskStartIndex: 0,
   syncedMessageCount: 0,

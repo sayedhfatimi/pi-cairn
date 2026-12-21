@@ -15,6 +15,7 @@ import {
   type ToolResultBlock,
   type ToolUseBlock,
 } from "@sayedhfatimi/cairn/core";
+import { APPROX_CHARS_PER_TOKEN } from "./types.js";
 
 export function extractContentText(
   content:
@@ -384,7 +385,7 @@ export function estimatePiMessagesTokens(
       }
     }
   }
-  return Math.ceil(chars / 4);
+  return Math.ceil(chars / APPROX_CHARS_PER_TOKEN);
 }
 
 /**

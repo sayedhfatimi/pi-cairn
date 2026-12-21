@@ -23,7 +23,11 @@ import {
   prependLeadingContext,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
-import type { PiCairnOptions, PiSessionCursor } from "./types.js";
+import {
+  type PiCairnOptions,
+  type PiSessionCursor,
+  resolveAutoMask,
+} from "./types.js";
 import {
   buildZone4Envelope,
   renderZones23,
@@ -79,6 +83,15 @@ export interface PiProjectionResult {
   readonly zone23Injected: boolean;
   readonly prefixFingerprint: string | null;
 }
+
+/** Remaining-turn horizon Stage-1 cache economics amortise a prefix rewrite over. */
+const STAGE1_EXPECTED_REMAINING_TURNS = 4;
+
+/**
+ * A new nudge is anchored only when the live active slice is at least this share of the
+ * nudge threshold (not right after Pi compacted the live transcript).
+ */
+const NUDGE_TAIL_PRESSURE_RATIO = 0.85;
 
 const SINGLE_TURN_SUBPHASE_HINT =
   " (In a long single-turn investigation or subagent run, you can call cairn_close_task after completing an evidence-gathering or research sub-phase — you stay in the same turn with a clean window while pinned findings remain in Zone 3.)";
@@ -139,7 +152,7 @@ export async function projectPiContext(params: {
 
   const safeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
   const activeTaskId = session.state.activeTaskId;
-  const autoMask = options.autoMask ?? true;
+  const autoMask = resolveAutoMask(options);
   const activeFeatures = hasAnyCairnFeatures(session, params.cursor);
   const nudgeEnabled =
     session.state.controllerMode !== "human" &&
@@ -241,7 +254,7 @@ export async function projectPiContext(params: {
       runStage2: false,
       cacheEconomics: {
         cacheWriteToReadRatio: inferCacheWriteToReadRatio(params.modelKey),
-        expectedRemainingTurns: 4,
+        expectedRemainingTurns: STAGE1_EXPECTED_REMAINING_TURNS,
         forceForOverflow: isHardOverflow,
       },
     });
@@ -268,7 +281,7 @@ export async function projectPiContext(params: {
     pressureAdvisory !== undefined &&
     messages.length > safeStart &&
     estimatePiMessagesTokens(messages.slice(safeStart)) >=
-      Math.floor(pressureAdvisory.nudgeThreshold * 0.85)
+      Math.floor(pressureAdvisory.nudgeThreshold * NUDGE_TAIL_PRESSURE_RATIO)
   ) {
     const tailIdx = messages.length - 1;
     const isFreshTail =

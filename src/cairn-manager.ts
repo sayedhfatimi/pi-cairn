@@ -31,11 +31,25 @@ import {
 import { projectPiContext } from "./projector.js";
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
+  APPROX_CHARS_PER_TOKEN,
+  DEFAULT_APPROVAL_MODE,
+  DEFAULT_CACHE_TTL_MS,
+  DEFAULT_COLD_CACHE_MODE,
+  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_CONTROLLER_MODE,
   DEFAULT_PI_CURSOR,
   type PiCairnOptions,
   type PiModelInfo,
   type PiSessionCursor,
+  resolveAutoMask,
+  SNAPSHOT_INTERVAL_EVENTS,
 } from "./types.js";
+
+/**
+ * Pi's threshold compaction is cancelled when cairn's active slice is below this share of
+ * the context window (cairn already pruned Zone 4).
+ */
+const THRESHOLD_COMPACTION_CANCEL_RATIO = 0.6;
 
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
@@ -99,7 +113,7 @@ export class PiCairnManager {
     model?: PiModelInfo,
   ): Promise<ControllerMode> {
     if (!this.hasActiveState()) {
-      return this.options.controllerMode ?? "autonomous";
+      return this.options.controllerMode ?? DEFAULT_CONTROLLER_MODE;
     }
     const session = await this.getOrOpen(model);
     return session.state.controllerMode;
@@ -120,11 +134,11 @@ export class PiCairnManager {
       Number.isFinite(info.contextWindow) &&
       info.contextWindow > 0
         ? info.contextWindow
-        : (this.options.defaultContextWindow ?? 200_000);
+        : (this.options.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW);
     return new PiProviderAdapter({
       modelId,
       maxContextWindow,
-      cacheTTLMs: this.options.defaultCacheTTLMs ?? 5 * 60 * 1_000,
+      cacheTTLMs: this.options.defaultCacheTTLMs ?? DEFAULT_CACHE_TTL_MS,
     });
   }
 
@@ -157,7 +171,7 @@ export class PiCairnManager {
         provider,
         summarizer: this.summarizer,
         clock: this.clock,
-        snapshotIntervalEvents: 10,
+        snapshotIntervalEvents: SNAPSHOT_INTERVAL_EVENTS,
       });
     }
 
@@ -168,10 +182,10 @@ export class PiCairnManager {
       summarizer: this.summarizer,
       clock: this.clock,
       budget: this.buildBudget(),
-      approvalMode: this.options.approvalMode ?? "strict",
-      controllerMode: this.options.controllerMode ?? "autonomous",
-      coldCacheMode: this.options.coldCacheMode ?? "advisory",
-      snapshotIntervalEvents: 10,
+      approvalMode: this.options.approvalMode ?? DEFAULT_APPROVAL_MODE,
+      controllerMode: this.options.controllerMode ?? DEFAULT_CONTROLLER_MODE,
+      coldCacheMode: this.options.coldCacheMode ?? DEFAULT_COLD_CACHE_MODE,
+      snapshotIntervalEvents: SNAPSHOT_INTERVAL_EVENTS,
     });
   }
 
@@ -345,12 +359,14 @@ export class PiCairnManager {
     // avoid writing any cairn entries on idle sessions.
     if (!this.hasActiveState()) {
       const budget = this.buildBudget();
-      const effectiveMode = this.options.controllerMode ?? "autonomous";
+      const effectiveMode =
+        this.options.controllerMode ?? DEFAULT_CONTROLLER_MODE;
       const nudgeThreshold =
         effectiveMode !== "human" ? resolveZone4NudgeThreshold(budget) : 0;
       const approxTokens = estimatePiMessagesTokens(params.messages);
       const needsAutoMask =
-        this.options.autoMask !== false &&
+        // `!== false` (not truthiness) keeps 0.6.0's result for any runtime value.
+        resolveAutoMask(this.options) !== false &&
         approxTokens >= budget.compactionThreshold;
       const needsNudge =
         nudgeThreshold > 0 &&
@@ -442,7 +458,7 @@ export class PiCairnManager {
     );
     const activeSlice = branchMessages.slice(safeStart);
     const activeApproxTokens = activeSlice.reduce(
-      (acc, m) => acc + JSON.stringify(m).length / 4,
+      (acc, m) => acc + JSON.stringify(m).length / APPROX_CHARS_PER_TOKEN,
       0,
     );
     const maxWindow =
@@ -450,8 +466,8 @@ export class PiCairnManager {
       Number.isFinite(model.contextWindow) &&
       model.contextWindow > 0
         ? model.contextWindow
-        : (this.options.defaultContextWindow ?? 200_000);
-    return activeApproxTokens < maxWindow * 0.6;
+        : (this.options.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW);
+    return activeApproxTokens < maxWindow * THRESHOLD_COMPACTION_CANCEL_RATIO;
   }
 
   async acknowledgeNextColdCache(): Promise<void> {
