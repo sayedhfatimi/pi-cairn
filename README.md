@@ -31,10 +31,14 @@ Optional configuration lives in `~/.pi/agent/cairn.json` (global) or `.pi/cairn.
 ```json
 {
   "approvalMode": "strict",
-  "controllerMode": "human",
+  "controllerMode": "autonomous",
   "coldCacheMode": "advisory",
   "autoMask": true,
-  "showStatus": true
+  "showStatus": true,
+  "budget": {
+    "compactionThreshold": 48000,
+    "zone4NudgeThreshold": 36000
+  }
 }
 ```
 
@@ -87,7 +91,7 @@ Read the full **[User Guide & Configuration Reference (docs/usage.md)](docs/usag
 
 - **Branch-native persistence (`pi.appendEntry` + `ctx.sessionManager.getBranch()`):** Every `cairn` event and boundary cursor is persisted as an invisible custom entry directly on Pi's JSONL session tree — zero sidecar files, and native support for `/resume`, `/reload`, `/fork`, `/clone`, `/tree`, and `--no-session`.
 - **Universal Zone 1 cache-warmth (`pi.on("context")`):** Pi's leading `SystemMessage` (Zone 1: base system prompt + tool definitions) stays **100% immutable across `/cairn close`** on Anthropic, OpenAI, and Gemini alike. Zones 2–3 (Living Plan + Consolidated Survivors) are placed cleanly at the top of the active conversation, closed-task turns are pruned at atomic `toolCall`/`toolResult` boundaries (zero LLM summarization), oversized older `toolResult`s undergo deterministic Stage-1 batch masking with restorable `ArchiveRef` placeholders, and sessions not using `cairn` pass through untouched (zero-harm baseline).
-- **Native Pi UX & 3-tier controller modes:** `/cairn` slash command with TUI tab autocomplete (`getArgumentCompletions`), compact footer HUD (`ctx.ui.setStatus("cairn", ...)`), 5 core epistemic tools (`cairn_inspect`, `cairn_propose_pin`, `cairn_propose_lesson`, `cairn_propose_plan_update`, `cairn_restore`), and opt-in `controllerMode` (`"human"` default with zero extra Zone 1 tool-schema tokens, `"reversible"` adding `cairn_close_task` / `cairn_abandon_task`, or `"autonomous"` adding `[MODEL]`-tagged `cairn_pin` / `cairn_unpin` / `cairn_supersede_pin` with hard core protection against mutating human Pins), plus `session_before_compact` / `session_compact` coordination.
+- **Native Pi UX & 3-tier controller modes:** `/cairn` slash command with TUI tab autocomplete (`getArgumentCompletions`), compact footer HUD (`ctx.ui.setStatus("cairn", ...)`), 5 core epistemic tools (`cairn_inspect`, `cairn_propose_pin`, `cairn_propose_lesson`, `cairn_propose_plan_update`, `cairn_restore`), and 3-tier `controllerMode` (**`"autonomous"` default**, enabling `[MODEL]`-tagged `cairn_pin` / `cairn_unpin` / `cairn_supersede_pin` + `cairn_close_task` / `cairn_abandon_task` with hard core protection against mutating human Pins and KV-cache-safe Zone 4 pressure nudges; `"reversible"` for task-closing only; or `"human"` opt-in for manual control with zero extra Zone 1 tool-schema tokens), plus `session_before_compact` / `session_compact` coordination.
 
 ## Live Verified Benchmarks (`pi v1.10.0`)
 

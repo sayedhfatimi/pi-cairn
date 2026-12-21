@@ -116,7 +116,7 @@ export class PiCairnManager {
     model?: PiModelInfo,
   ): Promise<ControllerMode> {
     if (!this.hasActiveState()) {
-      return this.options.controllerMode ?? "human";
+      return this.options.controllerMode ?? "autonomous";
     }
     const session = await this.getOrOpen(model);
     return session.state.controllerMode;
@@ -185,7 +185,7 @@ export class PiCairnManager {
       clock: this.clock,
       budget: this.buildBudget(),
       approvalMode: this.options.approvalMode ?? "strict",
-      controllerMode: this.options.controllerMode ?? "human",
+      controllerMode: this.options.controllerMode ?? "autonomous",
       coldCacheMode: this.options.coldCacheMode ?? "advisory",
       snapshotIntervalEvents: 10,
     });
@@ -357,11 +357,11 @@ export class PiCairnManager {
     }
 
     // Zero-harm fast path: if no cairn events exist on this branch yet AND Zone 4 isn't
-    // near compactionThreshold (or zone4NudgeThreshold when opted into reversible/autonomous),
+    // near compactionThreshold (or zone4NudgeThreshold when controllerMode !== "human"),
     // avoid writing any cairn entries on idle sessions.
     if (!this.hasActiveState()) {
       const budget = this.buildBudget();
-      const effectiveMode = this.options.controllerMode ?? "human";
+      const effectiveMode = this.options.controllerMode ?? "autonomous";
       const nudgeThreshold =
         effectiveMode !== "human" ? resolveZone4NudgeThreshold(budget) : 0;
       const approxTokens = estimatePiMessagesTokens(params.messages);

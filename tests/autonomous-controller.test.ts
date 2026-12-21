@@ -133,9 +133,10 @@ function execTool(
 }
 
 describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", () => {
-  test("human default hides all 5 controller tools (zero Zone 1 schema overhead) and blocks execution", async () => {
-    const host = createMockPiHostWithActiveTools();
-    createPiCairnExtension()(host.pi);
+  test("autonomous default activates all 5 controller tools while explicit human mode hides them (zero Zone 1 schema overhead) and blocks execution", async () => {
+    // 1. Default ("autonomous"): activates all 5 controller tools on startup with zero storage writes
+    const defaultHost = createMockPiHostWithActiveTools();
+    createPiCairnExtension()(defaultHost.pi);
 
     // Tab completion includes controller subcommand & modes
     expect(getCairnArgumentCompletions("contr")?.map((i) => i.value)).toEqual([
@@ -145,12 +146,31 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
       getCairnArgumentCompletions("controller a")?.map((i) => i.value),
     ).toEqual(["controller autonomous"]);
 
+    await defaultHost.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    expect(defaultHost.getActiveTools()).toContain("cairn_close_task");
+    expect(defaultHost.getActiveTools()).toContain("cairn_abandon_task");
+    expect(defaultHost.getActiveTools()).toContain("cairn_pin");
+    expect(defaultHost.getActiveTools()).toContain("cairn_unpin");
+    expect(defaultHost.getActiveTools()).toContain("cairn_supersede_pin");
+    expect(
+      defaultHost.sm
+        .getBranch()
+        .filter(
+          (e) => e.type === "custom" && e.customType.startsWith("cairn:"),
+        ),
+    ).toHaveLength(0);
+
+    // 2. Explicit "human" mode: zero setActiveTools churn, hides all 5 controller tools, blocks execution
+    const host = createMockPiHostWithActiveTools();
+    createPiCairnExtension({ controllerMode: "human" })(host.pi);
     await host.emit("session_start", {
       type: "session_start",
       reason: "startup",
     });
 
-    // setActiveTools was not even called on human default (zero churn)
     expect(host.getSetActiveToolsCalls()).toBe(0);
     expect(host.getActiveTools()).not.toContain("cairn_close_task");
     expect(host.getActiveTools()).not.toContain("cairn_abandon_task");
@@ -873,11 +893,13 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
         "<cairn_advisory>",
       );
     }
-    // Brand-new TR3 (index 6) carries the autonomous nudge (both cairn_pin and cairn_close_task)
+    // Brand-new TR3 (index 6) carries the autonomous nudge + single-turn subagent sub-phase hint
     const trTailFirst = JSON.stringify(projCrossed.messages[6]);
     expect(trTailFirst).toContain("<cairn_advisory>");
     expect(trTailFirst).toContain("cairn_pin");
+    expect(trTailFirst).toContain("cairn_supersede_pin");
     expect(trTailFirst).toContain("cairn_close_task");
+    expect(trTailFirst).toContain("single-turn investigation or subagent run");
 
     // Next step in the SAME task: model does another tool call without closing yet
     autoHost.sm.appendMessage({
@@ -954,6 +976,63 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     expect(task2Str).toContain("Finished billing.ts audit");
     expect(task2Str).toContain("<cairn_advisory>");
     expect(task2Str).toContain("cairn_close_task");
+    // User-boundary nudge stays concise (omits the single-turn tool-fallback subagent addendum)
+    expect(task2Str).not.toContain("single-turn investigation or subagent run");
+
+    // Rolling-progress [MODEL] pin hygiene: once >= 3 active [MODEL] pins exist,
+    // cairn_pin and cairn_close_task surface exact [MODEL] pin IDs (excluding human pins)
+    const autoCmd = autoHost.commands.get("cairn");
+    await autoCmd?.handler(
+      "pin Human pin excluded from MODEL list",
+      autoHost.ctx,
+    );
+    const p1 = await execTool(
+      autoHost.tools,
+      "cairn_pin",
+      { content: "Progress snapshot 1" },
+      autoHost.ctx,
+    );
+    expect((p1.content[0] as { text: string }).text).not.toContain(
+      "Active [MODEL] pins",
+    );
+    await execTool(
+      autoHost.tools,
+      "cairn_pin",
+      { content: "Progress snapshot 2" },
+      autoHost.ctx,
+    );
+    const p3 = await execTool(
+      autoHost.tools,
+      "cairn_pin",
+      { content: "Progress snapshot 3" },
+      autoHost.ctx,
+    );
+    const p3Text = (p3.content[0] as { text: string }).text;
+    expect(p3Text).toContain("Active [MODEL] pins (3):");
+    expect(p3Text).toContain("cairn_supersede_pin");
+    expect(p3Text).not.toContain("Human pin excluded from MODEL list");
+    const closeWithHint = await execTool(
+      autoHost.tools,
+      "cairn_close_task",
+      { stubLine: "Closed task with 3 MODEL pins" },
+      autoHost.ctx,
+    );
+    expect((closeWithHint.content[0] as { text: string }).text).toContain(
+      "Active [MODEL] pins (3):",
+    );
+
+    // Downgrading to "reversible" omits the cairn_supersede_pin hygiene tip on cairn_close_task
+    await autoCmd?.handler("controller reversible", autoHost.ctx);
+    const closeInRev = await execTool(
+      autoHost.tools,
+      "cairn_close_task",
+      { stubLine: "Closed in reversible mode" },
+      autoHost.ctx,
+    );
+    expect((closeInRev.content[0] as { text: string }).text).not.toContain(
+      "Active [MODEL] pins",
+    );
+    await autoCmd?.handler("controller autonomous", autoHost.ctx);
 
     // Host compaction clears anchored nudge and does NOT re-nudge a small post-compaction window
     await autoHost.emit("session_compact", { type: "session_compact" });

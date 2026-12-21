@@ -139,7 +139,7 @@ describe("pi-cairn end-to-end extension host", () => {
     expect(host.notifications.at(-1)?.msg).toContain(
       "Living Plan updated to rev 1",
     );
-    expect(host.statuses.get("cairn")).toContain("cairn:");
+    expect(host.statuses.get("cairn")).toContain("cairn[auto]:");
 
     // Simulate Task 1 messages
     const u1: AgentMessage = {

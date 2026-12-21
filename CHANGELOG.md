@@ -2,6 +2,19 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.6.0 - 2026-12-21
+
+### Features & Behavior Changes
+
+- **Default `controllerMode` changed to `"autonomous"` (`src/types.ts`, `src/session-manager.ts`, `README.md`):**
+  - Out of the box, `pi-cairn` now activates autonomous context management (`cairn_pin`, `cairn_unpin`, `cairn_supersede_pin`, `cairn_close_task`, `cairn_abandon_task`, plus KV-cache-safe Zone 4 pressure nudges) with zero configuration while keeping idle sessions below `zone4NudgeThreshold` zero-storage and hard-protecting human Pins in core `fold()`.
+  - Explicit `"human"` mode (`"controllerMode": "human"` in `cairn.json` or `/cairn controller human`) remains available for strict manual control with zero extra Zone 1 tool-schema tokens.
+- **Rolling-progress `[MODEL]` pin hygiene (`src/tools.ts`, upgraded to `@sayedhfatimi/cairn@^0.8.1`):**
+  - When `>= 3` active `[MODEL]` pins exist, `cairn_pin` and `cairn_close_task` (in `"autonomous"` mode) append a bounded listing (up to 10 pins + overflow notice, excluding human pins) with exact `pinId`s and a tip to use `cairn_supersede_pin` / `cairn_unpin` instead of stacking duplicate progress pins.
+- **Single-turn subagent sub-phase closing guidance (`src/projector.ts`, `src/tools.ts`):**
+  - When the Zone 4 pressure nudge anchors on a `6+` post-user `toolResult` fallback tail (long single-prompt loops / subagents), appends deterministic guidance clarifying that calling `cairn_close_task` after a completed evidence/research sub-phase keeps the model in the same turn with a clean window.
+- **Tests:** Updated and expanded `tests/autonomous-controller.test.ts` and `tests/extension-e2e.test.ts` (**21/21 tests, 265 assertions passing**).
+
 ## 0.5.0 - 2026-12-20
 
 ### Features

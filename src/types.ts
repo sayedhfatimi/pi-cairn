@@ -10,7 +10,7 @@ import type {
 export interface PiCairnOptions {
   /** Epistemic approval mode for model-proposed pins/lessons/plan updates. Default: "strict". */
   readonly approvalMode?: ApprovalMode;
-  /** Controller authority mode ("human" | "reversible" | "autonomous"). Default: "human". */
+  /** Controller authority mode ("human" | "reversible" | "autonomous"). Default: "autonomous". */
   readonly controllerMode?: ControllerMode;
   /** Cold-cache guardrail mode when resuming after idle > cacheTTL. Default: "advisory". */
   readonly coldCacheMode?: ColdCacheMode;

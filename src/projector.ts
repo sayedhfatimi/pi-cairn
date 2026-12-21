@@ -638,6 +638,9 @@ export function estimatePiMessagesTokens(
  */
 const SINGLE_TURN_TOOL_FALLBACK_MIN_MSGS = 6;
 
+const SINGLE_TURN_SUBPHASE_HINT =
+  " (In a long single-turn investigation or subagent run, you can call cairn_close_task after completing an evidence-gathering or research sub-phase — you stay in the same turn with a clean window while pinned findings remain in Zone 3.)";
+
 /** Returns true when the tail message of `messages` (within `[safeStart, length)`) can carry an anchored Zone 4 nudge. */
 export function isNudgeablePiTail(
   messages: readonly AgentMessage[],
@@ -888,9 +891,13 @@ export async function projectPiContext(params: {
       params.cursor.lastObservedMessageCount === 0 ||
       tailIdx >= params.cursor.lastObservedMessageCount;
     if (isFreshTail && isNudgeablePiTail(messages, safeStart)) {
+      const tailMsg = messages[tailIdx];
+      const isSingleTurnFallback = tailMsg?.role !== "user";
       nudgedTaskId = activeTaskId;
       nudgedMsgIndex = tailIdx;
-      nudgedMessage = pressureAdvisory.message;
+      nudgedMessage = isSingleTurnFallback
+        ? `${pressureAdvisory.message}${SINGLE_TURN_SUBPHASE_HINT}`
+        : pressureAdvisory.message;
       newlyAnchored = true;
     }
   }
