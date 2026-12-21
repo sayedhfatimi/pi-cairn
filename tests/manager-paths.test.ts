@@ -2,6 +2,12 @@ import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import {
+  ContextSession,
+  makeArchiveRef,
+  parseArchiveRef,
+  type StubId,
+} from "@sayedhfatimi/cairn/core";
+import {
   CAIRN_CURSOR_ENTRY_TYPE,
   PiCairnManager,
   type PiSessionCursor,
@@ -163,5 +169,49 @@ describe("PiCairnManager paths", () => {
     expect(await throwing.manager.shouldCancelThresholdCompaction(MODEL)).toBe(
       false,
     );
+  });
+
+  test("a close whose stub is missing from state still returns the closed task's archive ref", async () => {
+    const { sm, manager } = setup();
+    sm.appendMessage(userMsg("archived prompt"));
+    sm.appendMessage(assistantTextMsg("archived reply"));
+    const before = await manager.getOrOpen(MODEL);
+    const sessionId = before.state.sessionId;
+    const closedTaskId = before.state.activeTaskId;
+    if (sessionId === null || closedTaskId === null) {
+      throw new Error("expected an open session with an active task");
+    }
+
+    // Force the fallback path: core closes the task, but the stub id the manager
+    // looks up is not in state.
+    const original = ContextSession.prototype.closeTask;
+    ContextSession.prototype.closeTask = async function (
+      this: ContextSession,
+      ...args: Parameters<typeof original>
+    ) {
+      const result = await original.apply(this, args);
+      return { ...result, stubId: "stub-not-in-state" as StubId };
+    };
+    let result: Awaited<ReturnType<typeof manager.closeAndAdvanceTask>>;
+    try {
+      result = await manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "s",
+        model: MODEL,
+      });
+    } finally {
+      ContextSession.prototype.closeTask = original;
+    }
+
+    expect(result.stubId).toBe("stub-not-in-state" as StubId);
+    expect(result.archiveRef).toBe(makeArchiveRef(sessionId, closedTaskId));
+    expect(parseArchiveRef(result.archiveRef)).toEqual({
+      sessionId,
+      taskId: closedTaskId,
+    });
+    const after = await manager.getOrOpen(MODEL);
+    const archived = after.readArchive(result.archiveRef);
+    expect(archived.content).toContain("archived prompt");
+    expect(archived.content).toContain("archived reply");
   });
 });
