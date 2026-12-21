@@ -2,6 +2,16 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.7.1 - 2026-12-21
+
+### Fixes
+
+- After a task closes, the fallback `archiveRef` (used only when the closed task's stub is not found in state) is now the ref core writes for that task, `makeArchiveRef(sessionId, closedTaskId)`, instead of the one-segment `cairn://<sessionId>`, which `parseArchiveRef` and `cairn_restore` reject. With today's core the stub is always found, so this path was latent.
+
+### CI
+
+- CI now checks that `scripts/quality-suite.ts` stays identical (from line 2) to the copy in `opencode-cairn`.
+
 ## 0.7.0 - 2026-12-21
 
 Refactor pass 1. No behaviour change: tool names, descriptions, TypeBox schemas and prompt snippets, Zone 2–4 text, nudges, tool results and errors, `/cairn` output and completions, and every `cairn:*` session-tree entry are byte-identical to 0.6.0 (pinned by golden tests generated from 0.6.0, and by a 600-scenario base-vs-head differential run).
