@@ -11,6 +11,7 @@ import {
   DEFAULT_BUDGET_CONFIG,
   defaultClock,
   type EpistemicAuthority,
+  KeyedMutex,
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionSnapshot,
@@ -39,6 +40,9 @@ import {
   type PiSessionCursor,
 } from "./types.js";
 
+/** The manager serialises everything on one queue: one Pi process, one active branch. */
+const EXCLUSIVE_KEY = "pi-cairn";
+
 /**
  * Coordinates cairn's ContextSession over the active Pi session branch.
  * Re-reads cleanly from Pi's session tree across `/resume`, `/fork`, `/clone`, `/tree`, and `/reload`.
@@ -50,25 +54,7 @@ export class PiCairnManager {
   private options: PiCairnOptions;
   private getSessionManager: () => PiSessionManagerLike;
   private activeModel: PiModelInfo = {};
-  private queue: Promise<void> = Promise.resolve();
-
-  private async serialized<T>(fn: () => Promise<T>): Promise<T> {
-    const prev = this.queue;
-    let release: (() => void) | undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    this.queue = prev.then(
-      () => gate,
-      () => gate,
-    );
-    await prev.catch(() => undefined);
-    try {
-      return await fn();
-    } finally {
-      release?.();
-    }
-  }
+  private readonly mutex = new KeyedMutex();
 
   constructor(params: {
     readonly getSessionManager: () => PiSessionManagerLike;
@@ -152,8 +138,9 @@ export class PiCairnManager {
     };
   }
 
+  /** Runs `fn` after every previously queued call has settled (FIFO; a rejection does not block the queue). */
   async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
-    return this.serialized(fn);
+    return this.mutex.run(EXCLUSIVE_KEY, fn);
   }
 
   async getOrOpen(
