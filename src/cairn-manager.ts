@@ -1,5 +1,4 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import {
   type ArchiveRef,
   type BudgetConfig,
@@ -24,8 +23,10 @@ import {
 } from "./branch-store.js";
 import { sanitizeBudgetPatch } from "./config.js";
 import {
+  computeSyncEndIndex,
   convertPiMessagesToTurns,
   estimatePiMessagesTokens,
+  findInFlightToolCallIndex,
   isNudgeablePiTail,
   recordPiTurns,
   snapToAtomicBoundary,
@@ -286,43 +287,20 @@ export class PiCairnManager {
     // so we MUST apply the exact same filter here to keep cursor indices aligned.
     const branchMessages = this.readBranchMessages() ?? [];
 
-    // Detect an in-flight assistant tool-call message at the tail (model-invoked close
-    // runs mid-turn before its toolResult is appended). When Pi executes multiple tool
-    // calls sequentially from a single assistant message, earlier tool calls' toolResults
-    // may already sit after that assistant message, so walk backward past trailing
-    // toolResult messages before checking for an unpaired toolCall.
-    let inFlightCallIndex: number | null = null;
-    if (params.actor === "model_autonomous" && branchMessages.length > 0) {
-      let tailIdx = branchMessages.length - 1;
-      const trailingResultIds = new Set<string>();
-      while (tailIdx >= 0 && branchMessages[tailIdx]?.role === "toolResult") {
-        const toolResult = branchMessages[tailIdx] as ToolResultMessage;
-        trailingResultIds.add(toolResult.toolCallId);
-        tailIdx -= 1;
-      }
-      const tailMsg = tailIdx >= 0 ? branchMessages[tailIdx] : undefined;
-      if (tailMsg !== undefined && tailMsg.role === "assistant") {
-        const hasUnpairedCall = tailMsg.content.some(
-          (b) => b.type === "toolCall" && !trailingResultIds.has(b.id),
-        );
-        if (hasUnpairedCall) {
-          inFlightCallIndex = tailIdx;
-        }
-      }
-    }
+    // Only a model-invoked close can run mid-turn, before its own toolResult exists.
+    const inFlightCallIndex =
+      params.actor === "model_autonomous"
+        ? findInFlightToolCallIndex(branchMessages)
+        : null;
     const safePrevStart = snapToAtomicBoundary(
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),
     );
-    const preservePrecedingUser =
-      inFlightCallIndex !== null &&
-      inFlightCallIndex > 0 &&
-      inFlightCallIndex - 1 > safePrevStart &&
-      branchMessages[inFlightCallIndex - 1]?.role === "user";
-    const syncEndIndex =
-      preservePrecedingUser && inFlightCallIndex !== null
-        ? inFlightCallIndex - 1
-        : (inFlightCallIndex ?? branchMessages.length);
+    const syncEndIndex = computeSyncEndIndex(
+      branchMessages,
+      inFlightCallIndex,
+      safePrevStart,
+    );
     const syncSlice =
       syncEndIndex < branchMessages.length
         ? branchMessages.slice(0, syncEndIndex)

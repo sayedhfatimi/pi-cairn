@@ -506,3 +506,53 @@ export function attachAnchoredNudgeToPiMessage(
   }
   return null;
 }
+
+/**
+ * Index of an in-flight assistant tool-call message at the tail (a model-invoked close runs
+ * mid-turn before its toolResult is appended), or `null`. When Pi executes several tool
+ * calls of one assistant message sequentially, earlier calls' toolResults may already sit
+ * after it, so this walks back past trailing toolResult messages before looking for an
+ * unpaired toolCall.
+ */
+export function findInFlightToolCallIndex(
+  messages: readonly AgentMessage[],
+): number | null {
+  if (messages.length === 0) return null;
+  let tailIdx = messages.length - 1;
+  const trailingResultIds = new Set<string>();
+  while (tailIdx >= 0 && messages[tailIdx]?.role === "toolResult") {
+    const toolResult = messages[tailIdx] as ToolResultMessage;
+    trailingResultIds.add(toolResult.toolCallId);
+    tailIdx -= 1;
+  }
+  const tailMsg = tailIdx >= 0 ? messages[tailIdx] : undefined;
+  if (tailMsg !== undefined && tailMsg.role === "assistant") {
+    const hasUnpairedCall = tailMsg.content.some(
+      (b) => b.type === "toolCall" && !trailingResultIds.has(b.id),
+    );
+    if (hasUnpairedCall) {
+      return tailIdx;
+    }
+  }
+  return null;
+}
+
+/**
+ * End (exclusive) of the messages to archive before closing: everything, or up to the
+ * in-flight tool call, and also before the user message that prompted it when that message
+ * lies inside the closing task (after `prevStart`).
+ */
+export function computeSyncEndIndex(
+  messages: readonly AgentMessage[],
+  inFlightCallIndex: number | null,
+  prevStart: number,
+): number {
+  const preservePrecedingUser =
+    inFlightCallIndex !== null &&
+    inFlightCallIndex > 0 &&
+    inFlightCallIndex - 1 > prevStart &&
+    messages[inFlightCallIndex - 1]?.role === "user";
+  return preservePrecedingUser && inFlightCallIndex !== null
+    ? inFlightCallIndex - 1
+    : (inFlightCallIndex ?? messages.length);
+}
