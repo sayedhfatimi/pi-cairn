@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { getCairnArgumentCompletions } from "../src/commands.js";
 import { createPiCairnExtension } from "../src/extension.js";
 import {
@@ -13,129 +7,15 @@ import {
   PiCairnManager,
 } from "../src/session-manager.js";
 import type { PiCairnOptions } from "../src/types.js";
-
-type EventHandler = (event: unknown, ctx: ExtensionContext) => unknown;
-
-function createMockPiHostWithActiveTools(
-  initialBaseTools: string[] = ["read", "bash"],
-) {
-  const sm = SessionManager.inMemory("/tmp/pi-cairn-autonomous");
-  const handlers = new Map<string, EventHandler[]>();
-  const commands = new Map<
-    string,
-    {
-      readonly description?: string;
-      readonly handler: (args: string, ctx: ExtensionContext) => Promise<void>;
-    }
-  >();
-  const tools = new Map<string, ToolDefinition>();
-  let activeTools = [...initialBaseTools];
-  let setActiveToolsCalls = 0;
-  const notifications: { readonly msg: string; readonly type?: string }[] = [];
-  const statuses = new Map<string, string | undefined>();
-
-  const pi = {
-    on(event: string, handler: EventHandler) {
-      const list = handlers.get(event) ?? [];
-      list.push(handler);
-      handlers.set(event, list);
-    },
-    registerCommand(
-      name: string,
-      opts: {
-        readonly description?: string;
-        readonly handler: (
-          args: string,
-          ctx: ExtensionContext,
-        ) => Promise<void>;
-      },
-    ) {
-      commands.set(name, opts);
-    },
-    registerTool(def: ToolDefinition) {
-      tools.set(def.name, def);
-      if (def.defaultActive !== false && !activeTools.includes(def.name)) {
-        activeTools.push(def.name);
-      }
-    },
-    getActiveTools() {
-      return [...activeTools];
-    },
-    setActiveTools(next: string[]) {
-      setActiveToolsCalls += 1;
-      activeTools = [...next];
-    },
-    appendEntry(customType: string, data?: unknown) {
-      sm.appendCustomEntry(customType, data);
-    },
-  } as unknown as ExtensionAPI;
-
-  const ctx = {
-    cwd: "/tmp/pi-cairn-autonomous",
-    mode: "tui",
-    hasUI: true,
-    sessionManager: sm,
-    model: {
-      provider: "anthropic",
-      id: "claude-sonnet-5-5",
-      contextWindow: 200_000,
-    },
-    isProjectTrusted: () => false,
-    getSystemPrompt: () => "Pi system prompt",
-    ui: {
-      notify(msg: string, type?: string) {
-        notifications.push({ msg, type });
-      },
-      setStatus(key: string, text: string | undefined) {
-        statuses.set(key, text);
-      },
-    },
-  } as unknown as ExtensionContext;
-
-  async function emit(eventName: string, payload: unknown): Promise<unknown> {
-    let lastResult: unknown;
-    for (const h of handlers.get(eventName) ?? []) {
-      const res = await h(payload, ctx);
-      if (res !== undefined) lastResult = res;
-    }
-    return lastResult;
-  }
-
-  return {
-    sm,
-    pi,
-    ctx,
-    commands,
-    tools,
-    notifications,
-    statuses,
-    emit,
-    getActiveTools: () => [...activeTools],
-    getSetActiveToolsCalls: () => setActiveToolsCalls,
-  };
-}
-
-function execTool(
-  tools: Map<string, ToolDefinition>,
-  name: string,
-  params: Record<string, unknown>,
-  ctx: ExtensionContext,
-) {
-  const def = tools.get(name);
-  if (!def) throw new Error(`Missing tool ${name}`);
-  return def.execute(
-    "tc-1",
-    params as never,
-    undefined,
-    undefined,
-    ctx as never,
-  );
-}
+import { createMockPiHost, execTool } from "./helpers.js";
 
 describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", () => {
   test("autonomous default activates all 5 controller tools while explicit human mode hides them (zero Zone 1 schema overhead) and blocks execution", async () => {
     // 1. Default ("autonomous"): activates all 5 controller tools on startup with zero storage writes
-    const defaultHost = createMockPiHostWithActiveTools();
+    const defaultHost = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension()(defaultHost.pi);
 
     // Tab completion includes controller subcommand & modes
@@ -164,7 +44,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     ).toHaveLength(0);
 
     // 2. Explicit "human" mode: zero setActiveTools churn, hides all 5 controller tools, blocks execution
-    const host = createMockPiHostWithActiveTools();
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({ controllerMode: "human" })(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -187,7 +70,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
   });
 
   test("reversible tier exposes only cairn_close_task & cairn_abandon_task, and switching modes updates activeTools dynamically", async () => {
-    const host = createMockPiHostWithActiveTools(["read", "edit"]);
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "edit"],
+    });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -228,7 +114,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
 
   test("autonomous mode: MODEL pins work, human pins are strictly protected, and MODEL tags render cleanly", async () => {
     const opts: PiCairnOptions = { controllerMode: "autonomous" };
-    const host = createMockPiHostWithActiveTools();
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension(opts)(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -349,7 +238,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
   });
 
   test("mid-turn cairn_close_task preserves atomic tool pairing (end-of-task loop) and preserves fresh Task 2 user prompt", async () => {
-    const host = createMockPiHostWithActiveTools();
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({ controllerMode: "autonomous" })(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -574,7 +466,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
   });
 
   test("sequential multi-tool turn keeps A1 + earlier TR1(cairn_pin) + TR2(cairn_close_task) paired after close", async () => {
-    const host = createMockPiHostWithActiveTools();
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({ controllerMode: "autonomous" })(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -729,7 +624,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
 
   test("Zone 4 pressure nudge: zero in human mode, fires once per task mid-tool-loop without busting KV cache, wakes idle autonomous sessions, resets on close, and respects 0 opt-out", async () => {
     // 1. Human mode: zero nudge and zero storage writes even above threshold
-    const humanHost = createMockPiHostWithActiveTools();
+    const humanHost = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({
       controllerMode: "human",
       autoMask: false,
@@ -762,7 +660,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     //    - wakes up and anchors nudge onto brand-new toolResult mid-tool-loop
     //    - keeps prior turns untouched and anchored turn byte-identical across next turns (once per task!)
     //    - resets after cairn_close_task so Task 2 can nudge again
-    const autoHost = createMockPiHostWithActiveTools();
+    const autoHost = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({
       controllerMode: "autonomous",
       autoMask: false,
@@ -1051,7 +952,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     );
 
     // 3. Explicit zone4NudgeThreshold: 0 disables nudge completely even in autonomous mode
-    const optOutHost = createMockPiHostWithActiveTools();
+    const optOutHost = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({
       controllerMode: "autonomous",
       autoMask: false,
@@ -1068,7 +972,10 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     expect(optOutRes).toBeUndefined();
 
     // 4. Mid-task downgrade from autonomous -> human stops replaying anchored nudge AND clears cursor anchor
-    const downgradeHost = createMockPiHostWithActiveTools();
+    const downgradeHost = createMockPiHost({
+      cwd: "/tmp/pi-cairn-autonomous",
+      activeTools: ["read", "bash"],
+    });
     createPiCairnExtension({
       controllerMode: "autonomous",
       autoMask: false,

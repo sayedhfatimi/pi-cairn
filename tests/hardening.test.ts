@@ -3,16 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-  AssistantMessage,
-  ToolResultMessage,
-  UserMessage,
-} from "@earendil-works/pi-ai";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { ContextSession } from "@sayedhfatimi/cairn/core";
 import { PiBranchSessionStore } from "../src/branch-store.js";
@@ -33,152 +23,13 @@ import {
   CAIRN_CURSOR_ENTRY_TYPE,
   CAIRN_EVENT_ENTRY_TYPE,
 } from "../src/types.js";
-
-function userMsg(text: string, ts = 1000): UserMessage {
-  return {
-    role: "user",
-    content: [{ type: "text", text }],
-    timestamp: ts,
-  };
-}
-
-function assistantTextMsg(
-  text: string,
-  stopReason: AssistantMessage["stopReason"] = "stop",
-  ts = 1001,
-): AssistantMessage {
-  return {
-    role: "assistant",
-    content: [{ type: "text", text }],
-    api: "anthropic-messages",
-    provider: "anthropic",
-    model: "claude-sonnet-5-5",
-    usage: {
-      input: 10,
-      output: 10,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 20,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason,
-    timestamp: ts,
-  };
-}
-
-function assistantToolMsg(
-  toolCallId: string,
-  name: string,
-  args: Record<string, string>,
-  stopReason: AssistantMessage["stopReason"] = "toolUse",
-  ts = 1002,
-): AssistantMessage {
-  return {
-    role: "assistant",
-    content: [{ type: "toolCall", id: toolCallId, name, arguments: args }],
-    api: "anthropic-messages",
-    provider: "anthropic",
-    model: "claude-sonnet-5-5",
-    usage: {
-      input: 10,
-      output: 10,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 20,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason,
-    timestamp: ts,
-  };
-}
-
-function toolResultMsg(
-  toolCallId: string,
-  toolName: string,
-  text: string,
-  ts = 1003,
-): ToolResultMessage {
-  return {
-    role: "toolResult",
-    toolCallId,
-    toolName,
-    content: [{ type: "text", text }],
-    isError: false,
-    timestamp: ts,
-  };
-}
-
-function createMockHost(
-  sm = SessionManager.inMemory("/tmp/pi-cairn-hardening"),
-) {
-  type EventHandler = (event: unknown, ctx: ExtensionContext) => unknown;
-  const handlers = new Map<string, EventHandler[]>();
-  const commands = new Map<
-    string,
-    { readonly handler: (args: string, ctx: ExtensionContext) => Promise<void> }
-  >();
-  const tools = new Map<string, ToolDefinition>();
-  const notifications: { readonly msg: string; readonly type?: string }[] = [];
-  const statuses = new Map<string, string | undefined>();
-
-  const pi = {
-    on(event: string, handler: EventHandler) {
-      const list = handlers.get(event) ?? [];
-      list.push(handler);
-      handlers.set(event, list);
-    },
-    registerCommand(
-      name: string,
-      opts: {
-        readonly handler: (
-          args: string,
-          ctx: ExtensionContext,
-        ) => Promise<void>;
-      },
-    ) {
-      commands.set(name, opts);
-    },
-    registerTool(def: ToolDefinition) {
-      tools.set(def.name, def);
-    },
-    appendEntry(customType: string, data?: unknown) {
-      sm.appendCustomEntry(customType, data);
-    },
-  } as unknown as ExtensionAPI;
-
-  const ctx = {
-    cwd: "/tmp/pi-cairn-hardening",
-    mode: "tui",
-    hasUI: true,
-    sessionManager: sm,
-    model: {
-      provider: "anthropic",
-      id: "claude-sonnet-5-5",
-      contextWindow: 200_000,
-    },
-    isProjectTrusted: () => false,
-    getSystemPrompt: () => "Pi system prompt",
-    ui: {
-      notify(msg: string, type?: string) {
-        notifications.push({ msg, type });
-      },
-      setStatus(key: string, text: string | undefined) {
-        statuses.set(key, text);
-      },
-    },
-  } as unknown as ExtensionContext;
-
-  async function emit(eventName: string, payload: unknown): Promise<unknown> {
-    let lastResult: unknown;
-    for (const h of handlers.get(eventName) ?? []) {
-      const res = await h(payload, ctx);
-      if (res !== undefined) lastResult = res;
-    }
-    return lastResult;
-  }
-
-  return { sm, pi, ctx, commands, tools, notifications, statuses, emit };
-}
+import {
+  assistantTextMsg,
+  assistantToolMsg,
+  createMockPiHost,
+  toolResultMsg,
+  userMsg,
+} from "./helpers.js";
 
 describe("pi-cairn hardening", () => {
   test("config: sanitizes invalid budget patches and honors project trust boundary", () => {
@@ -245,7 +96,7 @@ describe("pi-cairn hardening", () => {
   test("projector: skips aborted assistant turns and synthesizes missing mid-history tool results without wedging", () => {
     const msgs: AgentMessage[] = [
       userMsg("Run step 1"),
-      assistantTextMsg("Partial aborted output", "aborted"),
+      assistantTextMsg("Partial aborted output", { stopReason: "aborted" }),
       assistantToolMsg("tc/bad:1", "read", { path: "a.ts" }),
       // Missing toolResult for tc/bad:1 followed by a new user message!
       userMsg("Retry step 2"),
@@ -392,7 +243,7 @@ describe("pi-cairn hardening", () => {
   });
 
   test("read-only inspect, invalid commands, multiline plan, tool validation, and concurrent calls", async () => {
-    const host = createMockHost();
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-hardening" });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -613,7 +464,7 @@ describe("pi-cairn hardening", () => {
   });
 
   test("compaction: cancels redundant threshold compaction and reconciles syncedMessageCount on real compaction", async () => {
-    const host = createMockHost();
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-hardening" });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {
       type: "session_start",
@@ -665,7 +516,7 @@ describe("pi-cairn hardening", () => {
   });
 
   test("cost fixes: cairn_restore supports surgical query/includeToolOutputs and never gets Stage-1 auto-masked", async () => {
-    const host = createMockHost();
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-hardening" });
     createPiCairnExtension({
       autoMask: true,
       budget: {
@@ -795,7 +646,7 @@ describe("pi-cairn hardening", () => {
     expect(inferCacheWriteToReadRatio("openai/gpt-4.1")).toBe(4);
 
     // Verify 25:1 guard skips unamortized mid-task masking in Pi context hook
-    const host = createMockHost();
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-hardening" });
     (host.ctx as { model: unknown }).model = {
       provider: "anthropic",
       id: "claude-sonnet-5-5",

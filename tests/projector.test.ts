@@ -1,92 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-  AssistantMessage,
-  ToolResultMessage,
-  UserMessage,
-} from "@earendil-works/pi-ai";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import {
   convertPiMessagesToTurns,
   snapToAtomicBoundary,
 } from "../src/projector.js";
 import { PiCairnManager } from "../src/session-manager.js";
-
-function userMsg(text: string, ts = 1000): UserMessage {
-  return {
-    role: "user",
-    content: [{ type: "text", text }],
-    timestamp: ts,
-  };
-}
-
-function assistantTextMsg(text: string, ts = 1001): AssistantMessage {
-  return {
-    role: "assistant",
-    content: [{ type: "text", text }],
-    api: "anthropic-messages",
-    provider: "anthropic",
-    model: "claude-sonnet-5-5",
-    usage: {
-      input: 10,
-      output: 10,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 20,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason: "stop",
-    timestamp: ts,
-  };
-}
-
-function assistantToolMsg(
-  toolCallId: string,
-  name: string,
-  args: Record<string, string>,
-  thoughtSignature?: string,
-): AssistantMessage {
-  return {
-    role: "assistant",
-    content: [
-      {
-        type: "toolCall",
-        id: toolCallId,
-        name,
-        arguments: args,
-        ...(thoughtSignature ? { thoughtSignature } : {}),
-      },
-    ],
-    api: "google-generative-ai",
-    provider: "google",
-    model: "gemini-3.5-flash-lite",
-    usage: {
-      input: 10,
-      output: 10,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 20,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason: "toolUse",
-    timestamp: 1002,
-  };
-}
-
-function toolResultMsg(
-  toolCallId: string,
-  toolName: string,
-  text: string,
-): ToolResultMessage {
-  return {
-    role: "toolResult",
-    toolCallId,
-    toolName,
-    content: [{ type: "text", text }],
-    isError: false,
-    timestamp: 1003,
-  };
-}
+import {
+  assistantTextMsg,
+  assistantToolMsg,
+  GEMINI_META,
+  toolResultMsg,
+  userMsg,
+} from "./helpers.js";
 
 describe("projectPiContext", () => {
   test("zero-harm baseline: passes through completely untouched when no cairn features are active", async () => {
@@ -147,7 +73,12 @@ describe("projectPiContext", () => {
       timestamp: 999,
     });
     const u1 = userMsg("Fix validator.ts");
-    const a1 = assistantToolMsg("call_1", "read", { path: "validator.ts" });
+    const a1 = assistantToolMsg(
+      "call_1",
+      "read",
+      { path: "validator.ts" },
+      { meta: GEMINI_META },
+    );
     const tr1 = toolResultMsg(
       "call_1",
       "read",
@@ -219,9 +150,12 @@ describe("projectPiContext", () => {
       id: "claude-sonnet-5-5",
     });
     const restoreId = await session2.restore(closed.archiveRef as never);
-    const aRestore = assistantToolMsg("call_restore_1", "cairn_restore", {
-      archiveRef: closed.archiveRef,
-    });
+    const aRestore = assistantToolMsg(
+      "call_restore_1",
+      "cairn_restore",
+      { archiveRef: closed.archiveRef },
+      { meta: GEMINI_META },
+    );
     const trRestore = toolResultMsg(
       "call_restore_1",
       "cairn_restore",
@@ -241,7 +175,12 @@ describe("projectPiContext", () => {
   test("snapToAtomicBoundary never orphans a toolResult message and preserves thoughtSignature", () => {
     const msgs: AgentMessage[] = [
       userMsg("Read file"),
-      assistantToolMsg("tc_1", "read", { path: "a.ts" }, "sig_abc123"),
+      assistantToolMsg(
+        "tc_1",
+        "read",
+        { path: "a.ts" },
+        { thoughtSignature: "sig_abc123", meta: GEMINI_META },
+      ),
       toolResultMsg("tc_1", "read", "contents"),
       userMsg("Next step"),
     ];

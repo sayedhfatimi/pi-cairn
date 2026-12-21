@@ -1,93 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { getCairnArgumentCompletions } from "../src/commands.js";
 import { createPiCairnExtension } from "../src/extension.js";
-
-type EventHandler = (event: unknown, ctx: ExtensionContext) => unknown;
-
-function createMockPiHost() {
-  const sm = SessionManager.inMemory("/tmp/pi-cairn-e2e");
-  const handlers = new Map<string, EventHandler[]>();
-  const commands = new Map<
-    string,
-    {
-      readonly description?: string;
-      readonly handler: (args: string, ctx: ExtensionContext) => Promise<void>;
-    }
-  >();
-  const tools = new Map<string, ToolDefinition>();
-  const notifications: { readonly msg: string; readonly type?: string }[] = [];
-  const statuses = new Map<string, string | undefined>();
-
-  const pi = {
-    on(event: string, handler: EventHandler) {
-      const list = handlers.get(event) ?? [];
-      list.push(handler);
-      handlers.set(event, list);
-    },
-    registerCommand(
-      name: string,
-      opts: {
-        readonly description?: string;
-        readonly handler: (
-          args: string,
-          ctx: ExtensionContext,
-        ) => Promise<void>;
-      },
-    ) {
-      commands.set(name, opts);
-    },
-    registerTool(def: ToolDefinition) {
-      tools.set(def.name, def);
-    },
-    appendEntry(customType: string, data?: unknown) {
-      sm.appendCustomEntry(customType, data);
-    },
-  } as unknown as ExtensionAPI;
-
-  const ctx = {
-    cwd: "/tmp/pi-cairn-e2e",
-    mode: "tui",
-    hasUI: true,
-    sessionManager: sm,
-    model: {
-      provider: "openai",
-      id: "gpt-5.4-mini",
-      contextWindow: 200_000,
-    },
-    isProjectTrusted: () => false,
-    getSystemPrompt: () => "Pi system prompt",
-    ui: {
-      notify(msg: string, type?: string) {
-        notifications.push({ msg, type });
-      },
-      setStatus(key: string, text: string | undefined) {
-        statuses.set(key, text);
-      },
-    },
-  } as unknown as ExtensionContext;
-
-  async function emit(eventName: string, payload: unknown): Promise<unknown> {
-    let lastResult: unknown;
-    for (const h of handlers.get(eventName) ?? []) {
-      const res = await h(payload, ctx);
-      if (res !== undefined) lastResult = res;
-    }
-    return lastResult;
-  }
-
-  return { sm, pi, ctx, commands, tools, notifications, statuses, emit };
-}
+import { createMockPiHost } from "./helpers.js";
 
 describe("pi-cairn end-to-end extension host", () => {
   test("drives /cairn commands, tab completions, epistemic tools, context pruning, restore, status bar, and compaction", async () => {
-    const host = createMockPiHost();
+    const host = createMockPiHost({
+      cwd: "/tmp/pi-cairn-e2e",
+      model: { provider: "openai", id: "gpt-5.4-mini", contextWindow: 200_000 },
+    });
     createPiCairnExtension()(host.pi);
 
     expect(host.commands.has("cairn")).toBe(true);
