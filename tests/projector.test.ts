@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { PiCairnManager } from "../src/cairn-manager.js";
 import {
   convertPiMessagesToTurns,
   snapToAtomicBoundary,
 } from "../src/pi-messages.js";
-import { PiCairnManager } from "../src/session-manager.js";
 import {
   assistantTextMsg,
   assistantToolMsg,

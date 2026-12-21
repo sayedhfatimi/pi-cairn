@@ -15,8 +15,8 @@ import {
   type RestoreOptions,
 } from "@sayedhfatimi/cairn/core";
 import { Type } from "typebox";
+import type { PiCairnManager } from "./cairn-manager.js";
 import { formatInspection, formatModelPinHygieneHint } from "./format.js";
-import type { PiCairnManager } from "./session-manager.js";
 import type { PiModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;

@@ -4,13 +4,13 @@ import type {
   ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
 import type { PiSessionManagerLike } from "./branch-store.js";
+import { PiCairnManager } from "./cairn-manager.js";
 import {
   executeCairnCommand,
   getCairnArgumentCompletions,
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
 import { formatStatusBar } from "./format.js";
-import { PiCairnManager } from "./session-manager.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
 import type { PiCairnOptions, PiModelInfo } from "./types.js";
 

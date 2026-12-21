@@ -9,8 +9,8 @@ import {
   isOneOf,
   parseArchiveRef,
 } from "@sayedhfatimi/cairn/core";
+import type { PiCairnManager } from "./cairn-manager.js";
 import { formatInspection } from "./format.js";
-import type { PiCairnManager } from "./session-manager.js";
 import type { PiModelInfo } from "./types.js";
 
 const SUBCOMMANDS: readonly {

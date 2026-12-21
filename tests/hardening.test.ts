@@ -6,6 +6,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { ContextSession } from "@sayedhfatimi/cairn/core";
 import { PiBranchSessionStore } from "../src/branch-store.js";
+import { PiCairnManager } from "../src/cairn-manager.js";
 import {
   executeCairnCommand,
   getCairnArgumentCompletions,
@@ -19,7 +20,6 @@ import {
   PiProviderAdapter,
   PiSummarizer,
 } from "../src/provider-bridge.js";
-import { PiCairnManager } from "../src/session-manager.js";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
   CAIRN_EVENT_ENTRY_TYPE,

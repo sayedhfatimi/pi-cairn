@@ -5,6 +5,7 @@ export {
   PiBranchSessionStore,
   type PiSessionManagerLike,
 } from "./branch-store.js";
+export { PiCairnManager } from "./cairn-manager.js";
 export {
   executeCairnCommand,
   getCairnArgumentCompletions,
@@ -26,7 +27,6 @@ export {
   PiProviderAdapter,
   PiSummarizer,
 } from "./provider-bridge.js";
-export { PiCairnManager } from "./session-manager.js";
 export {
   ALL_CONTROLLER_CAIRN_TOOLS,
   AUTONOMOUS_ONLY_CAIRN_TOOLS,
