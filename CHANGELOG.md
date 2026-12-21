@@ -2,6 +2,23 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.7.0 - 2026-12-21
+
+Refactor pass 1. No behaviour change: tool names, descriptions, TypeBox schemas and prompt snippets, Zone 2–4 text, nudges, tool results and errors, `/cairn` output and completions, and every `cairn:*` session-tree entry are byte-identical to 0.6.0 (pinned by golden tests generated from 0.6.0, and by a 600-scenario base-vs-head differential run).
+
+### Dependencies
+
+- Upgraded to `@sayedhfatimi/cairn@^0.9.0` and adopted its shared primitives in place of private copies: `sanitizeIdSegment`, `sanitizeBudgetPatch` (still exported from `config.ts`, `undefined` when empty), `KeyedMutex` (one session queue, same FIFO), `inferCacheWriteToReadRatio` / `ProjectionPassthroughAdapter` (behind `PiProviderAdapter`, still `id: "pi"`), `formatRestoreToolResult`, `extractLegacyRestoreIds`, the cursor helpers, the mode tuples, `CAIRN_TOOL_NAMES` and `PROVISIONAL_MARKER`. The `cairn_restore` name check stays exact.
+
+### Exports
+
+- Added type exports: `CloseAndAdvanceTaskParams`, `CloseAndAdvanceTaskResult`, `FormatInspectionOptions`, `LoadPiCairnOptionsParams`, `PiCairnInspection`, `PiCairnManagerParams`, `PiProviderAdapterOptions`, `PiTurnConversion`, `ProjectContextParams`, `ProjectPiContextParams`. No export removed or renamed; some return types are now branded ids (`StubId`, `TaskId`), still assignable to `string`.
+
+### Internals
+
+- `session-manager.ts` renamed `cairn-manager.ts`; `projector.ts` split into `pi-messages`, `zone-render` and `format` modules; the `/cairn` command is table-driven; tools share their boilerplate helpers. None of these paths is reachable from the package's only export (`"."`).
+- Tooling: `exactOptionalPropertyTypes` on (option types widened with `| undefined` only), `lib: ["ES2022"]`, Biome import organising, `.env*` ignored; added `CLAUDE.md`.
+
 ## 0.6.0 - 2026-12-21
 
 ### Features & Behavior Changes
