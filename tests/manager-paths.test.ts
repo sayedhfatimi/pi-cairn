@@ -1,0 +1,167 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+  CAIRN_CURSOR_ENTRY_TYPE,
+  PiCairnManager,
+  type PiSessionCursor,
+} from "../src/index.js";
+import {
+  assistantTextMsg,
+  assistantToolMsg,
+  toolResultMsg,
+  userMsg,
+} from "./helpers.js";
+
+// Manager paths the goldens do not reach (cursor persistence, in-flight close boundary,
+// anchor stripping, compaction-cancel inputs). Pass on 0.6.0.
+
+const MODEL = { provider: "anthropic", id: "claude-sonnet-5-5" };
+
+function setup(sm = SessionManager.inMemory("/tmp/pi-cairn-manager-paths")) {
+  const manager = new PiCairnManager({
+    getSessionManager: () => sm,
+    appendEntry: (customType, data) => {
+      sm.appendCustomEntry(customType, data);
+    },
+  });
+  const cursorEntries = () =>
+    sm
+      .getBranch()
+      .filter(
+        (e) => e.type === "custom" && e.customType === CAIRN_CURSOR_ENTRY_TYPE,
+      ).length;
+  return { sm, manager, cursorEntries };
+}
+
+const ANCHOR = {
+  nudgedTaskId: "task-x",
+  nudgedMsgIndex: 0,
+  nudgedMessage: "nudge",
+} as const;
+
+describe("PiCairnManager paths", () => {
+  test("a context hook persists a cursor only when a persisted key changes", async () => {
+    const { manager, cursorEntries } = setup();
+    await (await manager.getOrOpen(MODEL)).updatePlan("Plan", "init");
+    const msgs: AgentMessage[] = [userMsg("hi")];
+    await manager.projectContext({
+      messages: msgs,
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    const afterFirst = cursorEntries();
+    const synced = await manager.loadCursor();
+
+    // Only lastObservedMessageCount / lastModelId differ: no new entry.
+    await manager.saveCursor({
+      ...synced,
+      lastObservedMessageCount: 99,
+      lastModelId: "other/model",
+    });
+    const base = cursorEntries();
+    await manager.projectContext({
+      messages: msgs,
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    expect(cursorEntries()).toBe(base);
+    expect(afterFirst).toBeGreaterThan(0);
+
+    // Each of these differing from the hook's result forces a write.
+    const variants: Partial<PiSessionCursor>[] = [
+      { acknowledgeNextColdCache: true },
+      { pendingBoundaryAdvance: true },
+      { nudgedTaskId: "t", nudgedMsgIndex: 0, nudgedMessage: "m" },
+      { nudgedTaskId: "t", nudgedMsgIndex: 5, nudgedMessage: "m" },
+    ];
+    for (const variant of variants) {
+      await manager.saveCursor({ ...(await manager.loadCursor()), ...variant });
+      const before = cursorEntries();
+      await manager.projectContext({
+        messages: msgs,
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+      expect(cursorEntries()).toBe(before + 1);
+    }
+  });
+
+  test("a model close mid-turn archives the prompting user message only inside the task", async () => {
+    const first = setup();
+    first.sm.appendMessage(userMsg("only prompt"));
+    first.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    const atStart = await first.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "s",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(atStart.prunedMessageCount).toBe(1);
+
+    const later = setup();
+    later.sm.appendMessage(userMsg("first"));
+    later.sm.appendMessage(assistantTextMsg("ok"));
+    later.sm.appendMessage(userMsg("second"));
+    later.sm.appendMessage(assistantToolMsg("c2", "cairn_close_task", {}));
+    const inside = await later.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "s",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(inside.prunedMessageCount).toBe(2);
+  });
+
+  test("close and Pi compaction drop the nudge anchor from the saved cursor", async () => {
+    const { sm, manager } = setup();
+    sm.appendMessage(userMsg("u"));
+    await manager.getOrOpen(MODEL);
+    await manager.saveCursor({ ...(await manager.loadCursor()), ...ANCHOR });
+    await manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "s",
+      model: MODEL,
+    });
+    const afterClose = await manager.loadCursor();
+    expect("nudgedTaskId" in afterClose).toBe(false);
+    expect("nudgedMessage" in afterClose).toBe(false);
+
+    await manager.saveCursor({ ...afterClose, ...ANCHOR });
+    await manager.onPiCompacted();
+    const afterCompact = await manager.loadCursor();
+    expect("nudgedTaskId" in afterCompact).toBe(false);
+    expect("nudgedMsgIndex" in afterCompact).toBe(false);
+  });
+
+  test("threshold-compaction cancel uses the model's window and fails closed", async () => {
+    const { sm, manager } = setup();
+    for (let i = 0; i < 4; i += 1) {
+      sm.appendMessage(userMsg(`u${i}`));
+      sm.appendMessage(assistantToolMsg(`c${i}`, "read", { path: "x" }));
+      sm.appendMessage(toolResultMsg(`c${i}`, "read", "y".repeat(400)));
+    }
+    await manager.getOrOpen(MODEL);
+    await manager.saveCursor({
+      ...(await manager.loadCursor()),
+      activeTaskStartIndex: 3,
+    });
+    expect(await manager.shouldCancelThresholdCompaction(MODEL)).toBe(true);
+    expect(
+      await manager.shouldCancelThresholdCompaction({
+        ...MODEL,
+        contextWindow: 500,
+      }),
+    ).toBe(false);
+
+    const throwing = setup(sm);
+    (
+      sm as unknown as { buildSessionProjection: () => never }
+    ).buildSessionProjection = () => {
+      throw new Error("no projection");
+    };
+    expect(await throwing.manager.shouldCancelThresholdCompaction(MODEL)).toBe(
+      false,
+    );
+  });
+});
