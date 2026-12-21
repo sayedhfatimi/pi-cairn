@@ -1,7 +1,9 @@
 import {
   resolveZone4NudgeThreshold,
   type SessionInspection,
+  type TaskCloseOutcome,
 } from "@sayedhfatimi/cairn/core";
+import type { CloseAndAdvanceTaskResult } from "./cairn-manager.js";
 import { DEFAULT_CACHE_TTL_MS, type PiSessionCursor } from "./types.js";
 
 const MODEL_PIN_HYGIENE_THRESHOLD = 3;
@@ -228,4 +230,27 @@ export function formatInspection(
   }
 
   return lines.join("\n");
+}
+
+/**
+ * The close/abandon result line shared by `cairn_close_task`, `cairn_abandon_task` and
+ * `/cairn close|abandon`; `suffix` (hygiene hint, pending-proposal warning) follows the final `.`.
+ */
+export function formatCloseResult(
+  outcome: TaskCloseOutcome,
+  closed: CloseAndAdvanceTaskResult,
+  suffix = "",
+): string {
+  return `Task ${outcome} (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.${suffix}`;
+}
+
+/** The `details` object of the close/abandon tools' results. */
+export function closeResultDetails(closed: CloseAndAdvanceTaskResult) {
+  return {
+    stubId: closed.stubId,
+    archiveRef: closed.archiveRef,
+    promotedCount: closed.promotedCount,
+    nextTaskId: closed.nextTaskId,
+    prunedMessageCount: closed.prunedMessageCount,
+  };
 }

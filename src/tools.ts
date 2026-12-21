@@ -16,7 +16,12 @@ import {
 } from "@sayedhfatimi/cairn/core";
 import { Type } from "typebox";
 import type { PiCairnManager } from "./cairn-manager.js";
-import { formatInspection, formatModelPinHygieneHint } from "./format.js";
+import {
+  closeResultDetails,
+  formatCloseResult,
+  formatInspection,
+  formatModelPinHygieneHint,
+} from "./format.js";
 import { toModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
@@ -399,16 +404,10 @@ export function registerCairnTools(
         content: [
           {
             type: "text",
-            text: `Task completed (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.${pinHygieneHint}`,
+            text: formatCloseResult("completed", closed, pinHygieneHint),
           },
         ],
-        details: {
-          stubId: closed.stubId,
-          archiveRef: closed.archiveRef,
-          promotedCount: closed.promotedCount,
-          nextTaskId: closed.nextTaskId,
-          prunedMessageCount: closed.prunedMessageCount,
-        },
+        details: closeResultDetails(closed),
       };
     },
   });
@@ -452,16 +451,10 @@ export function registerCairnTools(
         content: [
           {
             type: "text",
-            text: `Task abandoned (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.`,
+            text: formatCloseResult("abandoned", closed),
           },
         ],
-        details: {
-          stubId: closed.stubId,
-          archiveRef: closed.archiveRef,
-          promotedCount: closed.promotedCount,
-          nextTaskId: closed.nextTaskId,
-          prunedMessageCount: closed.prunedMessageCount,
-        },
+        details: closeResultDetails(closed),
       };
     },
   });

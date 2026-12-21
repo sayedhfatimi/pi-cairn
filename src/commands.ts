@@ -10,7 +10,7 @@ import {
   parseArchiveRef,
 } from "@sayedhfatimi/cairn/core";
 import type { PiCairnManager } from "./cairn-manager.js";
-import { formatInspection } from "./format.js";
+import { formatCloseResult, formatInspection } from "./format.js";
 import type { PiModelInfo } from "./types.js";
 
 const SUBCOMMANDS: readonly {
@@ -186,7 +186,7 @@ async function executeCairnCommandInner(
       closed.pendingProposalCount > 0
         ? ` (${closed.pendingProposalCount} pending proposal(s) remain unapproved — run "/cairn inspect")`
         : "";
-    return `Task ${outcome} (${closed.stubId}, ref: ${closed.archiveRef}, promoted ${closed.promotedCount} pin(s), pruned ${closed.prunedMessageCount} message(s)). Active task is now ${closed.nextTaskId}.${pendingWarning}`;
+    return formatCloseResult(outcome, closed, pendingWarning);
   }
 
   if (sub === "plan") {
