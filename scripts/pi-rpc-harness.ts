@@ -12,7 +12,7 @@ export function emptyTokens(): SessionTokens {
   return { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
 }
 
-export function cloneTokens(t: SessionTokens): SessionTokens {
+function cloneTokens(t: SessionTokens): SessionTokens {
   return {
     input: t.input,
     output: t.output,
