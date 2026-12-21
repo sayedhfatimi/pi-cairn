@@ -447,11 +447,11 @@ export class PiCairnManager {
     if (cursor.activeTaskStartIndex <= 0) return false;
     const branchMessages = this.readBranchMessages();
     if (branchMessages === undefined) return false;
-    const safeStart = snapToAtomicBoundary(
+    const activeStart = snapToAtomicBoundary(
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),
     );
-    const activeSlice = branchMessages.slice(safeStart);
+    const activeSlice = branchMessages.slice(activeStart);
     const activeApproxTokens = activeSlice.reduce(
       (acc, m) => acc + JSON.stringify(m).length / APPROX_CHARS_PER_TOKEN,
       0,
