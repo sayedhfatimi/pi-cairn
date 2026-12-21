@@ -26,9 +26,9 @@ import {
   convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   isNudgeablePiTail,
-  projectPiContext,
   snapToAtomicBoundary,
-} from "./projector.js";
+} from "./pi-messages.js";
+import { projectPiContext } from "./projector.js";
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
   DEFAULT_PI_CURSOR,

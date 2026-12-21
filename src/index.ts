@@ -13,11 +13,9 @@ export { loadPiCairnOptions } from "./config.js";
 export { createPiCairnExtension } from "./extension.js";
 export {
   convertPiMessagesToTurns,
-  type PiProjectionResult,
-  projectPiContext,
-  renderZones23,
   snapToAtomicBoundary,
-} from "./projector.js";
+} from "./pi-messages.js";
+export { type PiProjectionResult, projectPiContext } from "./projector.js";
 export {
   inferCacheWriteToReadRatio,
   PiProviderAdapter,
@@ -49,6 +47,7 @@ export {
   type PiModelInfo,
   type PiSessionCursor,
 } from "./types.js";
+export { renderZones23 } from "./zone-render.js";
 
 const piCairnExtension = createPiCairnExtension();
 

@@ -4,7 +4,7 @@ import { SessionManager } from "@earendil-works/pi-coding-agent";
 import {
   convertPiMessagesToTurns,
   snapToAtomicBoundary,
-} from "../src/projector.js";
+} from "../src/pi-messages.js";
 import { PiCairnManager } from "../src/session-manager.js";
 import {
   assistantTextMsg,

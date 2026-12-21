@@ -12,7 +12,7 @@ import {
 } from "../src/commands.js";
 import { loadPiCairnOptions, sanitizeBudgetPatch } from "../src/config.js";
 import { createPiCairnExtension } from "../src/extension.js";
-import { convertPiMessagesToTurns } from "../src/projector.js";
+import { convertPiMessagesToTurns } from "../src/pi-messages.js";
 import {
   inferCacheWriteToReadRatio,
   PiProviderAdapter,
