@@ -1,8 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type {
-  AssistantMessage,
-  ToolResultMessage,
-} from "@earendil-works/pi-ai";
+import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import {
   type BudgetConfig,
   type Clock,
@@ -250,7 +247,7 @@ export class PiCairnManager {
       }
       const tailMsg = tailIdx >= 0 ? branchMessages[tailIdx] : undefined;
       if (tailMsg !== undefined && tailMsg.role === "assistant") {
-        const hasUnpairedCall = (tailMsg as AssistantMessage).content.some(
+        const hasUnpairedCall = tailMsg.content.some(
           (b) => b.type === "toolCall" && !trailingResultIds.has(b.id),
         );
         if (hasUnpairedCall) {

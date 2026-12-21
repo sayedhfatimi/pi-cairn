@@ -1,6 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
-  AssistantMessage,
   TextContent,
   ToolCall,
   ToolResultMessage,
@@ -132,7 +131,7 @@ export function convertPiMessagesToTurns(
     }
 
     if (msg.role === "assistant") {
-      const assistantMsg = msg as AssistantMessage;
+      const assistantMsg = msg;
 
       // Skip aborted/errored assistant messages (matching Pi's transform-messages.js)
       // and advance past any partial toolResults so syncedMessageCount never wedges.
@@ -266,7 +265,7 @@ export function prependLeadingContext(
   const next = [...messages];
   const first = next[0];
   if (first !== undefined && first.role === "user") {
-    const existing = first as UserMessage;
+    const existing = first;
     const prefixBlock: TextContent = { type: "text", text };
     const updatedContent: UserMessage["content"] =
       typeof existing.content === "string"
@@ -367,11 +366,11 @@ export function estimatePiMessagesTokens(
   let chars = 0;
   for (const msg of messages) {
     if (msg.role === "user") {
-      chars += extractContentText((msg as UserMessage).content).length;
+      chars += extractContentText(msg.content).length;
     } else if (msg.role === "toolResult") {
-      chars += extractContentText((msg as ToolResultMessage).content).length;
+      chars += extractContentText(msg.content).length;
     } else if (msg.role === "assistant") {
-      for (const block of (msg as AssistantMessage).content) {
+      for (const block of msg.content) {
         if (block.type === "text") {
           chars += block.text.length;
         } else if (block.type === "toolCall") {
@@ -433,7 +432,7 @@ export function attachAnchoredNudgeToPiMessage(
     text: `<cairn_advisory>\n${nudgeMessage}\n</cairn_advisory>`,
   };
   if (msg.role === "user") {
-    const existing = msg as UserMessage;
+    const existing = msg;
     const updatedContent: UserMessage["content"] =
       typeof existing.content === "string"
         ? [{ type: "text", text: existing.content }, advisoryBlock]
@@ -444,7 +443,7 @@ export function attachAnchoredNudgeToPiMessage(
     };
   }
   if (msg.role === "toolResult") {
-    const existing = msg as ToolResultMessage;
+    const existing = msg;
     return {
       ...existing,
       content: [...existing.content, advisoryBlock],

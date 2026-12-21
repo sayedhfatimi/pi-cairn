@@ -1,5 +1,4 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import {
   CAIRN_TOOL_NAMES,
   type CanonicalSessionState,
@@ -372,7 +371,7 @@ export async function projectPiContext(params: {
   const suppressedRestoreIds = new Set<string>();
   for (const msg of sliced) {
     if (msg.role !== "toolResult") continue;
-    const toolResult = msg as ToolResultMessage;
+    const toolResult = msg;
     // Exact name match only (not core isCairnRestoreToolName, which also accepts
     // prefixed / upper-case names).
     if (toolResult.toolName !== CAIRN_TOOL_NAMES.restore || toolResult.isError)
