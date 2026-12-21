@@ -14,7 +14,7 @@ import {
   KeyedMutex,
   type RequestProjection,
   resolveZone4NudgeThreshold,
-  type SessionSnapshot,
+  type SessionInspection,
 } from "@sayedhfatimi/cairn/core";
 import {
   type AppendCustomEntryFn,
@@ -409,7 +409,7 @@ export class PiCairnManager {
    * Pi branch so inspecting never mutates the JSONL session tree.
    */
   async inspect(model?: PiModelInfo): Promise<{
-    readonly snapshot: SessionSnapshot | null;
+    readonly snapshot: SessionInspection | null;
     readonly cursor: PiSessionCursor;
   }> {
     if (!this.hasActiveState()) {
@@ -500,7 +500,7 @@ export class PiCairnManager {
 
 /** Concise one-line TUI footer status string (returns undefined when cairn is inactive). */
 export function formatStatusBar(
-  snapshot: SessionSnapshot | null,
+  snapshot: SessionInspection | null,
   cursor: PiSessionCursor,
 ): string | undefined {
   if (snapshot === null) return undefined;
@@ -545,7 +545,7 @@ export function formatStatusBar(
 
 /** Formats cairn's authoritative Zones 2–3 as preservation instructions for Pi compaction. */
 export function formatCompactionPreservation(
-  snapshot: SessionSnapshot,
+  snapshot: SessionInspection,
 ): string | undefined {
   const sections: string[] = [];
   if (snapshot.livingPlan !== null) {
@@ -595,7 +595,7 @@ export interface FormatInspectionOptions {
 
 /** Renders a human-readable HUD snapshot for `/cairn inspect` and `cairn_inspect`. */
 export function formatInspection(
-  snapshot: SessionSnapshot | null,
+  snapshot: SessionInspection | null,
   cursor: PiSessionCursor,
   opts?: FormatInspectionOptions,
 ): string {

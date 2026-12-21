@@ -19,7 +19,7 @@ import {
   PROVISIONAL_MARKER,
   type RequestProjection,
   resolveZone4NudgeThreshold,
-  type SessionSnapshot,
+  type SessionInspection,
   sanitizeIdSegment,
   type TextBlock,
   type ToolResultBlock,
@@ -322,7 +322,7 @@ export function renderZones23(projection: RequestProjection): string {
 }
 
 /** Fallback renderer for Zones 2–3 when `prepareRequest` returns blocked (never strips authoritative state). */
-function renderZones23FromSnapshot(snapshot: SessionSnapshot): string {
+function renderZones23FromSnapshot(snapshot: SessionInspection): string {
   const sections: string[] = [];
   if (snapshot.livingPlan !== null) {
     sections.push(
