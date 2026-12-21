@@ -86,7 +86,7 @@ function parsePartialOptions(
 export interface LoadPiCairnOptionsParams {
   readonly cwd: string;
   readonly isProjectTrusted: boolean;
-  readonly overrides?: PiCairnOptions;
+  readonly overrides?: PiCairnOptions | undefined;
 }
 
 /**

@@ -129,7 +129,7 @@ export function formatCompactionPreservation(
 
 export interface FormatInspectionOptions {
   readonly nowMs?: number;
-  readonly cacheTTLMs?: number;
+  readonly cacheTTLMs?: number | undefined;
 }
 
 /** Renders a human-readable HUD snapshot for `/cairn inspect` and `cairn_inspect`. */

@@ -123,7 +123,7 @@ export interface ProjectPiContextParams {
   readonly systemPromptText: string;
   readonly modelKey: string;
   readonly options: PiCairnOptions;
-  readonly nowMs?: number;
+  readonly nowMs?: number | undefined;
 }
 
 export interface PiProjectionResult {

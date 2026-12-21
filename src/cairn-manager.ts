@@ -78,7 +78,7 @@ const EXCLUSIVE_KEY = "pi-cairn";
 export interface PiCairnManagerParams {
   readonly getSessionManager: () => PiSessionManagerLike;
   readonly appendEntry: AppendCustomEntryFn;
-  readonly options?: PiCairnOptions;
+  readonly options?: PiCairnOptions | undefined;
   readonly clock?: Clock;
 }
 
@@ -86,7 +86,7 @@ export interface CloseAndAdvanceTaskParams {
   readonly outcome: TaskCloseOutcome;
   readonly stubLine: string;
   readonly actor?: EpistemicAuthority;
-  readonly model?: PiModelInfo;
+  readonly model?: PiModelInfo | undefined;
   readonly nowMs?: number;
 }
 
@@ -102,7 +102,7 @@ export interface CloseAndAdvanceTaskResult {
 export interface ProjectContextParams {
   readonly messages: readonly AgentMessage[];
   readonly systemPromptText: string;
-  readonly model?: PiModelInfo;
+  readonly model?: PiModelInfo | undefined;
   readonly nowMs?: number;
 }
 

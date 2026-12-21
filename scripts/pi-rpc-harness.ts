@@ -72,8 +72,8 @@ export class PiRpcHarness {
     readonly root: string;
     readonly cwd: string;
     readonly modelSpec: string;
-    readonly extensionEntry?: string;
-    readonly cairnConfig?: Record<string, unknown>;
+    readonly extensionEntry?: string | undefined;
+    readonly cairnConfig?: Record<string, unknown> | undefined;
   }): PiRpcHarness {
     const homeDir = path.join(params.root, "home");
     const agentDir = path.join(params.root, "agent");

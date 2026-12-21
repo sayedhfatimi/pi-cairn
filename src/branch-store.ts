@@ -35,7 +35,7 @@ export type AppendCustomEntryFn = <T = unknown>(
 ) => void;
 
 interface BranchFoldResult {
-  readonly cairnSessionId?: SessionId;
+  readonly cairnSessionId?: SessionId | undefined;
   readonly events: CanonicalEvent[];
   readonly cursor: PiSessionCursor;
 }
