@@ -97,6 +97,38 @@ export const DEFAULT_PI_CURSOR: PiSessionCursor = {
   acknowledgeNextColdCache: false,
 };
 
+/**
+ * Which cursor keys make the context hook persist a new `cairn:cursor` entry when they
+ * change. The mapped type makes a new cursor key a compile error until it is listed here.
+ * `lastObservedMessageCount` and `lastModelId` change on almost every hook and are written
+ * only together with another change (see tracker B13).
+ */
+const CURSOR_KEY_PERSISTS: {
+  readonly [K in keyof Required<PiSessionCursor>]: boolean;
+} = {
+  activeTaskStartIndex: true,
+  syncedMessageCount: true,
+  lastObservedMessageCount: false,
+  pendingBoundaryAdvance: true,
+  acknowledgeNextColdCache: true,
+  lastModelId: false,
+  nudgedTaskId: true,
+  nudgedMsgIndex: true,
+  nudgedMessage: true,
+};
+
+const CURSOR_PERSIST_KEYS = (
+  Object.keys(CURSOR_KEY_PERSISTS) as (keyof PiSessionCursor)[]
+).filter((key) => CURSOR_KEY_PERSISTS[key]);
+
+/** True when `next` differs from `prev` in a key that warrants a new `cairn:cursor` entry. */
+export function cursorNeedsPersist(
+  prev: PiSessionCursor,
+  next: PiSessionCursor,
+): boolean {
+  return CURSOR_PERSIST_KEYS.some((key) => next[key] !== prev[key]);
+}
+
 export const CAIRN_EVENT_ENTRY_TYPE = "cairn:event" as const;
 export const CAIRN_CURSOR_ENTRY_TYPE = "cairn:cursor" as const;
 export const CAIRN_RESET_ENTRY_TYPE = "cairn:reset" as const;

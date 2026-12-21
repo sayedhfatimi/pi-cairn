@@ -39,6 +39,7 @@ import {
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
   APPROX_CHARS_PER_TOKEN,
+  cursorNeedsPersist,
   DEFAULT_APPROVAL_MODE,
   DEFAULT_CACHE_TTL_MS,
   DEFAULT_COLD_CACHE_MODE,
@@ -413,16 +414,7 @@ export class PiCairnManager {
       nowMs: params.nowMs,
     });
 
-    if (
-      result.cursor.activeTaskStartIndex !== cursor.activeTaskStartIndex ||
-      result.cursor.syncedMessageCount !== cursor.syncedMessageCount ||
-      result.cursor.pendingBoundaryAdvance !== cursor.pendingBoundaryAdvance ||
-      result.cursor.acknowledgeNextColdCache !==
-        cursor.acknowledgeNextColdCache ||
-      result.cursor.nudgedTaskId !== cursor.nudgedTaskId ||
-      result.cursor.nudgedMsgIndex !== cursor.nudgedMsgIndex ||
-      result.cursor.nudgedMessage !== cursor.nudgedMessage
-    ) {
+    if (cursorNeedsPersist(cursor, result.cursor)) {
       await this.saveCursor(result.cursor);
     }
 
