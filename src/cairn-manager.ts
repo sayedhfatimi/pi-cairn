@@ -30,7 +30,11 @@ import {
   recordPiTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
-import { type PiProjectionResult, projectPiContext } from "./projector.js";
+import {
+  type PiProjectionResult,
+  projectPiContext,
+  unmodifiedResult,
+} from "./projector.js";
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
   APPROX_CHARS_PER_TOKEN,
@@ -407,17 +411,13 @@ export class PiCairnManager {
         approxTokens >= nudgeThreshold &&
         isNudgeablePiTail(params.messages, 0);
       if (!needsAutoMask && !needsNudge) {
-        return {
-          modified: false,
-          cursor: {
+        return unmodifiedResult(
+          {
             ...DEFAULT_PI_CURSOR,
             lastObservedMessageCount: params.messages.length,
           },
-          prunedCount: 0,
-          maskedCount: 0,
-          zone23Injected: false,
-          prefixFingerprint: null,
-        };
+          null,
+        );
       }
     }
 

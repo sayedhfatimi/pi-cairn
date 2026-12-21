@@ -6,6 +6,7 @@ import {
   extractLegacyRestoreIds,
   type HarnessHeader,
   inferCacheWriteToReadRatio,
+  type PrepareRequestResult,
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type TextBlock,
@@ -72,6 +73,47 @@ function hasAnyCairnFeatures(
     snapshot.maskBatchCount > 0 ||
     snapshot.compactionCount > 0
   );
+}
+
+/** Masked tool outputs (toolCallId -> placeholder) the projection's Zone 4 turn groups carry. */
+function collectProjectionMaskMap(
+  projection: RequestProjection,
+): Map<string, string> {
+  const masks = new Map<string, string>();
+  for (const entry of projection.zone4WorkingMaterial) {
+    if (entry.kind === "turn_group" && entry.maskedToolOutputs !== undefined) {
+      for (const mask of entry.maskedToolOutputs) {
+        masks.set(mask.toolCallId, mask.placeholder);
+      }
+    }
+  }
+  return masks;
+}
+
+/** `prepareRequest` blocked because Zone 4 working material overflows the window. */
+function isWorkingMaterialOverflow(
+  prepared: PrepareRequestResult<RequestProjection>,
+): boolean {
+  return (
+    prepared.status === "blocked" &&
+    prepared.reason.kind === "BudgetConflict" &&
+    prepared.reason.cause === "working_material_overflow"
+  );
+}
+
+/** A pass-through result: Pi's messages are used unchanged. */
+export function unmodifiedResult(
+  cursor: PiSessionCursor,
+  prefixFingerprint: string | null,
+): PiProjectionResult {
+  return {
+    modified: false,
+    cursor,
+    prunedCount: 0,
+    maskedCount: 0,
+    zone23Injected: false,
+    prefixFingerprint,
+  };
 }
 
 export interface ProjectPiContextParams {
@@ -200,14 +242,7 @@ export async function projectPiContext(
   };
 
   if (!hasActiveFeatures && !autoMaskEnabled && !nudgeEnabled) {
-    return {
-      modified: false,
-      cursor: buildUpdatedCursor(),
-      prunedCount: 0,
-      maskedCount: 0,
-      zone23Injected: false,
-      prefixFingerprint: null,
-    };
+    return unmodifiedResult(buildUpdatedCursor(), null);
   }
 
   // Avoid double-counting trailing user message when already ingested into activeTask.
@@ -237,16 +272,11 @@ export async function projectPiContext(
     autoMaskEnabled &&
     ((prepared.status === "ready" &&
       zone4TotalTokens > session.state.budget.compactionThreshold) ||
-      (prepared.status === "blocked" &&
-        prepared.reason.kind === "BudgetConflict" &&
-        prepared.reason.cause === "working_material_overflow"));
+      isWorkingMaterialOverflow(prepared));
 
   const initialAdvisories = prepared.advisories;
   if (shouldRunStage1) {
-    const isHardOverflow =
-      prepared.status === "blocked" &&
-      prepared.reason.kind === "BudgetConflict" &&
-      prepared.reason.cause === "working_material_overflow";
+    const isHardOverflow = isWorkingMaterialOverflow(prepared);
     const masked = await session.compactWorkingMaterial({
       runStage1: true,
       runStage2: false,
@@ -305,17 +335,12 @@ export async function projectPiContext(
     session.state.maskBatches.length === 0 &&
     !hasAnchoredNudge
   ) {
-    return {
-      modified: false,
-      cursor: buildUpdatedCursor(),
-      prunedCount: 0,
-      maskedCount: 0,
-      zone23Injected: false,
-      prefixFingerprint:
-        prepared.status === "ready"
-          ? prepared.projection.prefixFingerprint
-          : null,
-    };
+    return unmodifiedResult(
+      buildUpdatedCursor(),
+      prepared.status === "ready"
+        ? prepared.projection.prefixFingerprint
+        : null,
+    );
   }
 
   const advisories: string[] = [];
@@ -345,20 +370,7 @@ export async function projectPiContext(
 
   const maskedMap =
     projection !== null
-      ? (() => {
-          const masks = new Map<string, string>();
-          for (const entry of projection.zone4WorkingMaterial) {
-            if (
-              entry.kind === "turn_group" &&
-              entry.maskedToolOutputs !== undefined
-            ) {
-              for (const mask of entry.maskedToolOutputs) {
-                masks.set(mask.toolCallId, mask.placeholder);
-              }
-            }
-          }
-          return masks;
-        })()
+      ? collectProjectionMaskMap(projection)
       : collectActiveTaskMaskMap(session.state);
 
   const sliced = messages.slice(activeStart);
@@ -433,14 +445,10 @@ export async function projectPiContext(
     zone4Text.length > 0;
 
   if (!hasAnyMutation) {
-    return {
-      modified: false,
-      cursor: buildUpdatedCursor(),
-      prunedCount: 0,
-      maskedCount: 0,
-      zone23Injected: false,
-      prefixFingerprint: projection?.prefixFingerprint ?? null,
-    };
+    return unmodifiedResult(
+      buildUpdatedCursor(),
+      projection?.prefixFingerprint ?? null,
+    );
   }
 
   let projectedMessages: AgentMessage[] = maskedMessages;

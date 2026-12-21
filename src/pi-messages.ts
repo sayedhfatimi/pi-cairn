@@ -1,5 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
+  AssistantMessage,
   TextContent,
   ToolCall,
   ToolResultMessage,
@@ -78,6 +79,65 @@ export async function recordPiTurns(
 }
 
 /**
+ * An assistant message's valid tool calls (non-blank name and id, first of each sanitised
+ * id) and non-blank text blocks, in order.
+ */
+function splitAssistantContent(content: AssistantMessage["content"]): {
+  readonly toolCalls: ToolCall[];
+  readonly textParts: TextBlock[];
+} {
+  const toolCalls: ToolCall[] = [];
+  const seenCallIds = new Set<string>();
+  const textParts: TextBlock[] = [];
+  for (const block of content) {
+    if (
+      block.type === "toolCall" &&
+      typeof block.name === "string" &&
+      block.name.trim().length > 0 &&
+      typeof block.id === "string" &&
+      block.id.trim().length > 0
+    ) {
+      const sanitized = sanitizeIdSegment(block.id, "tool");
+      if (!seenCallIds.has(sanitized)) {
+        seenCallIds.add(sanitized);
+        toolCalls.push(block);
+      }
+    } else if (block.type === "text" && block.text.trim().length > 0) {
+      textParts.push({ kind: "text", text: block.text });
+    }
+  }
+  return { toolCalls, textParts };
+}
+
+/**
+ * The run of `toolResult` messages starting at `start`, keyed by Pi toolCallId, and the
+ * index just past it.
+ */
+function readFollowingToolResults(
+  messages: readonly AgentMessage[],
+  start: number,
+): {
+  readonly toolResultsById: Map<string, ToolResultBlock>;
+  readonly end: number;
+} {
+  const toolResultsById = new Map<string, ToolResultBlock>();
+  let j = start;
+  while (j < messages.length && messages[j]?.role === "toolResult") {
+    const toolResult = messages[j] as ToolResultMessage;
+    const text = extractContentText(toolResult.content);
+    const sanitized = sanitizeIdSegment(toolResult.toolCallId, "tool");
+    toolResultsById.set(toolResult.toolCallId, {
+      kind: "tool_result",
+      toolCallId: asToolCallId(sanitized),
+      content: text.length > 0 ? text : "(empty tool output)",
+      ...(toolResult.isError ? { isError: true } : {}),
+    });
+    j += 1;
+  }
+  return { toolResultsById, end: j };
+}
+
+/**
  * Converts a slice of Pi AgentMessages into cairn AtomicTurnGroups,
  * pairing assistant ToolCalls with their immediately following ToolResultMessages 1-to-1.
  */
@@ -98,21 +158,28 @@ export function convertPiMessagesToTurns(
     return id;
   };
 
+  /** Records a `user_turn` for the message at `msgIndex` unless it has no text. */
+  const pushUserTurn = (
+    msgIndex: number,
+    content: TextBlock[],
+    timestamp: number | undefined,
+  ): void => {
+    if (content.length === 0) return;
+    turns.push({
+      kind: "user_turn",
+      turnId: allocTurnId(msgIndex),
+      content,
+      timestamp: timestamp ?? ts,
+    });
+    ts += 1;
+  };
+
   while (i < messages.length) {
     const msg = messages[i];
     if (msg === undefined) break;
 
-    if (msg.role === "user") {
-      const content = extractTextBlocks(msg.content);
-      if (content.length > 0) {
-        turns.push({
-          kind: "user_turn",
-          turnId: allocTurnId(i),
-          content,
-          timestamp: msg.timestamp ?? ts,
-        });
-        ts += 1;
-      }
+    if (msg.role === "user" || msg.role === "custom") {
+      pushUserTurn(i, extractTextBlocks(msg.content), msg.timestamp);
       i += 1;
       continue;
     }
@@ -120,30 +187,11 @@ export function convertPiMessagesToTurns(
     if (msg.role === "bashExecution") {
       if (!msg.excludeFromContext) {
         const text = `$ ${msg.command}\n${msg.output}`.trim();
-        if (text.length > 0) {
-          turns.push({
-            kind: "user_turn",
-            turnId: allocTurnId(i),
-            content: [{ kind: "text", text }],
-            timestamp: msg.timestamp ?? ts,
-          });
-          ts += 1;
-        }
-      }
-      i += 1;
-      continue;
-    }
-
-    if (msg.role === "custom") {
-      const content = extractTextBlocks(msg.content);
-      if (content.length > 0) {
-        turns.push({
-          kind: "user_turn",
-          turnId: allocTurnId(i),
-          content,
-          timestamp: msg.timestamp ?? ts,
-        });
-        ts += 1;
+        pushUserTurn(
+          i,
+          text.length > 0 ? [{ kind: "text", text }] : [],
+          msg.timestamp,
+        );
       }
       i += 1;
       continue;
@@ -166,26 +214,9 @@ export function convertPiMessagesToTurns(
         continue;
       }
 
-      const toolCalls: ToolCall[] = [];
-      const seenCallIds = new Set<string>();
-      const textParts: TextBlock[] = [];
-      for (const block of assistantMsg.content) {
-        if (
-          block.type === "toolCall" &&
-          typeof block.name === "string" &&
-          block.name.trim().length > 0 &&
-          typeof block.id === "string" &&
-          block.id.trim().length > 0
-        ) {
-          const sanitized = sanitizeIdSegment(block.id, "tool");
-          if (!seenCallIds.has(sanitized)) {
-            seenCallIds.add(sanitized);
-            toolCalls.push(block);
-          }
-        } else if (block.type === "text" && block.text.trim().length > 0) {
-          textParts.push({ kind: "text", text: block.text });
-        }
-      }
+      const { toolCalls, textParts } = splitAssistantContent(
+        assistantMsg.content,
+      );
 
       if (toolCalls.length === 0) {
         if (textParts.length > 0) {
@@ -201,20 +232,10 @@ export function convertPiMessagesToTurns(
         continue;
       }
 
-      const toolResultsById = new Map<string, ToolResultBlock>();
-      let j = i + 1;
-      while (j < messages.length && messages[j]?.role === "toolResult") {
-        const toolResult = messages[j] as ToolResultMessage;
-        const text = extractContentText(toolResult.content);
-        const sanitized = sanitizeIdSegment(toolResult.toolCallId, "tool");
-        toolResultsById.set(toolResult.toolCallId, {
-          kind: "tool_result",
-          toolCallId: asToolCallId(sanitized),
-          content: text.length > 0 ? text : "(empty tool output)",
-          ...(toolResult.isError ? { isError: true } : {}),
-        });
-        j += 1;
-      }
+      const { toolResultsById, end: j } = readFollowingToolResults(
+        messages,
+        i + 1,
+      );
 
       const allPaired = toolCalls.every((tc) => toolResultsById.has(tc.id));
       if (!allPaired) {
@@ -273,6 +294,20 @@ export function convertPiMessagesToTurns(
 }
 
 /**
+ * A user message's content with `block` added first or last (string content becomes a
+ * leading text block).
+ */
+function withTextBlock(
+  content: UserMessage["content"],
+  block: TextContent,
+  at: "start" | "end",
+): UserMessage["content"] {
+  const blocks: UserMessage["content"] =
+    typeof content === "string" ? [{ type: "text", text: content }] : content;
+  return at === "start" ? [block, ...blocks] : [...blocks, block];
+}
+
+/**
  * Prepends a text block to the leading user message (or inserts a leading user message)
  * so Pi's Zone 1 SystemMessage stays 100% immutable across Anthropic, OpenAI, and Gemini.
  */
@@ -285,11 +320,11 @@ export function prependLeadingContext(
   const first = next[0];
   if (first !== undefined && first.role === "user") {
     const existing = first;
-    const prefixBlock: TextContent = { type: "text", text };
-    const updatedContent: UserMessage["content"] =
-      typeof existing.content === "string"
-        ? [prefixBlock, { type: "text", text: existing.content }]
-        : [prefixBlock, ...existing.content];
+    const updatedContent = withTextBlock(
+      existing.content,
+      { type: "text", text },
+      "start",
+    );
     next[0] = {
       ...existing,
       content: updatedContent,
@@ -328,11 +363,11 @@ export function appendTrailingContext(
   }
   if (targetIdx >= 0) {
     const existing = next[targetIdx] as UserMessage;
-    const suffixBlock: TextContent = { type: "text", text };
-    const updatedContent: UserMessage["content"] =
-      typeof existing.content === "string"
-        ? [{ type: "text", text: existing.content }, suffixBlock]
-        : [...existing.content, suffixBlock];
+    const updatedContent = withTextBlock(
+      existing.content,
+      { type: "text", text },
+      "end",
+    );
     next[targetIdx] = {
       ...existing,
       content: updatedContent,
@@ -452,10 +487,11 @@ export function attachAnchoredNudgeToPiMessage(
   };
   if (msg.role === "user") {
     const existing = msg;
-    const updatedContent: UserMessage["content"] =
-      typeof existing.content === "string"
-        ? [{ type: "text", text: existing.content }, advisoryBlock]
-        : [...existing.content, advisoryBlock];
+    const updatedContent = withTextBlock(
+      existing.content,
+      advisoryBlock,
+      "end",
+    );
     return {
       ...existing,
       content: updatedContent,
