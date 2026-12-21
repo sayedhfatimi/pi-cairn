@@ -3,3 +3,6 @@ dist/
 dist-pack/
 *.tgz
 .DS_Store
+*.tsbuildinfo
+.env
+.env.*
