@@ -16,11 +16,11 @@ import {
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionSnapshot,
+  sanitizeIdSegment,
   type TextBlock,
   type ToolResultBlock,
   type ToolUseBlock,
 } from "@sayedhfatimi/cairn/core";
-import { sanitizeCairnIdSegment } from "./branch-store.js";
 import { inferCacheWriteToReadRatio } from "./provider-bridge.js";
 import type { PiCairnOptions, PiSessionCursor } from "./types.js";
 
@@ -166,7 +166,7 @@ export function convertPiMessagesToTurns(
           typeof block.id === "string" &&
           block.id.trim().length > 0
         ) {
-          const sanitized = sanitizeCairnIdSegment(block.id, "tool");
+          const sanitized = sanitizeIdSegment(block.id, "tool");
           if (!seenCallIds.has(sanitized)) {
             seenCallIds.add(sanitized);
             toolCalls.push(block);
@@ -195,7 +195,7 @@ export function convertPiMessagesToTurns(
       while (j < messages.length && messages[j]?.role === "toolResult") {
         const tr = messages[j] as ToolResultMessage;
         const text = extractContentText(tr.content);
-        const sanitized = sanitizeCairnIdSegment(tr.toolCallId, "tool");
+        const sanitized = sanitizeIdSegment(tr.toolCallId, "tool");
         toolResultsById.set(tr.toolCallId, {
           kind: "tool_result",
           toolCallId: asToolCallId(sanitized),
@@ -218,7 +218,7 @@ export function convertPiMessagesToTurns(
       const toolUses: ToolUseBlock[] = [];
       const toolResults: ToolResultBlock[] = [];
       for (const tc of toolCalls) {
-        const sanitizedId = asToolCallId(sanitizeCairnIdSegment(tc.id, "tool"));
+        const sanitizedId = asToolCallId(sanitizeIdSegment(tc.id, "tool"));
         const resultBlock =
           toolResultsById.get(tc.id) ??
           ({
@@ -557,7 +557,7 @@ function applyStage1MasksToPiMessages(
   let maskedCount = 0;
   const updated = messages.map((msg) => {
     if (msg.role !== "toolResult") return msg;
-    const sanitized = sanitizeCairnIdSegment(msg.toolCallId, "tool");
+    const sanitized = sanitizeIdSegment(msg.toolCallId, "tool");
     const placeholder =
       maskedByCallId.get(sanitized) ?? maskedByCallId.get(msg.toolCallId);
     if (placeholder === undefined) return msg;

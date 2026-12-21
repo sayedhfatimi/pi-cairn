@@ -11,6 +11,7 @@ import {
   type SessionId,
   type SessionStateSnapshot,
   type SessionStore,
+  sanitizeIdSegment,
 } from "@sayedhfatimi/cairn/core";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
@@ -29,12 +30,6 @@ export type AppendCustomEntryFn = <T = unknown>(
   customType: string,
   data?: T,
 ) => void;
-
-/** Sanitizes host IDs so they never contain `/` (reserved by cairn ArchiveRef URI grammar). */
-export function sanitizeCairnIdSegment(raw: string, fallback = "id"): string {
-  const cleaned = raw.trim().replaceAll("/", "_");
-  return cleaned.length > 0 ? cleaned : fallback;
-}
 
 interface BranchFoldResult {
   readonly cairnSessionId?: SessionId;
@@ -138,7 +133,7 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
         continue;
       }
       const entrySessionId = asSessionId(
-        sanitizeCairnIdSegment(data.sessionId, "pi-session"),
+        sanitizeIdSegment(data.sessionId, "pi-session"),
       );
       if (cairnSessionId === undefined) {
         cairnSessionId = entrySessionId;
@@ -204,7 +199,7 @@ export class PiBranchSessionStore implements SessionStore {
       return folded.cairnSessionId;
     }
     const rawId = this.getSessionManager().getSessionId() || "pi-session";
-    return asSessionId(sanitizeCairnIdSegment(rawId, "pi-session"));
+    return asSessionId(sanitizeIdSegment(rawId, "pi-session"));
   }
 
   hasActiveEvents(): boolean {
