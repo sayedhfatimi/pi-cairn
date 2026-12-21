@@ -11,6 +11,7 @@ import {
   formatRestoreToolResult,
   isOneOf,
   PIN_KINDS,
+  type PinKind,
   parseArchiveRef,
   type RestoreOptions,
 } from "@sayedhfatimi/cairn/core";
@@ -22,7 +23,7 @@ import {
   formatInspection,
   formatModelPinHygieneHint,
 } from "./format.js";
-import { toModelInfo } from "./types.js";
+import { type PiModelInfo, toModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
 
@@ -94,6 +95,50 @@ export function syncActiveControllerTools(
   pi.setActiveTools(next);
 }
 
+/** Points the manager at the calling Pi session and active model; returns the model. */
+function bindToolContext(
+  manager: PiCairnManager,
+  ctx: ExtensionContext,
+): PiModelInfo | undefined {
+  const model = toModelInfo(ctx);
+  manager.updateContext(() => ctx.sessionManager, undefined, model);
+  return model;
+}
+
+/** Throws `<tool>: <field> must not be empty.` for an empty (already trimmed) argument. */
+function assertNonEmpty(toolName: string, field: string, value: string): void {
+  if (value.length === 0) {
+    throw new Error(`${toolName}: ${field} must not be empty.`);
+  }
+}
+
+/** Gate for the reversible tier (`reversible` or `autonomous` controller mode). */
+function assertReversibleMode(toolName: string, mode: ControllerMode): void {
+  if (mode !== "reversible" && mode !== "autonomous") {
+    throw new Error(
+      `${toolName} is disabled in controllerMode "${mode}". Enable with "/cairn controller reversible" or "/cairn controller autonomous".`,
+    );
+  }
+}
+
+/** Gate for the autonomous tier; `hint` follows the message's final `.`. */
+function assertAutonomousMode(
+  toolName: string,
+  mode: ControllerMode,
+  hint = "",
+): void {
+  if (mode !== "autonomous") {
+    throw new Error(
+      `${toolName} requires controllerMode "autonomous" (current: "${mode}").${hint}`,
+    );
+  }
+}
+
+/** Pin kind argument, `distilled` unless a valid kind was passed. */
+function resolvePinKind(kind: unknown): PinKind {
+  return isOneOf(PIN_KINDS, kind) ? kind : "distilled";
+}
+
 /**
  * Registers cairn's model-callable tools on Pi's ExtensionAPI.
  *
@@ -118,8 +163,7 @@ export function registerCairnTools(
       "Inspect cairn plan, pins, lessons, archive refs, window/cache state",
     parameters: Type.Object({}),
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const model = bindToolContext(manager, ctx);
       const { snapshot, cursor } = await manager.runExclusive(() =>
         manager.inspect(model),
       );
@@ -159,12 +203,9 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const content = params.content.trim();
-      if (content.length === 0) {
-        throw new Error("cairn_propose_pin: content must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
-      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
+      assertNonEmpty(CAIRN_TOOL_NAMES.proposePin, "content", content);
+      const model = bindToolContext(manager, ctx);
+      const kind = resolvePinKind(params.kind);
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
         return session.proposePin({
@@ -198,11 +239,8 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const content = params.content.trim();
-      if (content.length === 0) {
-        throw new Error("cairn_propose_lesson: content must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.proposeLesson, "content", content);
+      const model = bindToolContext(manager, ctx);
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
         return session.proposeLesson(content);
@@ -237,16 +275,9 @@ export function registerCairnTools(
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const content = params.content.trim();
       const reason = params.reason.trim();
-      if (content.length === 0) {
-        throw new Error(
-          "cairn_propose_plan_update: content must not be empty.",
-        );
-      }
-      if (reason.length === 0) {
-        throw new Error("cairn_propose_plan_update: reason must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.proposePlanUpdate, "content", content);
+      assertNonEmpty(CAIRN_TOOL_NAMES.proposePlanUpdate, "reason", reason);
+      const model = bindToolContext(manager, ctx);
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
         return session.proposePlanUpdate(content, reason);
@@ -324,8 +355,7 @@ export function registerCairnTools(
             ? params.maxChars
             : DEFAULT_RESTORE_MAX_CHARS,
       };
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      const model = bindToolContext(manager, ctx);
       const resolved = await manager.runExclusive(async () => {
         if (!manager.hasActiveState()) {
           throw new Error(
@@ -370,19 +400,12 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const stubLine = params.stubLine.trim();
-      if (stubLine.length === 0) {
-        throw new Error("cairn_close_task: stubLine must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.closeTask, "stubLine", stubLine);
+      const model = bindToolContext(manager, ctx);
       const { closed, pinHygieneHint } = await manager.runExclusive(
         async () => {
           const mode = await manager.getEffectiveControllerMode(model);
-          if (mode !== "reversible" && mode !== "autonomous") {
-            throw new Error(
-              `cairn_close_task is disabled in controllerMode "${mode}". Enable with "/cairn controller reversible" or "/cairn controller autonomous".`,
-            );
-          }
+          assertReversibleMode(CAIRN_TOOL_NAMES.closeTask, mode);
           const result = await manager.closeAndAdvanceTask({
             outcome: "completed",
             stubLine,
@@ -427,18 +450,11 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const stubLine = params.stubLine.trim();
-      if (stubLine.length === 0) {
-        throw new Error("cairn_abandon_task: stubLine must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.abandonTask, "stubLine", stubLine);
+      const model = bindToolContext(manager, ctx);
       const closed = await manager.runExclusive(async () => {
         const mode = await manager.getEffectiveControllerMode(model);
-        if (mode !== "reversible" && mode !== "autonomous") {
-          throw new Error(
-            `cairn_abandon_task is disabled in controllerMode "${mode}". Enable with "/cairn controller reversible" or "/cairn controller autonomous".`,
-          );
-        }
+        assertReversibleMode(CAIRN_TOOL_NAMES.abandonTask, mode);
         return manager.closeAndAdvanceTask({
           outcome: "abandoned",
           stubLine,
@@ -480,19 +496,16 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const content = params.content.trim();
-      if (content.length === 0) {
-        throw new Error("cairn_pin: content must not be empty.");
-      }
-      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.pin, "content", content);
+      const kind = resolvePinKind(params.kind);
+      const model = bindToolContext(manager, ctx);
       const { pinId, pinHygieneHint } = await manager.runExclusive(async () => {
         const mode = await manager.getEffectiveControllerMode(model);
-        if (mode !== "autonomous") {
-          throw new Error(
-            `cairn_pin requires controllerMode "autonomous" (current: "${mode}"). Enable with "/cairn controller autonomous" or use cairn_propose_pin.`,
-          );
-        }
+        assertAutonomousMode(
+          CAIRN_TOOL_NAMES.pin,
+          mode,
+          ' Enable with "/cairn controller autonomous" or use cairn_propose_pin.',
+        );
         const session = await manager.getOrOpen(model);
         const createdId = await session.pin({
           kind,
@@ -536,18 +549,11 @@ export function registerCairnTools(
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const rawPinId = params.pinId.trim();
-      if (rawPinId.length === 0) {
-        throw new Error("cairn_unpin: pinId must not be empty.");
-      }
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.unpin, "pinId", rawPinId);
+      const model = bindToolContext(manager, ctx);
       await manager.runExclusive(async () => {
         const mode = await manager.getEffectiveControllerMode(model);
-        if (mode !== "autonomous") {
-          throw new Error(
-            `cairn_unpin requires controllerMode "autonomous" (current: "${mode}").`,
-          );
-        }
+        assertAutonomousMode(CAIRN_TOOL_NAMES.unpin, mode);
         if (!manager.hasActiveState()) {
           throw new Error("cairn_unpin: no active cairn state on this branch.");
         }
@@ -599,22 +605,13 @@ export function registerCairnTools(
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const rawOldPinId = params.oldPinId.trim();
       const content = params.content.trim();
-      if (rawOldPinId.length === 0) {
-        throw new Error("cairn_supersede_pin: oldPinId must not be empty.");
-      }
-      if (content.length === 0) {
-        throw new Error("cairn_supersede_pin: content must not be empty.");
-      }
-      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
-      const model = toModelInfo(ctx);
-      manager.updateContext(() => ctx.sessionManager, undefined, model);
+      assertNonEmpty(CAIRN_TOOL_NAMES.supersedePin, "oldPinId", rawOldPinId);
+      assertNonEmpty(CAIRN_TOOL_NAMES.supersedePin, "content", content);
+      const kind = resolvePinKind(params.kind);
+      const model = bindToolContext(manager, ctx);
       const newPinId = await manager.runExclusive(async () => {
         const mode = await manager.getEffectiveControllerMode(model);
-        if (mode !== "autonomous") {
-          throw new Error(
-            `cairn_supersede_pin requires controllerMode "autonomous" (current: "${mode}").`,
-          );
-        }
+        assertAutonomousMode(CAIRN_TOOL_NAMES.supersedePin, mode);
         if (!manager.hasActiveState()) {
           throw new Error(
             "cairn_supersede_pin: no active cairn state on this branch.",
