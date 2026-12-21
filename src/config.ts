@@ -3,46 +3,20 @@ import { join } from "node:path";
 import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
   type BudgetConfig,
-  DEFAULT_BUDGET_CONFIG,
+  sanitizeBudgetPatch as sanitizeCoreBudgetPatch,
 } from "@sayedhfatimi/cairn/core";
 import type { PiCairnOptions } from "./types.js";
 
-const INTEGER_BUDGET_KEYS = new Set<keyof BudgetConfig>([
-  "maskRecencyTurns",
-  "compactionKeepRecentTurns",
-]);
-
-const ALLOWED_BUDGET_KEYS: readonly (keyof BudgetConfig)[] = [
-  ...(Object.keys(DEFAULT_BUDGET_CONFIG) as (keyof BudgetConfig)[]),
-  "zone4NudgeThreshold",
-];
-
+/**
+ * Sanitizes an untrusted `budget` config value with core `sanitizeBudgetPatch` (known
+ * `BudgetConfig` keys, finite values `>= 0`, integer-only keys checked), returning
+ * `undefined` instead of `{}` when nothing valid remains.
+ */
 export function sanitizeBudgetPatch(
   raw: unknown,
 ): Partial<BudgetConfig> | undefined {
-  if (
-    raw === null ||
-    raw === undefined ||
-    typeof raw !== "object" ||
-    Array.isArray(raw)
-  ) {
-    return undefined;
-  }
-  const obj = raw as Record<string, unknown>;
-  const clean: Record<string, number> = {};
-  for (const key of ALLOWED_BUDGET_KEYS) {
-    const val = obj[key];
-    if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-      continue;
-    }
-    if (INTEGER_BUDGET_KEYS.has(key) && !Number.isInteger(val)) {
-      continue;
-    }
-    clean[key] = val;
-  }
-  return Object.keys(clean).length > 0
-    ? (clean as Partial<BudgetConfig>)
-    : undefined;
+  const patch = sanitizeCoreBudgetPatch(raw);
+  return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
 function readJsonFile(filePath: string): Record<string, unknown> | undefined {
