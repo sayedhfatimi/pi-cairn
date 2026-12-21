@@ -4,6 +4,7 @@ import type {
   CanonicalEvent,
   ColdCacheMode,
   ControllerMode,
+  HarnessCursorBase,
   SessionId,
 } from "@sayedhfatimi/cairn/core";
 
@@ -26,7 +27,10 @@ export interface PiCairnOptions {
   readonly budget?: Partial<BudgetConfig>;
 }
 
-export interface PiSessionCursor {
+/**
+ * Pi's persisted `cairn:cursor` entry: core `HarnessCursorBase` with the two booleans required.
+ */
+export interface PiSessionCursor extends HarnessCursorBase {
   /** Index in Pi's projected conversation messages where the active cairn task starts. */
   readonly activeTaskStartIndex: number;
   /** Number of Pi conversation messages already synced into cairn TurnRecorded events. */

@@ -6,8 +6,11 @@ import {
   asSessionId,
   type CanonicalEvent,
   ConcurrencyConflictError,
+  type HarnessCursorBase,
+  hasValidNudgeAnchor,
   isValidStateSnapshot,
   type LoadEventsOptions,
+  readNonNegativeInt,
   type SessionId,
   type SessionStateSnapshot,
   type SessionStore,
@@ -51,42 +54,20 @@ function sanitizeCursor(raw: unknown): PiSessionCursor {
   if (!isPlainObject(raw)) {
     return { ...DEFAULT_PI_CURSOR };
   }
-  const activeTaskStartIndex =
-    typeof raw.activeTaskStartIndex === "number" &&
-    Number.isInteger(raw.activeTaskStartIndex) &&
-    raw.activeTaskStartIndex >= 0
-      ? raw.activeTaskStartIndex
-      : 0;
-  const syncedMessageCount =
-    typeof raw.syncedMessageCount === "number" &&
-    Number.isInteger(raw.syncedMessageCount) &&
-    raw.syncedMessageCount >= 0
-      ? raw.syncedMessageCount
-      : 0;
-  const lastObservedMessageCount =
-    typeof raw.lastObservedMessageCount === "number" &&
-    Number.isInteger(raw.lastObservedMessageCount) &&
-    raw.lastObservedMessageCount >= 0
-      ? raw.lastObservedMessageCount
-      : 0;
-  const hasValidNudgeAnchor =
-    typeof raw.nudgedTaskId === "string" &&
-    raw.nudgedTaskId.trim().length > 0 &&
-    typeof raw.nudgedMsgIndex === "number" &&
-    Number.isInteger(raw.nudgedMsgIndex) &&
-    raw.nudgedMsgIndex >= 0 &&
-    typeof raw.nudgedMessage === "string" &&
-    raw.nudgedMessage.trim().length > 0;
+  // Pi's own cursor literal (key order and presence are the persisted shape).
   return {
-    activeTaskStartIndex,
-    syncedMessageCount,
-    lastObservedMessageCount,
+    activeTaskStartIndex: readNonNegativeInt(raw.activeTaskStartIndex, 0),
+    syncedMessageCount: readNonNegativeInt(raw.syncedMessageCount, 0),
+    lastObservedMessageCount: readNonNegativeInt(
+      raw.lastObservedMessageCount,
+      0,
+    ),
     pendingBoundaryAdvance: raw.pendingBoundaryAdvance === true,
     acknowledgeNextColdCache: raw.acknowledgeNextColdCache === true,
     ...(typeof raw.lastModelId === "string"
       ? { lastModelId: raw.lastModelId }
       : {}),
-    ...(hasValidNudgeAnchor
+    ...(hasValidNudgeAnchor(raw as Partial<HarnessCursorBase>)
       ? {
           nudgedTaskId: raw.nudgedTaskId as string,
           nudgedMsgIndex: raw.nudgedMsgIndex as number,
