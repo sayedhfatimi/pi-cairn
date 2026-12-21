@@ -5,6 +5,7 @@ import {
 } from "@sayedhfatimi/cairn/core";
 import type { CloseAndAdvanceTaskResult } from "./cairn-manager.js";
 import { DEFAULT_CACHE_TTL_MS, type PiSessionCursor } from "./types.js";
+import { modelTag } from "./zone-render.js";
 
 const MODEL_PIN_HYGIENE_THRESHOLD = 3;
 const MAX_HYGIENE_PIN_LIST = 10;
@@ -99,10 +100,7 @@ export function formatCompactionPreservation(
     sections.push(
       "Authoritative Pins (preserve verbatim):\n" +
         allPins
-          .map(
-            (p) =>
-              `- [${p.pinId}${p.authority === "model_autonomous" ? ", MODEL" : ""}] ${p.content}`,
-          )
+          .map((p) => `- [${p.pinId}${modelTag(p.authority)}] ${p.content}`)
           .join("\n"),
     );
   }
@@ -120,7 +118,7 @@ export function formatCompactionPreservation(
         snapshot.activeStubs
           .map(
             (s) =>
-              `- [${s.outcome}${s.authority === "model_autonomous" ? ", MODEL" : ""}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
+              `- [${s.outcome}${modelTag(s.authority)}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
           )
           .join("\n"),
     );
@@ -188,7 +186,7 @@ export function formatInspection(
   if (snapshot.consolidatedPins.length > 0) {
     lines.push("Consolidated Pins (Zone 3):");
     for (const p of snapshot.consolidatedPins) {
-      const tag = p.authority === "model_autonomous" ? " [MODEL]" : "";
+      const tag = modelTag(p.authority, " [MODEL]");
       lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
     }
   }
@@ -197,7 +195,7 @@ export function formatInspection(
       "In-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):",
     );
     for (const p of snapshot.inPlacePins) {
-      const tag = p.authority === "model_autonomous" ? " [MODEL]" : "";
+      const tag = modelTag(p.authority, " [MODEL]");
       lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
     }
   }
@@ -210,7 +208,7 @@ export function formatInspection(
   if (snapshot.activeStubs.length > 0) {
     lines.push("Archived Task Stubs:");
     for (const stub of snapshot.activeStubs) {
-      const tag = stub.authority === "model_autonomous" ? ", MODEL" : "";
+      const tag = modelTag(stub.authority);
       lines.push(
         `  - [${stub.outcome}${tag}] ${stub.summaryLine} (${stub.archiveRefs.join(", ")})`,
       );

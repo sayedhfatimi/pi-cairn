@@ -1,49 +1,80 @@
 import {
   type CanonicalSessionState,
+  type EpistemicAuthority,
+  type Lesson,
+  type LivingPlan,
+  type Pin,
   PROVISIONAL_MARKER,
   type RequestProjection,
   type SessionInspection,
+  type TaskStub,
 } from "@sayedhfatimi/cairn/core";
 
-/** Formats cairn Zones 2–3 (Living Plan + Consolidated Survivors) cleanly for model injection. */
-export function renderZones23(projection: RequestProjection): string {
+/** The authority tag model-authored entries carry (`, MODEL` in Zones 2–4). */
+export function modelTag(
+  authority: EpistemicAuthority | undefined,
+  tag = ", MODEL",
+): string {
+  return authority === "model_autonomous" ? tag : "";
+}
+
+type Zone3Pin = Pick<
+  Pin,
+  "pinId" | "kind" | "epistemicStatus" | "authority" | "content"
+>;
+type Zone3Lesson = Pick<Lesson, "lessonId" | "content">;
+type Zone3Stub = Pick<
+  TaskStub,
+  "outcome" | "authority" | "summaryLine" | "archiveRefs"
+>;
+
+interface Zone3Lists {
+  readonly pins: readonly Zone3Pin[];
+  readonly lessons: readonly Zone3Lesson[];
+  readonly stubs: readonly Zone3Stub[];
+}
+
+/**
+ * `<cairn_session_context>` for Zones 2–3, or `""` when there is nothing to show. A `null`
+ * `zone3` omits the Consolidated Survivors section.
+ */
+function renderSessionContext(
+  plan: Pick<LivingPlan, "revision" | "content"> | null,
+  zone3: Zone3Lists | null,
+): string {
   const sections: string[] = [];
 
-  if (projection.zone2LivingPlan !== null) {
+  if (plan !== null) {
     sections.push(
-      [
-        `## Living Plan (rev ${projection.zone2LivingPlan.revision})`,
-        projection.zone2LivingPlan.content,
-      ].join("\n"),
+      [`## Living Plan (rev ${plan.revision})`, plan.content].join("\n"),
     );
   }
 
-  const zone3 = projection.zone3Survivors;
   if (zone3 !== null) {
     const zone3Lines: string[] = [];
-    if (zone3.activePins.length > 0) {
+    if (zone3.pins.length > 0) {
       zone3Lines.push(
         "### Active Pins (Authoritative Decisions — do not contradict)",
-        ...zone3.activePins.map(
+        ...zone3.pins.map(
           (pin) =>
-            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${pin.authority === "model_autonomous" ? ", MODEL" : ""}) ${pin.content}`,
+            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${modelTag(pin.authority)}) ${pin.content}`,
         ),
       );
     }
-    if (zone3.activeLessons.length > 0) {
+    if (zone3.lessons.length > 0) {
       zone3Lines.push(
         "### Lessons Learned",
-        ...zone3.activeLessons.map(
+        ...zone3.lessons.map(
           (lesson) => `- [${lesson.lessonId}] ${lesson.content}`,
         ),
       );
     }
-    if (zone3.taskStubs.length > 0) {
+    if (zone3.stubs.length > 0) {
       zone3Lines.push(
         "### Completed / Archived Tasks (Restorable via cairn_restore)",
-        ...zone3.taskStubs.map(
+        ...zone3.stubs.map(
           (stub) =>
-            `- [${stub.outcome}${stub.authority === "model_autonomous" ? ", MODEL" : ""}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
+            `- [${stub.outcome}${modelTag(stub.authority)}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
         ),
       );
     }
@@ -62,57 +93,57 @@ export function renderZones23(projection: RequestProjection): string {
   ].join("\n\n");
 }
 
-/** Fallback renderer for Zones 2–3 when `prepareRequest` returns blocked (never strips authoritative state). */
-export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
-  const sections: string[] = [];
-  if (snapshot.livingPlan !== null) {
-    sections.push(
-      [
-        `## Living Plan (rev ${snapshot.livingPlan.revision})`,
-        snapshot.livingPlan.content,
-      ].join("\n"),
-    );
-  }
-  const zone3Lines: string[] = [];
-  if (snapshot.consolidatedPins.length > 0) {
-    zone3Lines.push(
-      "### Active Pins (Authoritative Decisions — do not contradict)",
-      ...snapshot.consolidatedPins.map(
-        (pin) =>
-          `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${pin.authority === "model_autonomous" ? ", MODEL" : ""}) ${pin.content}`,
-      ),
-    );
-  }
-  if (snapshot.activeLessons.length > 0) {
-    zone3Lines.push(
-      "### Lessons Learned",
-      ...snapshot.activeLessons.map(
-        (lesson) => `- [${lesson.lessonId}] ${lesson.content}`,
-      ),
-    );
-  }
-  if (snapshot.activeStubs.length > 0) {
-    zone3Lines.push(
-      "### Completed / Archived Tasks (Restorable via cairn_restore)",
-      ...snapshot.activeStubs.map(
-        (stub) =>
-          `- [${stub.outcome}${stub.authority === "model_autonomous" ? ", MODEL" : ""}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
-      ),
-    );
-  }
-  if (zone3Lines.length > 0) {
-    sections.push(
-      ["## Consolidated Survivors (cairn)", ...zone3Lines].join("\n"),
-    );
-  }
-  if (sections.length === 0) return "";
-  return [
-    "<cairn_session_context>",
-    ...sections,
-    "</cairn_session_context>",
-  ].join("\n\n");
+/** Formats cairn Zones 2–3 (Living Plan + Consolidated Survivors) cleanly for model injection. */
+export function renderZones23(projection: RequestProjection): string {
+  const zone3 = projection.zone3Survivors;
+  return renderSessionContext(
+    projection.zone2LivingPlan,
+    zone3 === null
+      ? null
+      : {
+          pins: zone3.activePins,
+          lessons: zone3.activeLessons,
+          stubs: zone3.taskStubs,
+        },
+  );
 }
 
+/** Fallback renderer for Zones 2–3 when `prepareRequest` returns blocked (never strips authoritative state). */
+export function renderZones23FromSnapshot(snapshot: SessionInspection): string {
+  return renderSessionContext(snapshot.livingPlan, {
+    pins: snapshot.consolidatedPins,
+    lessons: snapshot.activeLessons,
+    stubs: snapshot.activeStubs,
+  });
+}
+
+function inPlacePinLine(
+  pinId: string,
+  kind: string,
+  authority: EpistemicAuthority | undefined,
+  content: string,
+): string {
+  return `[ACTIVE PIN (in-place, ${pinId}, ${kind}${modelTag(authority)})]: ${content}`;
+}
+
+function restoredArchiveLines(archiveRef: string, content: string): string[] {
+  return [`[RESTORED ARCHIVE ${archiveRef}]:`, content];
+}
+
+function provisionalLine(
+  marker: string,
+  proposalId: string,
+  kind: string,
+  content: string,
+): string {
+  return `${marker} (${proposalId}, ${kind}): ${content}`;
+}
+
+/**
+ * `<cairn_working_context>` for Zone 4: in-place pins, restored spans (one per ArchiveRef,
+ * minus suppressed legacy restores), provisional proposals and advisories. Built from the
+ * projection, or from canonical state when `prepareRequest` was blocked (`projection` null).
+ */
 export function buildZone4Envelope(
   projection: RequestProjection | null,
   state: CanonicalSessionState,
@@ -125,9 +156,13 @@ export function buildZone4Envelope(
   if (projection !== null) {
     for (const entry of projection.zone4WorkingMaterial) {
       if (entry.kind === "in_place_pin") {
-        const authTag = entry.authority === "model_autonomous" ? ", MODEL" : "";
         lines.push(
-          `[ACTIVE PIN (in-place, ${entry.pinId}, ${entry.pinKind}${authTag})]: ${entry.content}`,
+          inPlacePinLine(
+            entry.pinId,
+            entry.pinKind,
+            entry.authority,
+            entry.content,
+          ),
         );
       } else if (entry.kind === "restored_span") {
         if (
@@ -137,10 +172,15 @@ export function buildZone4Envelope(
           continue;
         }
         emittedRestoreRefs.add(entry.archiveRef);
-        lines.push(`[RESTORED ARCHIVE ${entry.archiveRef}]:`, entry.content);
+        lines.push(...restoredArchiveLines(entry.archiveRef, entry.content));
       } else if (entry.kind === "provisional_proposal") {
         lines.push(
-          `${entry.marker} (${entry.proposalId}, ${entry.proposalKind}): ${entry.content}`,
+          provisionalLine(
+            entry.marker,
+            entry.proposalId,
+            entry.proposalKind,
+            entry.content,
+          ),
         );
       }
     }
@@ -153,9 +193,8 @@ export function buildZone4Envelope(
         pin.placement === "in-place" &&
         pin.createdTaskId === state.activeTaskId
       ) {
-        const authTag = pin.authority === "model_autonomous" ? ", MODEL" : "";
         lines.push(
-          `[ACTIVE PIN (in-place, ${pin.pinId}, ${pin.kind}${authTag})]: ${pin.content}`,
+          inPlacePinLine(pin.pinId, pin.kind, pin.authority, pin.content),
         );
       }
     }
@@ -168,14 +207,19 @@ export function buildZone4Envelope(
         !emittedRestoreRefs.has(span.archiveRef)
       ) {
         emittedRestoreRefs.add(span.archiveRef);
-        lines.push(`[RESTORED ARCHIVE ${span.archiveRef}]:`, span.content);
+        lines.push(...restoredArchiveLines(span.archiveRef, span.content));
       }
     }
     if (state.approvalMode === "provisional") {
       for (const prop of state.proposals.values()) {
         if (prop.status === "proposed") {
           lines.push(
-            `${PROVISIONAL_MARKER} (${prop.proposalId}, ${prop.kind}): ${prop.payload.content}`,
+            provisionalLine(
+              PROVISIONAL_MARKER,
+              prop.proposalId,
+              prop.kind,
+              prop.payload.content,
+            ),
           );
         }
       }
