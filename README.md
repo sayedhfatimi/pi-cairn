@@ -6,6 +6,13 @@
 [![CI](https://github.com/sayedhfatimi/pi-cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/sayedhfatimi/pi-cairn/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
+## Why `cairn` Instead of Blanket Auto-Compaction
+
+Blanket auto-compaction (such as summarizing an entire session into one recap around 400K / ~367K tokens) waits until your context window is huge, then replaces it with a single lossy summary with no designed way back to dropped details. `pi-cairn` keeps your Pi JSONL session tree 100% intact while giving the model a small, reversible way to manage its own view at task boundaries:
+
+- **Record vs. View — with designed access back:** Nothing is deleted from your Pi session history or scrollback. When finished phases are pruned from outbound prompts, the model gets a designed, read-only filtered retrieval tool (`cairn_restore`) to pull exact error codes, contracts, or tool outputs back on demand.
+- **Flat per-request windows instead of a 367K sawtooth:** Out of the box (`controllerMode: "autonomous"`), the model pins settled facts (`cairn_pin`), tidies rolling `[MODEL]` pins (`cairn_supersede_pin` / `cairn_unpin`), and prunes finished phases losslessly (`cairn_close_task`) when Zone 4 hits `budget.zone4NudgeThreshold` (default `36,000` tokens, or 75% of `compactionThreshold`; set `0` to disable) — keeping per-request prompts short, clean, and KV-cache-warm with zero LLM summarization.
+
 ## Install
 
 Install directly from npm using Pi's package manager (`pi >= 1.10`):
@@ -44,33 +51,44 @@ Optional configuration lives in `~/.pi/agent/cairn.json` (global) or `.pi/cairn.
 
 ## Quickstart
 
-`pi-cairn` fits two distinct workflows cleanly — casual interactive coding in Pi's TUI where you barely touch slash commands, and structured orchestrated pipelines where a parent agent drives Pi worker subsessions over RPC with surgical precision.
+`pi-cairn` works with **zero setup** in its default autonomous mode, while still giving you explicit manual control in Pi's TUI or orchestrator-grade precision over `pi --mode rpc` whenever you want it.
 
-### 1. Everyday Interactive Coding (For Humans)
+### 1. Zero-Config Autonomous Mode (Default)
 
-You don't need to write upfront sprint plans or memorize commands. Just chat and code normally — `cairn` stays invisible until you tell it a task is done (and Pi's TUI gives you tab completion for `/cairn` and a compact footer HUD once active):
+Install the package and code normally — no `/cairn` commands or upfront plans required:
 
 ```text
-# 1. Start working normally (read, edit, bash). No /cairn setup required.
-
-# 2. When you finish a piece of work and are about to move on to the next thing, close it:
-/cairn close Fixed JWT validation and got validator tests passing
-
-# 3. Want the agent to remember an exact contract before you close? Let it do the typing:
-> Propose a pin with the validateToken signature and error codes we settled on.
-/cairn approve prop-...
-# (Or jot a quick plain-English note yourself: /cairn pin JWT aud must stay "checkout-api")
-
-# 4. Keep chatting on the next task. Zone 4 is now clean, pinned decisions stay in Zone 3,
-#    and your Pi session JSONL history & scrollback stay 100% untouched. Need an old detail back? Just ask:
-> Check the archive from the JWT task for that exact error constant name.
+# 1. Start working normally (read, edit, bash). Pi's footer HUD activates automatically.
+# 2. As Zone 4 active working tokens reach budget.zone4NudgeThreshold (default 36,000 = 75% of
+#    compactionThreshold; set 0 to disable), cairn injects a KV-cache-safe in-loop nudge.
+# 3. At task or sub-phase boundaries, the model pins settled facts (cairn_pin), supersedes
+#    stale rolling [MODEL] pins (cairn_supersede_pin), and prunes finished phases losslessly
+#    (cairn_close_task) with zero LLM summarization.
+# 4. Need a dropped detail back later? Just ask — the model pulls it via cairn_restore.
 ```
 
-If you hit a debugging dead end, run `/cairn abandon <why>` to drop the noisy trail without polluting the next attempt. Because `cairn` state is stored directly on Pi's session tree, `/fork`, `/clone`, `/tree`, and `/resume` keep branch-isolated `cairn` state automatically.
+Model-authored pins and stubs are clearly tagged `[MODEL]`, and core `cairn` strictly forbids autonomous tools from unpinning or superseding human-authored Pins. Because `cairn` state is stored directly on Pi's session tree, `/fork`, `/clone`, `/tree`, and `/resume` preserve branch-isolated state automatically. Switch to strict manual control anytime with `/cairn controller human`.
 
-### 2. Automated & Orchestrated Workflows (Multi-Agent / Pi RPC Subsessions)
+### 2. Manual Interactive Control (`/cairn controller human`)
 
-Because `/cairn` commands are deterministic, zero-LLM-cost (`disposition: "handled"` over `pi --mode rpc`), and isolated per Pi session branch, an **orchestrating agent, harness, or CI runner** managing worker sessions or nested subsessions over `pi --mode rpc` can manage a worker's context window with precision:
+Prefer to own every task boundary and pin yourself (with zero extra Zone 1 controller tool schemas)? Set `"controllerMode": "human"` in `~/.pi/agent/cairn.json` or run `/cairn controller human`:
+
+```text
+# 1. Work normally until a task is finished, then close it (tab completion works on /cairn):
+/cairn close Fixed JWT validation and got validator tests passing
+
+# 2. Pin an exact contract before closing (or let the agent draft it for your approval):
+> Propose a pin with the validateToken signature and error codes we settled on.
+/cairn approve prop-...
+# (Or write it directly: /cairn pin JWT aud must stay "checkout-api")
+
+# 3. Hit a debugging dead end? Drop the noisy trail without polluting the next attempt:
+/cairn abandon Dead-end retry loop on legacy parser
+```
+
+### 3. Automated & Orchestrated Workflows (Multi-Agent / Pi RPC Subsessions)
+
+Because `/cairn` commands are deterministic, zero-LLM-cost (`disposition: "handled"` over `pi --mode rpc`), and isolated per Pi session branch, an **orchestrating agent, harness, or CI runner** can either let autonomous mode manage worker windows automatically or drive worker subsessions explicitly in `"human"` mode over `pi --mode rpc`:
 
 ```text
 /cairn plan Checkout service refactor: (1) validator, (2) pricing, (3) ledger, (4) router
@@ -81,9 +99,9 @@ Because `/cairn` commands are deterministic, zero-LLM-cost (`disposition: "handl
 # ... Task 2 runs on the same warm session with an empty Zone 4 and approved contracts in Zone 3 ...
 ```
 
-In `strict` mode (the default), worker subagents can propose Pins, Lessons, and Plan updates via `cairn_propose_*`, while the orchestrator remains the sole authority that approves or prunes between subtasks — keeping Zone 1 KV-cache warm across tasks without spawning cold sessions or paying LLM summarization costs.
+In `"human"` + `"strict"` mode, worker subagents can propose Pins, Lessons, and Plan updates via `cairn_propose_*`, while the orchestrator remains the sole authority that approves or prunes between subtasks — keeping Zone 1 KV-cache warm across tasks without spawning cold sessions or paying LLM summarization costs.
 
-Read the full **[User Guide & Configuration Reference (docs/usage.md)](docs/usage.md)** for both workflows in depth, the complete `/cairn` command & model-tool reference, `cairn.json` options, and provider notes.
+Read the full **[User Guide & Configuration Reference (docs/usage.md)](docs/usage.md)** for all workflows in depth, the complete `/cairn` command & model-tool reference, `cairn.json` options (including `budget.zone4NudgeThreshold`), and provider notes.
 
 ## How It Works
 
