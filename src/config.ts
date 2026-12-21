@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
+  APPROVAL_MODES,
   type BudgetConfig,
+  COLD_CACHE_MODES,
+  CONTROLLER_MODES,
+  isOneOf,
   sanitizeBudgetPatch as sanitizeCoreBudgetPatch,
 } from "@sayedhfatimi/cairn/core";
 import type { PiCairnOptions } from "./types.js";
@@ -40,28 +44,16 @@ function parsePartialOptions(
   raw: Record<string, unknown> | undefined,
 ): PiCairnOptions {
   if (raw === undefined) return {};
-  const result: {
-    approvalMode?: "strict" | "provisional";
-    controllerMode?: "human" | "reversible" | "autonomous";
-    coldCacheMode?: "advisory" | "confirm";
-    autoMask?: boolean;
-    defaultContextWindow?: number;
-    defaultCacheTTLMs?: number;
-    showStatus?: boolean;
-    budget?: Partial<BudgetConfig>;
-  } = {};
+  const result: { -readonly [K in keyof PiCairnOptions]: PiCairnOptions[K] } =
+    {};
 
-  if (raw.approvalMode === "strict" || raw.approvalMode === "provisional") {
+  if (isOneOf(APPROVAL_MODES, raw.approvalMode)) {
     result.approvalMode = raw.approvalMode;
   }
-  if (
-    raw.controllerMode === "human" ||
-    raw.controllerMode === "reversible" ||
-    raw.controllerMode === "autonomous"
-  ) {
+  if (isOneOf(CONTROLLER_MODES, raw.controllerMode)) {
     result.controllerMode = raw.controllerMode;
   }
-  if (raw.coldCacheMode === "advisory" || raw.coldCacheMode === "confirm") {
+  if (isOneOf(COLD_CACHE_MODES, raw.coldCacheMode)) {
     result.coldCacheMode = raw.coldCacheMode;
   }
   if (typeof raw.autoMask === "boolean") {

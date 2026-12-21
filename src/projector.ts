@@ -16,6 +16,7 @@ import {
   extractLegacyRestoreIds,
   type HarnessHeader,
   inferCacheWriteToReadRatio,
+  PROVISIONAL_MARKER,
   type RequestProjection,
   resolveZone4NudgeThreshold,
   type SessionSnapshot,
@@ -450,7 +451,7 @@ function buildZone4Envelope(
       for (const prop of state.proposals.values()) {
         if (prop.status === "proposed") {
           lines.push(
-            `[PROVISIONAL — UNAPPROVED] (${prop.proposalId}, ${prop.kind}): ${prop.payload.content}`,
+            `${PROVISIONAL_MARKER} (${prop.proposalId}, ${prop.kind}): ${prop.payload.content}`,
           );
         }
       }

@@ -6,8 +6,11 @@ import type {
 import {
   type ArchiveRef,
   asPinId,
+  CAIRN_TOOL_NAMES,
   type ControllerMode,
   formatRestoreToolResult,
+  isOneOf,
+  PIN_KINDS,
   parseArchiveRef,
   type RestoreOptions,
   type SessionSnapshot,
@@ -43,14 +46,14 @@ function formatModelPinHygieneHint(snapshot: SessionSnapshot): string {
 }
 
 export const REVERSIBLE_CAIRN_TOOLS = [
-  "cairn_close_task",
-  "cairn_abandon_task",
+  CAIRN_TOOL_NAMES.closeTask,
+  CAIRN_TOOL_NAMES.abandonTask,
 ] as const;
 
 export const AUTONOMOUS_ONLY_CAIRN_TOOLS = [
-  "cairn_pin",
-  "cairn_unpin",
-  "cairn_supersede_pin",
+  CAIRN_TOOL_NAMES.pin,
+  CAIRN_TOOL_NAMES.unpin,
+  CAIRN_TOOL_NAMES.supersedePin,
 ] as const;
 
 export const ALL_CONTROLLER_CAIRN_TOOLS: readonly string[] = [
@@ -135,7 +138,7 @@ export function registerCairnTools(
   refreshStatus: (ctx: ExtensionContext) => Promise<void>,
 ): void {
   pi.registerTool({
-    name: "cairn_inspect",
+    name: CAIRN_TOOL_NAMES.inspect,
     label: "cairn inspect",
     description:
       "Inspect cairn Living Plan, Pins, Lessons, archived Task Stubs (ArchiveRefs), pending proposals, and Zone 4 working-window / warm-vs-cold cache telemetry. Read-only; writes no project files (safe in plan mode).",
@@ -167,7 +170,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_propose_pin",
+    name: CAIRN_TOOL_NAMES.proposePin,
     label: "cairn propose pin",
     description:
       "Propose a durable Pin (settled decision, contract, or invariant) for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
@@ -177,7 +180,7 @@ export function registerCairnTools(
         description: "Concise settled decision, contract, or invariant.",
       }),
       kind: Type.Optional(
-        StringEnum(["verbatim", "distilled"] as const, {
+        StringEnum([...PIN_KINDS], {
           description: "verbatim or distilled (default distilled).",
         }),
       ),
@@ -189,10 +192,7 @@ export function registerCairnTools(
       }
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
-      const kind =
-        params.kind === "verbatim" || params.kind === "distilled"
-          ? params.kind
-          : "distilled";
+      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
       const proposalId = await manager.runExclusive(async () => {
         const session = await manager.getOrOpen(model);
         return session.proposePin({
@@ -214,7 +214,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_propose_lesson",
+    name: CAIRN_TOOL_NAMES.proposeLesson,
     label: "cairn propose lesson",
     description:
       "Propose a durable cross-task Lesson for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
@@ -249,7 +249,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_propose_plan_update",
+    name: CAIRN_TOOL_NAMES.proposePlanUpdate,
     label: "cairn propose plan update",
     description:
       "Propose a Zone 2 Living Plan update for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
@@ -293,7 +293,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_restore",
+    name: CAIRN_TOOL_NAMES.restore,
     label: "cairn restore",
     description:
       "Read-only lookup of archived content by ArchiveRef (cairn://<session>/<task>[/<turn>[/<toolCall>]]). Pass `query` (e.g. 'term1|term2') or `includeToolOutputs: false` to fetch only matching lines or replies instead of huge raw logs. Writes no project files (safe in plan mode).",
@@ -383,7 +383,7 @@ export function registerCairnTools(
   // --- Reversible-tier tools (defaultActive: false; enabled in "reversible" | "autonomous") ---
 
   pi.registerTool({
-    name: "cairn_close_task",
+    name: CAIRN_TOOL_NAMES.closeTask,
     label: "cairn close task",
     defaultActive: false,
     description:
@@ -447,7 +447,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_abandon_task",
+    name: CAIRN_TOOL_NAMES.abandonTask,
     label: "cairn abandon task",
     defaultActive: false,
     description:
@@ -502,7 +502,7 @@ export function registerCairnTools(
   // --- Autonomous-tier tools (defaultActive: false; enabled in "autonomous" only) ---
 
   pi.registerTool({
-    name: "cairn_pin",
+    name: CAIRN_TOOL_NAMES.pin,
     label: "cairn pin",
     defaultActive: false,
     description:
@@ -513,7 +513,7 @@ export function registerCairnTools(
         description: "Concise settled decision, contract, or key finding.",
       }),
       kind: Type.Optional(
-        StringEnum(["verbatim", "distilled"] as const, {
+        StringEnum([...PIN_KINDS], {
           description: "verbatim or distilled (default distilled).",
         }),
       ),
@@ -523,10 +523,7 @@ export function registerCairnTools(
       if (content.length === 0) {
         throw new Error("cairn_pin: content must not be empty.");
       }
-      const kind =
-        params.kind === "verbatim" || params.kind === "distilled"
-          ? params.kind
-          : "distilled";
+      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
       const { pinId, pinHygieneHint } = await manager.runExclusive(async () => {
@@ -561,7 +558,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_unpin",
+    name: CAIRN_TOOL_NAMES.unpin,
     label: "cairn unpin",
     defaultActive: false,
     description:
@@ -615,7 +612,7 @@ export function registerCairnTools(
   });
 
   pi.registerTool({
-    name: "cairn_supersede_pin",
+    name: CAIRN_TOOL_NAMES.supersedePin,
     label: "cairn supersede pin",
     defaultActive: false,
     description:
@@ -629,7 +626,7 @@ export function registerCairnTools(
         description: "Updated Pin content.",
       }),
       kind: Type.Optional(
-        StringEnum(["verbatim", "distilled"] as const, {
+        StringEnum([...PIN_KINDS], {
           description: "verbatim or distilled (default distilled).",
         }),
       ),
@@ -648,10 +645,7 @@ export function registerCairnTools(
       if (content.length === 0) {
         throw new Error("cairn_supersede_pin: content must not be empty.");
       }
-      const kind =
-        params.kind === "verbatim" || params.kind === "distilled"
-          ? params.kind
-          : "distilled";
+      const kind = isOneOf(PIN_KINDS, params.kind) ? params.kind : "distilled";
       const model = toModelInfo(ctx);
       manager.updateContext(() => ctx.sessionManager, undefined, model);
       const newPinId = await manager.runExclusive(async () => {
