@@ -8,6 +8,12 @@ import type {
   SessionId,
 } from "@sayedhfatimi/cairn/core";
 
+export interface PiModelInfo {
+  readonly provider?: string;
+  readonly id?: string;
+  readonly contextWindow?: number;
+}
+
 export interface PiCairnOptions {
   /** Epistemic approval mode for model-proposed pins/lessons/plan updates. Default: "strict". */
   readonly approvalMode?: ApprovalMode;

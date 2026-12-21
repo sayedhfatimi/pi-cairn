@@ -9,10 +9,9 @@ import {
   getCairnArgumentCompletions,
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
-import type { PiModelInfo } from "./provider-bridge.js";
 import { formatStatusBar, PiCairnManager } from "./session-manager.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
-import type { PiCairnOptions } from "./types.js";
+import type { PiCairnOptions, PiModelInfo } from "./types.js";
 
 const STATUS_KEY = "cairn";
 

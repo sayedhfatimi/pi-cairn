@@ -20,7 +20,6 @@ export {
 } from "./projector.js";
 export {
   inferCacheWriteToReadRatio,
-  type PiModelInfo,
   PiProviderAdapter,
   PiSummarizer,
 } from "./provider-bridge.js";
@@ -47,6 +46,7 @@ export {
   type CairnResetEntryData,
   DEFAULT_PI_CURSOR,
   type PiCairnOptions,
+  type PiModelInfo,
   type PiSessionCursor,
 } from "./types.js";
 

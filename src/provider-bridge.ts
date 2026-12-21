@@ -16,12 +16,6 @@ import {
  */
 export { inferCacheWriteToReadRatio };
 
-export interface PiModelInfo {
-  readonly provider?: string;
-  readonly id?: string;
-  readonly contextWindow?: number;
-}
-
 export interface PiProviderAdapterOptions {
   readonly modelId: string;
   readonly maxContextWindow?: number;

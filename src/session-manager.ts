@@ -29,14 +29,11 @@ import {
   projectPiContext,
   snapToAtomicBoundary,
 } from "./projector.js";
-import {
-  type PiModelInfo,
-  PiProviderAdapter,
-  PiSummarizer,
-} from "./provider-bridge.js";
+import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
 import {
   DEFAULT_PI_CURSOR,
   type PiCairnOptions,
+  type PiModelInfo,
   type PiSessionCursor,
 } from "./types.js";
 

@@ -16,8 +16,8 @@ import {
   type SessionInspection,
 } from "@sayedhfatimi/cairn/core";
 import { Type } from "typebox";
-import type { PiModelInfo } from "./provider-bridge.js";
 import { formatInspection, type PiCairnManager } from "./session-manager.js";
+import type { PiModelInfo } from "./types.js";
 
 const DEFAULT_RESTORE_MAX_CHARS = 24_000;
 const MODEL_PIN_HYGIENE_THRESHOLD = 3;
