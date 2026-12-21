@@ -9,6 +9,8 @@ import {
   type AtomicTurnGroup,
   asToolCallId,
   asTurnId,
+  type ContextSession,
+  type RequestProjection,
   sanitizeIdSegment,
   type TextBlock,
   type ToolResultBlock,
@@ -59,6 +61,20 @@ export function snapToAtomicBoundary(
 export interface PiTurnConversion {
   readonly turns: readonly AtomicTurnGroup[];
   readonly nextSyncedCount: number;
+}
+
+/** Records converted turns in order: assistant turns as responses, the rest as turns. */
+export async function recordPiTurns(
+  session: ContextSession<RequestProjection>,
+  turns: readonly AtomicTurnGroup[],
+): Promise<void> {
+  for (const turn of turns) {
+    if (turn.kind === "assistant_turn") {
+      await session.recordResponse(turn);
+    } else {
+      await session.recordTurn(turn);
+    }
+  }
 }
 
 /**

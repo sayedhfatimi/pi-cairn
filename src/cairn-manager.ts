@@ -27,6 +27,7 @@ import {
   convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   isNudgeablePiTail,
+  recordPiTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import { type PiProjectionResult, projectPiContext } from "./projector.js";
@@ -51,6 +52,19 @@ import {
  * the context window (cairn already pruned Zone 4).
  */
 const THRESHOLD_COMPACTION_CANCEL_RATIO = 0.6;
+
+/** The cursor without its Zone 4 nudge anchor (a closed or compacted task drops it). */
+function withoutNudgeAnchor(
+  cursor: PiSessionCursor,
+): Omit<PiSessionCursor, "nudgedTaskId" | "nudgedMsgIndex" | "nudgedMessage"> {
+  const {
+    nudgedTaskId: _nt,
+    nudgedMsgIndex: _ni,
+    nudgedMessage: _nm,
+    ...cursorBase
+  } = cursor;
+  return cursorBase;
+}
 
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
@@ -159,15 +173,34 @@ export class PiCairnManager {
     return `${provider}/${id}`;
   }
 
+  /** The model's own context window when valid, else `defaultContextWindow`. */
+  private resolveContextWindow(model: PiModelInfo | undefined): number {
+    return typeof model?.contextWindow === "number" &&
+      Number.isFinite(model.contextWindow) &&
+      model.contextWindow > 0
+      ? model.contextWindow
+      : (this.options.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW);
+  }
+
+  /**
+   * The active branch's conversation messages as Pi's `context` hook sees them (system
+   * messages filtered out, so cursor indices align), or `undefined` when Pi cannot build
+   * the projection.
+   */
+  private readBranchMessages(): readonly AgentMessage[] | undefined {
+    try {
+      return this.getSessionManager()
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    } catch {
+      return undefined;
+    }
+  }
+
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
     const info = model ?? this.activeModel;
     const modelId = this.resolveModelId(info);
-    const maxContextWindow =
-      typeof info.contextWindow === "number" &&
-      Number.isFinite(info.contextWindow) &&
-      info.contextWindow > 0
-        ? info.contextWindow
-        : (this.options.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW);
+    const maxContextWindow = this.resolveContextWindow(info);
     return new PiProviderAdapter({
       modelId,
       maxContextWindow,
@@ -247,14 +280,7 @@ export class PiCairnManager {
     // assistant reply of Task N is included in Task N's archive before closing.
     // Pi's `context` hook filters out `role === "system"` before invoking extensions,
     // so we MUST apply the exact same filter here to keep cursor indices aligned.
-    let branchMessages: readonly AgentMessage[] = [];
-    try {
-      branchMessages = this.getSessionManager()
-        .buildSessionProjection()
-        .messages.filter((m) => m.role !== "system");
-    } catch {
-      branchMessages = [];
-    }
+    const branchMessages = this.readBranchMessages() ?? [];
 
     // Detect an in-flight assistant tool-call message at the tail (model-invoked close
     // runs mid-turn before its toolResult is appended). When Pi executes multiple tool
@@ -306,13 +332,7 @@ export class PiCairnManager {
         nowMs,
         session.state.turns.size,
       );
-      for (const turn of turns) {
-        if (turn.kind === "assistant_turn") {
-          await session.recordResponse(turn);
-        } else {
-          await session.recordTurn(turn);
-        }
-      }
+      await recordPiTurns(session, turns);
       syncedCount = nextSyncedCount;
     }
 
@@ -338,14 +358,8 @@ export class PiCairnManager {
           )
         : knownCount;
 
-    const {
-      nudgedTaskId: _nt,
-      nudgedMsgIndex: _ni,
-      nudgedMessage: _nm,
-      ...cursorBase
-    } = cursor;
     await this.saveCursor({
-      ...cursorBase,
+      ...withoutNudgeAnchor(cursor),
       activeTaskStartIndex: nextStart,
       syncedMessageCount: Math.min(syncedCount, nextStart),
       lastObservedMessageCount: knownCount,
@@ -461,14 +475,8 @@ export class PiCairnManager {
     if (!this.hasActiveState()) return false;
     const cursor = await this.loadCursor();
     if (cursor.activeTaskStartIndex <= 0) return false;
-    let branchMessages: readonly AgentMessage[] = [];
-    try {
-      branchMessages = this.getSessionManager()
-        .buildSessionProjection()
-        .messages.filter((m) => m.role !== "system");
-    } catch {
-      return false;
-    }
+    const branchMessages = this.readBranchMessages();
+    if (branchMessages === undefined) return false;
     const safeStart = snapToAtomicBoundary(
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),
@@ -478,12 +486,7 @@ export class PiCairnManager {
       (acc, m) => acc + JSON.stringify(m).length / APPROX_CHARS_PER_TOKEN,
       0,
     );
-    const maxWindow =
-      typeof model?.contextWindow === "number" &&
-      Number.isFinite(model.contextWindow) &&
-      model.contextWindow > 0
-        ? model.contextWindow
-        : (this.options.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW);
+    const maxWindow = this.resolveContextWindow(model);
     return activeApproxTokens < maxWindow * THRESHOLD_COMPACTION_CANCEL_RATIO;
   }
 
@@ -500,22 +503,9 @@ export class PiCairnManager {
     const cursor = await this.loadCursor();
     // Reconcile syncedMessageCount against Pi's post-compaction kept messages so kept turns
     // are NOT re-archived as duplicate turns on the next context hook.
-    let keptCount = 0;
-    try {
-      keptCount = this.getSessionManager()
-        .buildSessionProjection()
-        .messages.filter((m) => m.role !== "system").length;
-    } catch {
-      keptCount = 0;
-    }
-    const {
-      nudgedTaskId: _nt,
-      nudgedMsgIndex: _ni,
-      nudgedMessage: _nm,
-      ...cursorBase
-    } = cursor;
+    const keptCount = this.readBranchMessages()?.length ?? 0;
     await this.saveCursor({
-      ...cursorBase,
+      ...withoutNudgeAnchor(cursor),
       activeTaskStartIndex: 0,
       syncedMessageCount: keptCount,
       lastObservedMessageCount: keptCount,

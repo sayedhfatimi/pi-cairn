@@ -20,6 +20,7 @@ import {
   extractTextBlocks,
   isNudgeablePiTail,
   prependLeadingContext,
+  recordPiTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import {
@@ -144,13 +145,7 @@ export async function projectPiContext(
     nowMs,
     session.state.turns.size,
   );
-  for (const turn of turns) {
-    if (turn.kind === "assistant_turn") {
-      await session.recordResponse(turn);
-    } else {
-      await session.recordTurn(turn);
-    }
-  }
+  await recordPiTurns(session, turns);
   syncedMessageCount = nextSyncedCount;
 
   const activeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
