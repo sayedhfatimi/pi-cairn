@@ -1,0 +1,118 @@
+{
+  "modified": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nCold plan\n\n## Consolidated Survivors (cairn)\n### Active Pins (Authoritative Decisions — do not contradict)\n- [pin-7] (verbatim, authoritative) Human promoted\n- [pin-9] (distilled, authoritative, MODEL) Model promoted\n### Lessons Learned\n- [lesson-5] Cold lesson\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [abandoned, MODEL] Task A abandoned (ref: cairn://golden/task-1)\n\n</cairn_session_context>"
+        },
+        {
+          "type": "text",
+          "text": "Task B go"
+        }
+      ],
+      "timestamp": 2000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "b1",
+          "name": "read",
+          "arguments": {
+            "path": "big.ts"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "b1",
+      "toolName": "read",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Masked tool output (275 tok) — restore via cairn://golden/task-18/pi-t4-m5/b1]"
+        }
+      ],
+      "isError": false,
+      "timestamp": 2002
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "B read."
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 2003
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "more"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-20, verbatim)]: Human in-place\n[ACTIVE PIN (in-place, pin-22, distilled, MODEL)]: Model in-place\n[PROVISIONAL — UNAPPROVED] (prop-24, pin): Pending pin\n[PROVISIONAL — UNAPPROVED] (prop-26, plan): Pending plan (reason: pending reason)\n[PROVISIONAL — UNAPPROVED] (prop-28, lesson): Pending lesson\n[RESTORED ARCHIVE cairn://golden/task-1]:\nTask A\n---\ntool_use:read:a1:{\"path\":\"x.ts\"}\ntool_result:a1:contents of x\n---\nDone A.\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\nTask A\n</cairn_working_context>"
+        }
+      ],
+      "timestamp": 2004
+    }
+  ],
+  "cursor": {
+    "activeTaskStartIndex": 4,
+    "syncedMessageCount": 9,
+    "lastObservedMessageCount": 9,
+    "pendingBoundaryAdvance": false,
+    "acknowledgeNextColdCache": false,
+    "lastModelId": "anthropic/claude-sonnet-5-5"
+  },
+  "prunedCount": 4,
+  "maskedCount": 1,
+  "zone23Injected": true,
+  "prefixFingerprint": "db7152ccc8617c30d48397a092220bd0ccfd25fd849af35b88466491967dac9c"
+}

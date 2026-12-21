@@ -27,6 +27,8 @@ export interface MockPiHostOptions {
    * active-tool API at all (as older Pi hosts).
    */
   readonly activeTools?: readonly string[];
+  /** `ctx.hasUI` (default true). */
+  readonly hasUI?: boolean;
 }
 
 /** One mock Pi extension host: captures handlers, commands, tools, notifications and statuses. */
@@ -96,7 +98,7 @@ export function createMockPiHost(options: MockPiHostOptions = {}) {
   const ctx = {
     cwd,
     mode: "tui",
-    hasUI: true,
+    hasUI: options.hasUI ?? true,
     sessionManager: sm,
     model: options.model ?? {
       provider: "anthropic",

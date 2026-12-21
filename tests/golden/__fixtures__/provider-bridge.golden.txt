@@ -1,0 +1,131 @@
+{
+  "adapters": [
+    {
+      "id": "pi",
+      "modelId": "anthropic/claude-sonnet-5-5",
+      "capabilities": {
+        "maxContextWindow": 200000,
+        "cacheTTLMs": 300000,
+        "supportsExplicitCacheBreakpoints": true,
+        "cacheWriteToReadRatio": 25
+      },
+      "tokens": [
+        1,
+        1,
+        1,
+        2,
+        101
+      ],
+      "keys": [
+        "id",
+        "modelId",
+        "capabilities"
+      ]
+    },
+    {
+      "id": "pi",
+      "modelId": "openai/gpt-4o",
+      "capabilities": {
+        "maxContextWindow": 128000,
+        "cacheTTLMs": 60000,
+        "supportsExplicitCacheBreakpoints": false,
+        "cacheWriteToReadRatio": 3
+      },
+      "tokens": [
+        1,
+        1,
+        1,
+        2,
+        101
+      ],
+      "keys": [
+        "id",
+        "modelId",
+        "capabilities"
+      ]
+    }
+  ],
+  "ratios": [
+    [
+      "claude-sonnet-5-5",
+      25
+    ],
+    [
+      "anthropic/claude-opus-5",
+      25
+    ],
+    [
+      "claude-5-1-haiku@20261201",
+      25
+    ],
+    [
+      "anthropic/claude-3-7-sonnet",
+      12.5
+    ],
+    [
+      "claude-sonnet-4",
+      12.5
+    ],
+    [
+      "openai/gpt-5",
+      10
+    ],
+    [
+      "o3-mini",
+      10
+    ],
+    [
+      "gpt-5.4-mini",
+      10
+    ],
+    [
+      "gemini-2.5-flash",
+      10
+    ],
+    [
+      "gpt-4o",
+      2
+    ],
+    [
+      "openai/gpt-4o-mini",
+      2
+    ],
+    [
+      "gemini-2.5-pro",
+      4
+    ],
+    [
+      "pi/default",
+      4
+    ]
+  ],
+  "summaries": {
+    "compactEmpty": {
+      "summary": "[Compacted 0 turns (?..?) — full history restorable via cairn_restore]"
+    },
+    "compact": {
+      "summary": "[Compacted 3 turns (t1..t3) — full history restorable via cairn_restore]"
+    },
+    "distillShort": {
+      "content": "short"
+    },
+    "distill240": {
+      "content": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    "distillLong": {
+      "content": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz..."
+    },
+    "consolidation": {
+      "mergedPins": [
+        {
+          "content": "A | B",
+          "mergedFrom": [
+            "pin-1",
+            "pin-2"
+          ]
+        }
+      ],
+      "rationale": "Merged 2 active pins into 1 distilled pin"
+    }
+  }
+}

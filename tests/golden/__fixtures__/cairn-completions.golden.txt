@@ -1,0 +1,395 @@
+[
+  {
+    "prefix": "",
+    "completions": [
+      {
+        "value": "inspect",
+        "label": "inspect",
+        "description": "Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP"
+      },
+      {
+        "value": "plan",
+        "label": "plan",
+        "description": "Set or update the Zone 2 Living Plan"
+      },
+      {
+        "value": "pin",
+        "label": "pin",
+        "description": "Pin a settled decision in-place (promotes to Zone 3 on close)"
+      },
+      {
+        "value": "unpin",
+        "label": "unpin",
+        "description": "Deactivate an existing Pin by ID"
+      },
+      {
+        "value": "lesson",
+        "label": "lesson",
+        "description": "Record a durable cross-task Lesson (token-capped)"
+      },
+      {
+        "value": "close",
+        "label": "close",
+        "description": "Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)"
+      },
+      {
+        "value": "abandon",
+        "label": "abandon",
+        "description": "Abandon current task and reset Zone 4"
+      },
+      {
+        "value": "restore",
+        "label": "restore",
+        "description": "Restore an archived task/turn/tool output by ArchiveRef"
+      },
+      {
+        "value": "approve",
+        "label": "approve",
+        "description": "Approve a pending model proposal by ID"
+      },
+      {
+        "value": "reject",
+        "label": "reject",
+        "description": "Reject a pending model proposal by ID"
+      },
+      {
+        "value": "mask",
+        "label": "mask",
+        "description": "Run Stage-1 deterministic batch masking on older tool outputs"
+      },
+      {
+        "value": "mode",
+        "label": "mode",
+        "description": "Set epistemic approval mode (strict | provisional)"
+      },
+      {
+        "value": "controller",
+        "label": "controller",
+        "description": "Set controller authority mode (human | reversible | autonomous)"
+      },
+      {
+        "value": "cold-cache",
+        "label": "cold-cache",
+        "description": "Set cold-cache resume guardrail (advisory | confirm)"
+      },
+      {
+        "value": "ack",
+        "label": "ack",
+        "description": "Acknowledge a cold-cache confirmation prompt"
+      },
+      {
+        "value": "reset",
+        "label": "reset",
+        "description": "Clear cairn state on this Pi branch (history stays intact)"
+      },
+      {
+        "value": "help",
+        "label": "help",
+        "description": "Show /cairn command reference"
+      }
+    ]
+  },
+  {
+    "prefix": " ",
+    "completions": [
+      {
+        "value": "inspect",
+        "label": "inspect",
+        "description": "Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP"
+      },
+      {
+        "value": "plan",
+        "label": "plan",
+        "description": "Set or update the Zone 2 Living Plan"
+      },
+      {
+        "value": "pin",
+        "label": "pin",
+        "description": "Pin a settled decision in-place (promotes to Zone 3 on close)"
+      },
+      {
+        "value": "unpin",
+        "label": "unpin",
+        "description": "Deactivate an existing Pin by ID"
+      },
+      {
+        "value": "lesson",
+        "label": "lesson",
+        "description": "Record a durable cross-task Lesson (token-capped)"
+      },
+      {
+        "value": "close",
+        "label": "close",
+        "description": "Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)"
+      },
+      {
+        "value": "abandon",
+        "label": "abandon",
+        "description": "Abandon current task and reset Zone 4"
+      },
+      {
+        "value": "restore",
+        "label": "restore",
+        "description": "Restore an archived task/turn/tool output by ArchiveRef"
+      },
+      {
+        "value": "approve",
+        "label": "approve",
+        "description": "Approve a pending model proposal by ID"
+      },
+      {
+        "value": "reject",
+        "label": "reject",
+        "description": "Reject a pending model proposal by ID"
+      },
+      {
+        "value": "mask",
+        "label": "mask",
+        "description": "Run Stage-1 deterministic batch masking on older tool outputs"
+      },
+      {
+        "value": "mode",
+        "label": "mode",
+        "description": "Set epistemic approval mode (strict | provisional)"
+      },
+      {
+        "value": "controller",
+        "label": "controller",
+        "description": "Set controller authority mode (human | reversible | autonomous)"
+      },
+      {
+        "value": "cold-cache",
+        "label": "cold-cache",
+        "description": "Set cold-cache resume guardrail (advisory | confirm)"
+      },
+      {
+        "value": "ack",
+        "label": "ack",
+        "description": "Acknowledge a cold-cache confirmation prompt"
+      },
+      {
+        "value": "reset",
+        "label": "reset",
+        "description": "Clear cairn state on this Pi branch (history stays intact)"
+      },
+      {
+        "value": "help",
+        "label": "help",
+        "description": "Show /cairn command reference"
+      }
+    ]
+  },
+  {
+    "prefix": "c",
+    "completions": [
+      {
+        "value": "close",
+        "label": "close",
+        "description": "Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)"
+      },
+      {
+        "value": "controller",
+        "label": "controller",
+        "description": "Set controller authority mode (human | reversible | autonomous)"
+      },
+      {
+        "value": "cold-cache",
+        "label": "cold-cache",
+        "description": "Set cold-cache resume guardrail (advisory | confirm)"
+      }
+    ]
+  },
+  {
+    "prefix": "cl",
+    "completions": [
+      {
+        "value": "close",
+        "label": "close",
+        "description": "Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)"
+      }
+    ]
+  },
+  {
+    "prefix": "co",
+    "completions": [
+      {
+        "value": "controller",
+        "label": "controller",
+        "description": "Set controller authority mode (human | reversible | autonomous)"
+      },
+      {
+        "value": "cold-cache",
+        "label": "cold-cache",
+        "description": "Set cold-cache resume guardrail (advisory | confirm)"
+      }
+    ]
+  },
+  {
+    "prefix": "Cont",
+    "completions": [
+      {
+        "value": "controller",
+        "label": "controller",
+        "description": "Set controller authority mode (human | reversible | autonomous)"
+      }
+    ]
+  },
+  {
+    "prefix": "m",
+    "completions": [
+      {
+        "value": "mask",
+        "label": "mask",
+        "description": "Run Stage-1 deterministic batch masking on older tool outputs"
+      },
+      {
+        "value": "mode",
+        "label": "mode",
+        "description": "Set epistemic approval mode (strict | provisional)"
+      }
+    ]
+  },
+  {
+    "prefix": "r",
+    "completions": [
+      {
+        "value": "restore",
+        "label": "restore",
+        "description": "Restore an archived task/turn/tool output by ArchiveRef"
+      },
+      {
+        "value": "reject",
+        "label": "reject",
+        "description": "Reject a pending model proposal by ID"
+      },
+      {
+        "value": "reset",
+        "label": "reset",
+        "description": "Clear cairn state on this Pi branch (history stays intact)"
+      }
+    ]
+  },
+  {
+    "prefix": "x",
+    "completions": null
+  },
+  {
+    "prefix": "  in",
+    "completions": [
+      {
+        "value": "inspect",
+        "label": "inspect",
+        "description": "Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP"
+      }
+    ]
+  },
+  {
+    "prefix": "mode ",
+    "completions": [
+      {
+        "value": "mode strict",
+        "label": "strict"
+      },
+      {
+        "value": "mode provisional",
+        "label": "provisional"
+      }
+    ]
+  },
+  {
+    "prefix": "mode p",
+    "completions": [
+      {
+        "value": "mode provisional",
+        "label": "provisional"
+      }
+    ]
+  },
+  {
+    "prefix": "mode s",
+    "completions": [
+      {
+        "value": "mode strict",
+        "label": "strict"
+      }
+    ]
+  },
+  {
+    "prefix": "MODE P",
+    "completions": [
+      {
+        "value": "mode provisional",
+        "label": "provisional"
+      }
+    ]
+  },
+  {
+    "prefix": "mode z",
+    "completions": null
+  },
+  {
+    "prefix": "controller ",
+    "completions": [
+      {
+        "value": "controller human",
+        "label": "human"
+      },
+      {
+        "value": "controller reversible",
+        "label": "reversible"
+      },
+      {
+        "value": "controller autonomous",
+        "label": "autonomous"
+      }
+    ]
+  },
+  {
+    "prefix": "controller a",
+    "completions": [
+      {
+        "value": "controller autonomous",
+        "label": "autonomous"
+      }
+    ]
+  },
+  {
+    "prefix": "controller r",
+    "completions": [
+      {
+        "value": "controller reversible",
+        "label": "reversible"
+      }
+    ]
+  },
+  {
+    "prefix": "cold-cache ",
+    "completions": [
+      {
+        "value": "cold-cache advisory",
+        "label": "advisory"
+      },
+      {
+        "value": "cold-cache confirm",
+        "label": "confirm"
+      }
+    ]
+  },
+  {
+    "prefix": "cold-cache c",
+    "completions": [
+      {
+        "value": "cold-cache confirm",
+        "label": "confirm"
+      }
+    ]
+  },
+  {
+    "prefix": "unpin x",
+    "completions": null
+  },
+  {
+    "prefix": "help me",
+    "completions": null
+  }
+]

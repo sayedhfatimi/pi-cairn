@@ -1,0 +1,163 @@
+{
+  "modified": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\n1. Validator\n2. Pricing\n\n## Consolidated Survivors (cairn)\n### Lessons Learned\n- [lesson-9] Lesson one\n\n</cairn_session_context>"
+        },
+        {
+          "type": "text",
+          "text": "Fix validator.ts"
+        }
+      ],
+      "timestamp": 1000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_1",
+          "name": "read",
+          "arguments": {
+            "path": "validator.ts"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "call_1",
+      "toolName": "read",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Masked tool output (550 tok) — restore via cairn://golden/task-1/pi-t1-m1/call_1]"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call/2",
+          "name": "read",
+          "arguments": {
+            "path": "b.ts"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "call/2",
+      "toolName": "read",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Masked tool output (550 tok) — restore via cairn://golden/task-1/pi-t2-m3/call_2]"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Validator fixed."
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1001
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Double-check edge cases"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: Human pin T1\n[ACTIVE PIN (in-place, pin-7, distilled, MODEL)]: Model pin T1\n[PROVISIONAL — UNAPPROVED] (prop-11, pin): Provisional pin\n[PROVISIONAL — UNAPPROVED] (prop-13, plan): Plan v2 (reason: scope)\n</cairn_working_context>"
+        }
+      ],
+      "timestamp": 1000
+    }
+  ],
+  "cursor": {
+    "activeTaskStartIndex": 0,
+    "syncedMessageCount": 7,
+    "lastObservedMessageCount": 7,
+    "pendingBoundaryAdvance": false,
+    "acknowledgeNextColdCache": false,
+    "lastModelId": "anthropic/claude-sonnet-5-5"
+  },
+  "prunedCount": 0,
+  "maskedCount": 2,
+  "zone23Injected": true,
+  "prefixFingerprint": "b10525b4127322f59491f565fe5301bcbb6a35e81eff832fb3f44050f73c8ff6"
+}

@@ -1,0 +1,263 @@
+{
+  "stringContentAndHeaderFallback": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nString plan\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "first string user"
+          }
+        ],
+        "timestamp": 1
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "s1",
+            "name": "read",
+            "arguments": {
+              "path": "s.ts"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1002
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "s1",
+        "toolName": "read",
+        "content": [
+          {
+            "type": "text",
+            "text": "export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n"
+          }
+        ],
+        "isError": false,
+        "timestamp": 1003
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "last string user"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_advisory>\nContext window management (autonomous mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 100000). At the end of a self-contained phase or before starting a new phase, save durable cross-phase facts or contracts with cairn_pin (or update/remove rolling status pins with cairn_supersede_pin / cairn_unpin instead of stacking duplicates) and call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore).\n</cairn_advisory>"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 4
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 4,
+      "lastObservedMessageCount": 4,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5",
+      "nudgedTaskId": "task-1",
+      "nudgedMsgIndex": 3,
+      "nudgedMessage": "Context window management (autonomous mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 100000). At the end of a self-contained phase or before starting a new phase, save durable cross-phase facts or contracts with cairn_pin (or update/remove rolling status pins with cairn_supersede_pin / cairn_unpin instead of stacking duplicates) and call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore)."
+    },
+    "prunedCount": 0,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "96cd05aee54f18a7f6d339cb113729cca453a3ef2c4a2697d2e7e3f2b14f95f8"
+  },
+  "historyShrank": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nString plan\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "first string user"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 1
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "s1",
+            "name": "read",
+            "arguments": {
+              "path": "s.ts"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1002
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 1,
+      "lastObservedMessageCount": 2,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 0,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "41943947519a14b21fe1d9adf177152a6bc9ddacc0b6b7c30fa398d358691bd1"
+  },
+  "pendingBoundaryUserTail": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nString plan\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "new task"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 1000
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 5,
+      "syncedMessageCount": 6,
+      "lastObservedMessageCount": 6,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 5,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "41943947519a14b21fe1d9adf177152a6bc9ddacc0b6b7c30fa398d358691bd1"
+  },
+  "pendingBoundaryAssistantTail": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nString plan\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 1766318403000
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 5,
+      "syncedMessageCount": 5,
+      "lastObservedMessageCount": 5,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 5,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "41943947519a14b21fe1d9adf177152a6bc9ddacc0b6b7c30fa398d358691bd1"
+  },
+  "emptySliceSyntheticTrailingUser": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nString plan\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 1766318404000
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 2,
+      "syncedMessageCount": 2,
+      "lastObservedMessageCount": 2,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 2,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "41943947519a14b21fe1d9adf177152a6bc9ddacc0b6b7c30fa398d358691bd1"
+  }
+}

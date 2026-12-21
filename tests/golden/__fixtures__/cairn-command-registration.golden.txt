@@ -1,0 +1,4 @@
+{
+  "description": "Manage cairn 4-zone context pruning, Living Plan, Pins, Lessons, Archives, and Proposals",
+  "getArgumentCompletions": "function"
+}

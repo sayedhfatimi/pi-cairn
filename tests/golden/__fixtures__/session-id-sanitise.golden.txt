@@ -1,0 +1,34 @@
+[
+  {
+    "rawId": "plain-id",
+    "resolved": "plain-id"
+  },
+  {
+    "rawId": "  a/b/c  ",
+    "resolved": "a_b_c"
+  },
+  {
+    "rawId": "",
+    "resolved": "pi-session"
+  },
+  {
+    "rawId": "   ",
+    "resolved": "pi-session"
+  },
+  {
+    "rawId": "/",
+    "resolved": "_"
+  },
+  {
+    "storedId": "x/y",
+    "resolved": "x_y"
+  },
+  {
+    "storedId": " spaced ",
+    "resolved": "spaced"
+  },
+  {
+    "storedId": "ok",
+    "resolved": "ok"
+  }
+]

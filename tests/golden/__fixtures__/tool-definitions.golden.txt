@@ -1,0 +1,243 @@
+[
+  {
+    "name": "cairn_inspect",
+    "label": "cairn inspect",
+    "description": "Inspect cairn Living Plan, Pins, Lessons, archived Task Stubs (ArchiveRefs), pending proposals, and Zone 4 working-window / warm-vs-cold cache telemetry. Read-only; writes no project files (safe in plan mode).",
+    "promptSnippet": "Inspect cairn plan, pins, lessons, archive refs, window/cache state",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "cairn_propose_pin",
+    "label": "cairn propose pin",
+    "description": "Propose a durable Pin (settled decision, contract, or invariant) for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    "promptSnippet": "Propose a durable Pin for /cairn approve",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Concise settled decision, contract, or invariant."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verbatim",
+            "distilled"
+          ],
+          "description": "verbatim or distilled (default distilled).",
+          "~optional": true
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_propose_lesson",
+    "label": "cairn propose lesson",
+    "description": "Propose a durable cross-task Lesson for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    "promptSnippet": "Propose a cross-task Lesson for /cairn approve",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Durable engineering lesson."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_propose_plan_update",
+    "label": "cairn propose plan update",
+    "description": "Propose a Zone 2 Living Plan update for /cairn approve. Modifies session context only; writes no project files (safe in plan mode).",
+    "promptSnippet": "Propose a Living Plan update for /cairn approve",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "content",
+        "reason"
+      ],
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Proposed full Living Plan markdown."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Short reason for the update."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_restore",
+    "label": "cairn restore",
+    "description": "Read-only lookup of archived content by ArchiveRef (cairn://<session>/<task>[/<turn>[/<toolCall>]]). Pass `query` (e.g. 'term1|term2') or `includeToolOutputs: false` to fetch only matching lines or replies instead of huge raw logs. Writes no project files (safe in plan mode).",
+    "promptSnippet": "Restore archived task/turn/tool content by ArchiveRef (prefer `query` or `includeToolOutputs: false` for large archives)",
+    "promptGuidelines": [
+      "Only call cairn_restore when exact verbatim details are NOT already in Zone 3 Pins, Lessons, or Task Stubs, and ALWAYS pass `query` (supports `term1|term2` OR terms) or `includeToolOutputs: false` instead of dumping an entire task verbatim."
+    ],
+    "parameters": {
+      "type": "object",
+      "required": [
+        "archiveRef"
+      ],
+      "properties": {
+        "archiveRef": {
+          "type": "string",
+          "description": "ArchiveRef URI (e.g. cairn://<session>/<task>)."
+        },
+        "query": {
+          "type": "string",
+          "description": "Case-insensitive filter (substring or `|`-separated OR terms) returning only matching lines + context."
+        },
+        "contextLines": {
+          "type": "number",
+          "description": "Context lines around each query match (default 2)."
+        },
+        "includeToolOutputs": {
+          "type": "boolean",
+          "description": "Include raw tool outputs (default true; set false for compact prompts/replies)."
+        },
+        "maxChars": {
+          "type": "number",
+          "description": "Max characters to return (default 24000; pass a larger value only when full verbatim output is required)."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_close_task",
+    "label": "cairn close task",
+    "defaultActive": false,
+    "description": "Close and archive a completed task or sub-phase with a concise one-line stub, promoting any active in-place Pins to Zone 3 and pruning Zone 4 working context losslessly (restorable via cairn_restore). Safe mid-turn during long single-prompt investigations or subagents — you stay in the same turn with a clean window. Requires controllerMode 'reversible' or 'autonomous'. Writes no project files.",
+    "promptSnippet": "Close completed task into a Zone 3 stub and prune Zone 4 losslessly",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "stubLine"
+      ],
+      "properties": {
+        "stubLine": {
+          "type": "string",
+          "description": "Concise one-line summary of the completed task (decisions, files, key outcomes)."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_abandon_task",
+    "label": "cairn abandon task",
+    "defaultActive": false,
+    "description": "Abandon the current dead-end task with a concise one-line stub, archiving its transcript losslessly and resetting Zone 4. Requires controllerMode 'reversible' or 'autonomous'. Writes no project files.",
+    "promptSnippet": "Abandon dead-end task into a Zone 3 stub and reset Zone 4 losslessly",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "stubLine"
+      ],
+      "properties": {
+        "stubLine": {
+          "type": "string",
+          "description": "Concise one-line summary of why the task was abandoned."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_pin",
+    "label": "cairn pin",
+    "defaultActive": false,
+    "description": "Create an in-place [MODEL] Pin (settled finding, contract, or invariant) that stays in Zone 4 with zero prefix invalidation and promotes to Zone 3 on cairn_close_task. For rolling status or progress updates, prefer cairn_supersede_pin(oldPinId, ...) instead of stacking duplicate pins. Requires controllerMode 'autonomous'. Cannot mutate human Pins. Writes no project files.",
+    "promptSnippet": "Create an in-place [MODEL] Pin (autonomous mode)",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Concise settled decision, contract, or key finding."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verbatim",
+            "distilled"
+          ],
+          "description": "verbatim or distilled (default distilled).",
+          "~optional": true
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_unpin",
+    "label": "cairn unpin",
+    "defaultActive": false,
+    "description": "Unpin an existing [MODEL] Pin by pinId. Strictly cannot unpin human-authored Pins. Requires controllerMode 'autonomous'. Writes no project files.",
+    "promptSnippet": "Unpin an existing [MODEL] Pin by ID (autonomous mode)",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "pinId"
+      ],
+      "properties": {
+        "pinId": {
+          "type": "string",
+          "description": "ID of the [MODEL] Pin to unpin."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Short reason for unpinning."
+        }
+      }
+    }
+  },
+  {
+    "name": "cairn_supersede_pin",
+    "label": "cairn supersede pin",
+    "defaultActive": false,
+    "description": "Replace an existing [MODEL] Pin with updated content. Strictly cannot supersede human-authored Pins. Requires controllerMode 'autonomous'. Writes no project files.",
+    "promptSnippet": "Supersede an existing [MODEL] Pin (autonomous mode)",
+    "parameters": {
+      "type": "object",
+      "required": [
+        "oldPinId",
+        "content"
+      ],
+      "properties": {
+        "oldPinId": {
+          "type": "string",
+          "description": "ID of the [MODEL] Pin to supersede."
+        },
+        "content": {
+          "type": "string",
+          "description": "Updated Pin content."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verbatim",
+            "distilled"
+          ],
+          "description": "verbatim or distilled (default distilled).",
+          "~optional": true
+        },
+        "reason": {
+          "type": "string",
+          "description": "Short reason for superseding."
+        }
+      }
+    }
+  }
+]

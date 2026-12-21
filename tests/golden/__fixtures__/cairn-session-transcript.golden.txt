@@ -1,0 +1,2885 @@
+=== inactive branch
+--- session_start
+"<undefined>"
+--- active tools
+[
+  "read",
+  "bash",
+  "cairn_inspect",
+  "cairn_propose_pin",
+  "cairn_propose_lesson",
+  "cairn_propose_plan_update",
+  "cairn_restore",
+  "cairn_close_task",
+  "cairn_abandon_task",
+  "cairn_pin",
+  "cairn_unpin",
+  "cairn_supersede_pin"
+]
+--- /cairn  :: notifications
+[
+  {
+    "msg": "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start).\n\nRun \"/cairn help\" for all subcommands.",
+    "type": "info"
+  }
+]
+--- /cairn  :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn help :: notifications
+[
+  {
+    "msg": "cairn commands (/cairn <subcommand>):\n  /cairn inspect                     Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP\n  /cairn plan <text>                 Set or update the Zone 2 Living Plan\n  /cairn pin <text>                  Pin a settled decision (stays in-place in Zone 4; promotes on close)\n  /cairn unpin <pinId>               Remove an active Pin\n  /cairn lesson <text>               Add a durable Lesson (subject to token cap)\n  /cairn close <stub summary>        Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)\n  /cairn abandon <stub summary>      Abandon current task and reset Zone 4\n  /cairn restore <cairn://...>       Restore an archived task/turn/tool output into Zone 4\n  /cairn approve <proposalId>        Approve a pending model proposal\n  /cairn reject <proposalId>         Reject a pending model proposal\n  /cairn mask                        Run Stage-1 deterministic batch masking on older tool outputs\n  /cairn mode <strict|provisional>   Set epistemic approval mode\n  /cairn controller <human|reversible|autonomous> Set controller authority mode\n  /cairn cold-cache <advisory|confirm> Set cold-cache resume guardrail mode\n  /cairn ack                         Acknowledge a cold-cache confirmation guardrail\n  /cairn reset                       Clear cairn state for this Pi branch",
+    "type": "info"
+  }
+]
+--- /cairn help :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn HELP :: notifications
+[
+  {
+    "msg": "cairn commands (/cairn <subcommand>):\n  /cairn inspect                     Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP\n  /cairn plan <text>                 Set or update the Zone 2 Living Plan\n  /cairn pin <text>                  Pin a settled decision (stays in-place in Zone 4; promotes on close)\n  /cairn unpin <pinId>               Remove an active Pin\n  /cairn lesson <text>               Add a durable Lesson (subject to token cap)\n  /cairn close <stub summary>        Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)\n  /cairn abandon <stub summary>      Abandon current task and reset Zone 4\n  /cairn restore <cairn://...>       Restore an archived task/turn/tool output into Zone 4\n  /cairn approve <proposalId>        Approve a pending model proposal\n  /cairn reject <proposalId>         Reject a pending model proposal\n  /cairn mask                        Run Stage-1 deterministic batch masking on older tool outputs\n  /cairn mode <strict|provisional>   Set epistemic approval mode\n  /cairn controller <human|reversible|autonomous> Set controller authority mode\n  /cairn cold-cache <advisory|confirm> Set cold-cache resume guardrail mode\n  /cairn ack                         Acknowledge a cold-cache confirmation guardrail\n  /cairn reset                       Clear cairn state for this Pi branch",
+    "type": "info"
+  }
+]
+--- /cairn HELP :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn status :: notifications
+[
+  {
+    "msg": "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start).",
+    "type": "info"
+  }
+]
+--- /cairn status :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start).",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn bogus arg :: notifications
+[
+  {
+    "msg": "Unknown /cairn subcommand \"bogus\".\n\ncairn commands (/cairn <subcommand>):\n  /cairn inspect                     Show active task, Living Plan, Pins, Lessons, Stubs, and prefix FP\n  /cairn plan <text>                 Set or update the Zone 2 Living Plan\n  /cairn pin <text>                  Pin a settled decision (stays in-place in Zone 4; promotes on close)\n  /cairn unpin <pinId>               Remove an active Pin\n  /cairn lesson <text>               Add a durable Lesson (subject to token cap)\n  /cairn close <stub summary>        Zero-summarization task-boundary prune (resets Zone 4, promotes Pins)\n  /cairn abandon <stub summary>      Abandon current task and reset Zone 4\n  /cairn restore <cairn://...>       Restore an archived task/turn/tool output into Zone 4\n  /cairn approve <proposalId>        Approve a pending model proposal\n  /cairn reject <proposalId>         Reject a pending model proposal\n  /cairn mask                        Run Stage-1 deterministic batch masking on older tool outputs\n  /cairn mode <strict|provisional>   Set epistemic approval mode\n  /cairn controller <human|reversible|autonomous> Set controller authority mode\n  /cairn cold-cache <advisory|confirm> Set cold-cache resume guardrail mode\n  /cairn ack                         Acknowledge a cold-cache confirmation guardrail\n  /cairn reset                       Clear cairn state for this Pi branch",
+    "type": "info"
+  }
+]
+--- /cairn bogus arg :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn unpin :: notifications
+[
+  {
+    "msg": "Usage: /cairn unpin <pinId>",
+    "type": "info"
+  }
+]
+--- /cairn unpin :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn unpin pin-x :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch.",
+    "type": "info"
+  }
+]
+--- /cairn unpin pin-x :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn approve :: notifications
+[
+  {
+    "msg": "Usage: /cairn approve <proposalId>",
+    "type": "info"
+  }
+]
+--- /cairn approve :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn approve prop-x :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch.",
+    "type": "info"
+  }
+]
+--- /cairn approve prop-x :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn reject :: notifications
+[
+  {
+    "msg": "Usage: /cairn reject <proposalId>",
+    "type": "info"
+  }
+]
+--- /cairn reject :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn reject prop-x :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch.",
+    "type": "info"
+  }
+]
+--- /cairn reject prop-x :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn restore :: notifications
+[
+  {
+    "msg": "Usage: /cairn restore <cairn://session/task[/turn[/toolCall]]>",
+    "type": "info"
+  }
+]
+--- /cairn restore :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn restore not-a-ref :: notifications
+[
+  {
+    "msg": "cairn error: Malformed ArchiveRef (must start with \"cairn://\"): \"not-a-ref\".",
+    "type": "error"
+  }
+]
+--- /cairn restore not-a-ref :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn restore cairn://s/t :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch to restore from.",
+    "type": "info"
+  }
+]
+--- /cairn restore cairn://s/t :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn mask :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch to mask.",
+    "type": "info"
+  }
+]
+--- /cairn mask :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn ack :: notifications
+[
+  {
+    "msg": "No active cairn state on this Pi branch.",
+    "type": "info"
+  }
+]
+--- /cairn ack :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn mode :: notifications
+[
+  {
+    "msg": "Usage: /cairn mode <strict|provisional>",
+    "type": "info"
+  }
+]
+--- /cairn mode :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn mode bogus :: notifications
+[
+  {
+    "msg": "Usage: /cairn mode <strict|provisional>",
+    "type": "info"
+  }
+]
+--- /cairn mode bogus :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn controller :: notifications
+[
+  {
+    "msg": "Usage: /cairn controller <human|reversible|autonomous>",
+    "type": "info"
+  }
+]
+--- /cairn controller :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn controller bogus :: notifications
+[
+  {
+    "msg": "Usage: /cairn controller <human|reversible|autonomous>",
+    "type": "info"
+  }
+]
+--- /cairn controller bogus :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn cold-cache :: notifications
+[
+  {
+    "msg": "Usage: /cairn cold-cache <advisory|confirm>",
+    "type": "info"
+  }
+]
+--- /cairn cold-cache :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn cold-cache bogus :: notifications
+[
+  {
+    "msg": "Usage: /cairn cold-cache <advisory|confirm>",
+    "type": "info"
+  }
+]
+--- /cairn cold-cache bogus :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn close :: notifications
+[
+  {
+    "msg": "Usage: /cairn close <one-line task stub summary>",
+    "type": "info"
+  }
+]
+--- /cairn close :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn abandon :: notifications
+[
+  {
+    "msg": "Usage: /cairn abandon <one-line task stub summary>",
+    "type": "info"
+  }
+]
+--- /cairn abandon :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn plan :: notifications
+[
+  {
+    "msg": "Usage: /cairn plan <living plan text>",
+    "type": "info"
+  }
+]
+--- /cairn plan :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn pin :: notifications
+[
+  {
+    "msg": "Usage: /cairn pin <settled decision text>",
+    "type": "info"
+  }
+]
+--- /cairn pin :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn lesson :: notifications
+[
+  {
+    "msg": "Usage: /cairn lesson <lesson text>",
+    "type": "info"
+  }
+]
+--- /cairn lesson :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_inspect {}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start)."
+    }
+  ],
+  "details": {
+    "sessionId": null,
+    "activeTaskId": null,
+    "eventCount": 0
+  }
+}
+--- cairn_inspect :: notifications
+[]
+--- cairn_inspect :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_restore {"archiveRef":"cairn://s/t"} :: THROWS
+cairn_restore: no active cairn state on this Pi branch.
+--- cairn_restore :: notifications
+[]
+--- cairn_restore :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_restore {"archiveRef":"  bad ref "} :: THROWS
+Malformed ArchiveRef (must start with "cairn://"): "bad ref".
+--- cairn_restore :: notifications
+[]
+--- cairn_restore :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_unpin {"pinId":"pin-x"} :: THROWS
+cairn_unpin: no active cairn state on this branch.
+--- cairn_unpin :: notifications
+[]
+--- cairn_unpin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_supersede_pin {"oldPinId":"pin-x","content":"x"} :: THROWS
+cairn_supersede_pin: no active cairn state on this branch.
+--- cairn_supersede_pin :: notifications
+[]
+--- cairn_supersede_pin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_propose_pin {"content":"   "} :: THROWS
+cairn_propose_pin: content must not be empty.
+--- cairn_propose_pin :: notifications
+[]
+--- cairn_propose_pin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_propose_lesson {"content":""} :: THROWS
+cairn_propose_lesson: content must not be empty.
+--- cairn_propose_lesson :: notifications
+[]
+--- cairn_propose_lesson :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_propose_plan_update {"content":"","reason":"r"} :: THROWS
+cairn_propose_plan_update: content must not be empty.
+--- cairn_propose_plan_update :: notifications
+[]
+--- cairn_propose_plan_update :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_propose_plan_update {"content":"c","reason":"  "} :: THROWS
+cairn_propose_plan_update: reason must not be empty.
+--- cairn_propose_plan_update :: notifications
+[]
+--- cairn_propose_plan_update :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_close_task {"stubLine":" "} :: THROWS
+cairn_close_task: stubLine must not be empty.
+--- cairn_close_task :: notifications
+[]
+--- cairn_close_task :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_abandon_task {"stubLine":""} :: THROWS
+cairn_abandon_task: stubLine must not be empty.
+--- cairn_abandon_task :: notifications
+[]
+--- cairn_abandon_task :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_pin {"content":""} :: THROWS
+cairn_pin: content must not be empty.
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_unpin {"pinId":" "} :: THROWS
+cairn_unpin: pinId must not be empty.
+--- cairn_unpin :: notifications
+[]
+--- cairn_unpin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_supersede_pin {"oldPinId":"","content":"x"} :: THROWS
+cairn_supersede_pin: oldPinId must not be empty.
+--- cairn_supersede_pin :: notifications
+[]
+--- cairn_supersede_pin :: status
+{
+  "cairn": "<undefined>"
+}
+--- cairn_supersede_pin {"oldPinId":"p","content":" "} :: THROWS
+cairn_supersede_pin: content must not be empty.
+--- cairn_supersede_pin :: notifications
+[]
+--- cairn_supersede_pin :: status
+{
+  "cairn": "<undefined>"
+}
+=== human commands
+--- before_agent_start
+"<undefined>"
+--- /cairn plan Build checkout: (1) validator, (2) pricing :: notifications
+[
+  {
+    "msg": "Living Plan updated to rev 1.",
+    "type": "info"
+  }
+]
+--- /cairn plan Build checkout: (1) validator, (2) pricing :: status
+{
+  "cairn": "cairn[auto]:T1"
+}
+--- /cairn pin validateToken enforces aud === 'checkout-api' :: notifications
+[
+  {
+    "msg": "Pinned pin-mxx839c0-1-077qsi2 in-place (Zone 4 — zero prefix invalidation; promotes to Zone 3 on /cairn close).",
+    "type": "info"
+  }
+]
+--- /cairn pin validateToken enforces aud === 'checkout-api' :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+--- /cairn lesson Always run bun test before closing. :: notifications
+[
+  {
+    "msg": "Recorded Lesson lesson-mxx839c0-1-01rwihd.",
+    "type": "info"
+  }
+]
+--- /cairn lesson Always run bun test before closing. :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+--- /cairn pin Temporary human pin :: notifications
+[
+  {
+    "msg": "Pinned pin-mxx839c0-1-0urjvtw in-place (Zone 4 — zero prefix invalidation; promotes to Zone 3 on /cairn close).",
+    "type": "info"
+  }
+]
+--- /cairn pin Temporary human pin :: status
+{
+  "cairn": "cairn[auto]:T1 2pin"
+}
+--- /cairn unpin pin-mxx839c0-1-0urjvtw :: notifications
+[
+  {
+    "msg": "Unpinned pin-mxx839c0-1-0urjvtw.",
+    "type": "info"
+  }
+]
+--- /cairn unpin pin-mxx839c0-1-0urjvtw :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+--- /cairn plan Long   plan:
+  - first step with plenty of words to pass the preview
+  - second step, also long enough to exceed one hundred characters :: notifications
+[
+  {
+    "msg": "Living Plan updated to rev 2.",
+    "type": "info"
+  }
+]
+--- /cairn plan Long   plan:
+  - first step with plenty of words to pass the preview
+  - second step, also long enough to exceed one hundred characters :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: golden-session (events=8, mode=strict, controller=autonomous, coldCache=advisory)\nActive task: task-mxx839c0-1-0phpzuf (0 archived turns, Zone 4 pruned prefix=0 Pi msgs)\nWindow & Cache: ~0 working tok (compaction threshold 48000, nudge 36000) | idle n/a (no requests sent yet)\nLiving Plan: rev 2 — Long plan: - first step with plenty of words to pass the preview - second step, also long enou...\nPins: 0 consolidated (Zone 3), 1 in-place (Zone 4)\nLessons: 1 | Task Stubs: 0 | Pending Proposals: 0\nMask Batches: 0 | Compactions: 0 | Restored Spans: 0\nPrefix FP: (none) | Model: unknown\nIn-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+--- /cairn plan   Revised plan:
+  - step A
+  - step B   :: notifications
+[
+  {
+    "msg": "Living Plan updated to rev 3.",
+    "type": "info"
+  }
+]
+--- /cairn plan   Revised plan:
+  - step A
+  - step B   :: status
+{
+  "cairn": "cairn[auto]:T1 1pin"
+}
+=== proposals
+--- cairn_propose_pin {"content":"  Pricing uses integer cents  "}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Proposed Pin (prop-mxx839c0-1-0o43ewz, status=pending). Run \"/cairn approve prop-mxx839c0-1-0o43ewz\" to promote it."
+    }
+  ],
+  "details": {
+    "proposalId": "prop-mxx839c0-1-0o43ewz",
+    "kind": "distilled"
+  }
+}
+--- cairn_propose_pin :: notifications
+[]
+--- cairn_propose_pin :: status
+{
+  "cairn": "cairn[auto]:T1 1pin 1prop"
+}
+--- cairn_propose_pin {"content":"Verbatim contract","kind":"verbatim"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Proposed Pin (prop-mxx839c0-1-0hmbxxw, status=pending). Run \"/cairn approve prop-mxx839c0-1-0hmbxxw\" to promote it."
+    }
+  ],
+  "details": {
+    "proposalId": "prop-mxx839c0-1-0hmbxxw",
+    "kind": "verbatim"
+  }
+}
+--- cairn_propose_pin :: notifications
+[]
+--- cairn_propose_pin :: status
+{
+  "cairn": "cairn[auto]:T1 1pin 2prop"
+}
+--- cairn_propose_lesson {"content":"Prefer pure functions."}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Proposed Lesson (prop-mxx839c0-1-1od6a3o, status=pending). Run \"/cairn approve prop-mxx839c0-1-1od6a3o\" to accept it."
+    }
+  ],
+  "details": {
+    "proposalId": "prop-mxx839c0-1-1od6a3o"
+  }
+}
+--- cairn_propose_lesson :: notifications
+[]
+--- cairn_propose_lesson :: status
+{
+  "cairn": "cairn[auto]:T1 1pin 3prop"
+}
+--- cairn_propose_plan_update {"content":"Plan v3","reason":"scope grew"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Proposed Living Plan update (prop-mxx839c0-1-1b2qzwu, status=pending). Run \"/cairn approve prop-mxx839c0-1-1b2qzwu\" to promote it."
+    }
+  ],
+  "details": {
+    "proposalId": "prop-mxx839c0-1-1b2qzwu"
+  }
+}
+--- cairn_propose_plan_update :: notifications
+[]
+--- cairn_propose_plan_update :: status
+{
+  "cairn": "cairn[auto]:T1 1pin 4prop"
+}
+--- /cairn approve prop-mxx839c0-1-0o43ewz :: notifications
+[
+  {
+    "msg": "Approved proposal prop-mxx839c0-1-0o43ewz.",
+    "type": "info"
+  }
+]
+--- /cairn approve prop-mxx839c0-1-0o43ewz :: status
+{
+  "cairn": "cairn[auto]:T1 2pin 3prop"
+}
+--- /cairn reject prop-mxx839c0-1-0hmbxxw :: notifications
+[
+  {
+    "msg": "Rejected proposal prop-mxx839c0-1-0hmbxxw.",
+    "type": "info"
+  }
+]
+--- /cairn reject prop-mxx839c0-1-0hmbxxw :: status
+{
+  "cairn": "cairn[auto]:T1 2pin 2prop"
+}
+--- /cairn approve prop-mxx839c0-1-1od6a3o :: notifications
+[
+  {
+    "msg": "Approved proposal prop-mxx839c0-1-1od6a3o.",
+    "type": "info"
+  }
+]
+--- /cairn approve prop-mxx839c0-1-1od6a3o :: status
+{
+  "cairn": "cairn[auto]:T1 2pin 1prop"
+}
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: golden-session (events=16, mode=strict, controller=autonomous, coldCache=advisory)\nActive task: task-mxx839c0-1-0phpzuf (0 archived turns, Zone 4 pruned prefix=0 Pi msgs)\nWindow & Cache: ~0 working tok (compaction threshold 48000, nudge 36000) | idle n/a (no requests sent yet)\nLiving Plan: rev 3 — Revised plan: - step A - step B\nPins: 0 consolidated (Zone 3), 2 in-place (Zone 4)\nLessons: 2 | Task Stubs: 0 | Pending Proposals: 1\nMask Batches: 0 | Compactions: 0 | Restored Spans: 0\nPrefix FP: (none) | Model: unknown\nIn-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\n  - pin-mxx839c0-1-1hwg0u5: Pricing uses integer cents\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.\n  - lesson-mxx839c0-1-1r6rxgn: Prefer pure functions.\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxx839c0-1-1b2qzwu (plan): Plan v3 (reason: scope grew)",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "cairn[auto]:T1 2pin 1prop"
+}
+=== task 1 transcript and context hook
+--- context (task 1)
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<cairn_session_context>\n\n## Living Plan (rev 3)\nRevised plan:\n  - step A\n  - step B\n\n## Consolidated Survivors (cairn)\n### Lessons Learned\n- [lesson-mxx839c0-1-01rwihd] Always run bun test before closing.\n- [lesson-mxx839c0-1-1r6rxgn] Prefer pure functions.\n\n</cairn_session_context>"
+        },
+        {
+          "type": "text",
+          "text": "Fix validator.ts"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-mxx839c0-1-077qsi2, verbatim)]: validateToken enforces aud === 'checkout-api'\n[ACTIVE PIN (in-place, pin-mxx839c0-1-1hwg0u5, distilled)]: Pricing uses integer cents\n</cairn_working_context>"
+        }
+      ],
+      "timestamp": 1000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_1",
+          "name": "read",
+          "arguments": {
+            "path": "validator.ts"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "call_1",
+      "toolName": "read",
+      "content": [
+        {
+          "type": "text",
+          "text": "export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Validator fixed."
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1001
+    }
+  ]
+}
+--- context (task 1) :: notifications
+[]
+--- context (task 1) :: status
+{
+  "cairn": "cairn[auto]:T1 2pin 1prop"
+}
+=== autonomous tools
+--- cairn_pin {"content":"Finding A: tokens expire after 15 minutes"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-1h4g7sv [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task)."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1h4g7sv",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 3pin 1prop"
+}
+--- cairn_pin {"content":"Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-0ar2ryg [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task)."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-0ar2ryg",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 4pin 1prop"
+}
+--- cairn_pin {"content":"Finding C"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-03h0va9 [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (3):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-03h0va9",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 5pin 1prop"
+}
+--- cairn_pin {"content":"Verbatim finding","kind":"verbatim"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-1mbqjce [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (4):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1mbqjce",
+    "kind": "verbatim",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 6pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 1"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-1m8r3d3 [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (5):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1m8r3d3",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 7pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 2"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-0rmt30k [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (6):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-0rmt30k",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 8pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 3"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-18v7wr4 [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (7):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-18v7wr4",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 9pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 4"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-1v9ownw [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (8):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1v9ownw",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 10pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 5"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-0awuw3l [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (9):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-0awuw3l",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 11pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 6"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-1bx3kt2 [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (10):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2: Bulk finding 6\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1bx3kt2",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 12pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 7"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-0crters [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (11):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2: Bulk finding 6\n  ... and 1 more (run cairn_inspect for full list)\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-0crters",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 13pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 8"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-10aoxhp [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (12):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2: Bulk finding 6\n  ... and 2 more (run cairn_inspect for full list)\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-10aoxhp",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 14pin 1prop"
+}
+--- cairn_pin {"content":"Bulk finding 9"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Pinned pin-mxx839c0-1-0xwuvh6 [MODEL] in-place (Zone 4 — promotes to Zone 3 on cairn_close_task).\nActive [MODEL] pins (13):\n  - pin-mxx839c0-1-1h4g7sv: Finding A: tokens expire after 15 minutes\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-03h0va9: Finding C\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2: Bulk finding 6\n  ... and 3 more (run cairn_inspect for full list)\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-0xwuvh6",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[auto]:T1 15pin 1prop"
+}
+--- cairn_supersede_pin {"oldPinId":"pin-mxx839c0-1-03h0va9","content":"Finding C v2","reason":"updated"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Superseded [MODEL] Pin pin-mxx839c0-1-03h0va9 with pin-mxx839c0-1-0h7hsnr [MODEL]."
+    }
+  ],
+  "details": {
+    "oldPinId": "pin-mxx839c0-1-03h0va9",
+    "newPinId": "pin-mxx839c0-1-0h7hsnr",
+    "kind": "distilled",
+    "authority": "model_autonomous"
+  }
+}
+--- cairn_supersede_pin :: notifications
+[]
+--- cairn_supersede_pin :: status
+{
+  "cairn": "cairn[auto]:T1 15pin 1prop"
+}
+--- cairn_unpin {"pinId":"pin-mxx839c0-1-1h4g7sv","reason":"obsolete"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Unpinned [MODEL] Pin pin-mxx839c0-1-1h4g7sv."
+    }
+  ],
+  "details": {
+    "pinId": "pin-mxx839c0-1-1h4g7sv"
+  }
+}
+--- cairn_unpin :: notifications
+[]
+--- cairn_unpin :: status
+{
+  "cairn": "cairn[auto]:T1 14pin 1prop"
+}
+--- cairn_inspect {}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "cairn session: golden-session (events=35, mode=strict, controller=autonomous, coldCache=advisory)\nActive task: task-mxx839c0-1-0phpzuf (3 archived turns, Zone 4 pruned prefix=0 Pi msgs)\nWindow & Cache: ~374 working tok (compaction threshold 48000, nudge 36000) | idle 0s / 300s TTL (WARM)\nLiving Plan: rev 3 — Revised plan: - step A - step B\nPins: 0 consolidated (Zone 3), 14 in-place (Zone 4)\nLessons: 2 | Task Stubs: 0 | Pending Proposals: 1\nMask Batches: 0 | Compactions: 0 | Restored Spans: 0\nPrefix FP: 1f7acdb0c64f | Model: anthropic/claude-sonnet-5-5\nIn-Place Mid-Task Pins (Zone 4 — promotes to Zone 3 on /cairn close):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\n  - pin-mxx839c0-1-1hwg0u5: Pricing uses integer cents\n  - pin-mxx839c0-1-0ar2ryg [MODEL]: Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit\n  - pin-mxx839c0-1-1mbqjce [MODEL]: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3 [MODEL]: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k [MODEL]: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4 [MODEL]: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw [MODEL]: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l [MODEL]: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2 [MODEL]: Bulk finding 6\n  - pin-mxx839c0-1-0crters [MODEL]: Bulk finding 7\n  - pin-mxx839c0-1-10aoxhp [MODEL]: Bulk finding 8\n  - pin-mxx839c0-1-0xwuvh6 [MODEL]: Bulk finding 9\n  - pin-mxx839c0-1-0h7hsnr [MODEL]: Finding C v2\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.\n  - lesson-mxx839c0-1-1r6rxgn: Prefer pure functions.\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxx839c0-1-1b2qzwu (plan): Plan v3 (reason: scope grew)"
+    }
+  ],
+  "details": {
+    "sessionId": "golden-session",
+    "activeTaskId": "task-mxx839c0-1-0phpzuf",
+    "eventCount": 35
+  }
+}
+--- cairn_inspect :: notifications
+[]
+--- cairn_inspect :: status
+{
+  "cairn": "cairn[auto]:T1 14pin 1prop"
+}
+=== close task 1 (model)
+--- cairn_close_task {"stubLine":"  Task 1: validator fixed  "}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Task completed (stub-mxx839c0-2-1x8zl84, ref: cairn://golden-session/task-mxx839c0-1-0phpzuf, promoted 14 pin(s), pruned 4 message(s)). Active task is now task-mxx839c0-3-0ebb52r.\nActive [MODEL] pins (12):\n  - pin-mxx839c0-1-0ar2ryg: Finding B: status rolling progress pin with a long body that goes well p...\n  - pin-mxx839c0-1-1mbqjce: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2: Bulk finding 6\n  - pin-mxx839c0-1-0crters: Bulk finding 7\n  - pin-mxx839c0-1-10aoxhp: Bulk finding 8\n  ... and 2 more (run cairn_inspect for full list)\nTip: update rolling status/progress pins with cairn_supersede_pin(oldPinId, ...) or remove obsolete ones with cairn_unpin(pinId) instead of stacking duplicates."
+    }
+  ],
+  "details": {
+    "stubId": "stub-mxx839c0-2-1x8zl84",
+    "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf",
+    "promotedCount": 14,
+    "nextTaskId": "task-mxx839c0-3-0ebb52r",
+    "prunedMessageCount": 4
+  }
+}
+--- cairn_close_task :: notifications
+[]
+--- cairn_close_task :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+=== task 2
+--- context (task 2)
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<cairn_session_context>\n\n## Living Plan (rev 3)\nRevised plan:\n  - step A\n  - step B\n\n## Consolidated Survivors (cairn)\n### Active Pins (Authoritative Decisions — do not contradict)\n- [pin-mxx839c0-1-077qsi2] (verbatim, authoritative) validateToken enforces aud === 'checkout-api'\n- [pin-mxx839c0-1-1hwg0u5] (distilled, authoritative) Pricing uses integer cents\n- [pin-mxx839c0-1-0ar2ryg] (distilled, authoritative, MODEL) Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit\n- [pin-mxx839c0-1-1mbqjce] (verbatim, authoritative, MODEL) Verbatim finding\n- [pin-mxx839c0-1-1m8r3d3] (distilled, authoritative, MODEL) Bulk finding 1\n- [pin-mxx839c0-1-0rmt30k] (distilled, authoritative, MODEL) Bulk finding 2\n- [pin-mxx839c0-1-18v7wr4] (distilled, authoritative, MODEL) Bulk finding 3\n- [pin-mxx839c0-1-1v9ownw] (distilled, authoritative, MODEL) Bulk finding 4\n- [pin-mxx839c0-1-0awuw3l] (distilled, authoritative, MODEL) Bulk finding 5\n- [pin-mxx839c0-1-1bx3kt2] (distilled, authoritative, MODEL) Bulk finding 6\n- [pin-mxx839c0-1-0crters] (distilled, authoritative, MODEL) Bulk finding 7\n- [pin-mxx839c0-1-10aoxhp] (distilled, authoritative, MODEL) Bulk finding 8\n- [pin-mxx839c0-1-0xwuvh6] (distilled, authoritative, MODEL) Bulk finding 9\n- [pin-mxx839c0-1-0h7hsnr] (distilled, authoritative, MODEL) Finding C v2\n### Lessons Learned\n- [lesson-mxx839c0-1-01rwihd] Always run bun test before closing.\n- [lesson-mxx839c0-1-1r6rxgn] Prefer pure functions.\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [completed, MODEL] Task 1: validator fixed (ref: cairn://golden-session/task-mxx839c0-1-0phpzuf)\n\n</cairn_session_context>"
+        },
+        {
+          "type": "text",
+          "text": "Now fix pricing.ts"
+        }
+      ],
+      "timestamp": 2000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_2",
+          "name": "bash",
+          "arguments": {
+            "command": "bun test"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "call_2",
+      "toolName": "bash",
+      "content": [
+        {
+          "type": "text",
+          "text": "12 pass"
+        }
+      ],
+      "isError": false,
+      "timestamp": 2002
+    }
+  ]
+}
+--- context (task 2) :: notifications
+[]
+--- context (task 2) :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- cairn_restore {"archiveRef":"cairn://golden-session/task-mxx839c0-1-0phpzuf"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Restored cairn://golden-session/task-mxx839c0-1-0phpzuf (read-only):\nFix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed."
+    }
+  ],
+  "details": {
+    "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf"
+  }
+}
+--- cairn_restore :: notifications
+[]
+--- cairn_restore :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- cairn_restore {"archiveRef":" cairn://golden-session/task-mxx839c0-1-0phpzuf ","query":"validator|fixed","contextLines":0,"includeToolOutputs":false,"maxChars":500}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Restored cairn://golden-session/task-mxx839c0-1-0phpzuf (read-only):\n[Filtered cairn://golden-session/task-mxx839c0-1-0phpzuf by query=\"validator|fixed\" — 3/3 matching section(s)]\n[pi-t0-m0 (user_turn)]\nL1: Fix validator.ts\n---\n[pi-t1-m1 (tool_exchange)]\nL1: tool_use:read:call_1:{\"path\":\"validator.ts\"}\n---\n[pi-t2-m3 (assistant_turn)]\nL1: Validator fixed."
+    }
+  ],
+  "details": {
+    "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf",
+    "query": "validator|fixed"
+  }
+}
+--- cairn_restore :: notifications
+[]
+--- cairn_restore :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- cairn_restore {"archiveRef":"cairn://golden-session/task-mxx839c0-1-0phpzuf","query":"   ","contextLines":null,"maxChars":-5}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Restored cairn://golden-session/task-mxx839c0-1-0phpzuf (read-only):\nFix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed."
+    }
+  ],
+  "details": {
+    "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf"
+  }
+}
+--- cairn_restore :: notifications
+[]
+--- cairn_restore :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- /cairn restore cairn://golden-session/task-mxx839c0-1-0phpzuf :: notifications
+[
+  {
+    "msg": "Restored cairn://golden-session/task-mxx839c0-1-0phpzuf into Zone 4 (restoreId=restore-mxx839c0-2-0ev50bd; Zones 1–3 prefix unchanged).",
+    "type": "info"
+  }
+]
+--- /cairn restore cairn://golden-session/task-mxx839c0-1-0phpzuf :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- /cairn mask :: notifications
+[
+  {
+    "msg": "Stage-1 masking complete: 0 tool output(s) masked (~0 tokens reclaimed).",
+    "type": "info"
+  }
+]
+--- /cairn mask :: status
+{
+  "cairn": "cairn[auto]:T2 14pin 1prop 4pruned"
+}
+--- /cairn close Task 2: pricing fixed :: notifications
+[
+  {
+    "msg": "Task completed (stub-mxx839c0-2-0ywm279, ref: cairn://golden-session/task-mxx839c0-3-0ebb52r, promoted 0 pin(s), pruned 7 message(s)). Active task is now task-mxx839c0-3-1n6ug3s. (1 pending proposal(s) remain unapproved — run \"/cairn inspect\")",
+    "type": "info"
+  }
+]
+--- /cairn close Task 2: pricing fixed :: status
+{
+  "cairn": "cairn[auto]:T3 14pin 1prop 7pruned"
+}
+=== task 3 abandon paths
+--- /cairn abandon Task 3: approach X dead end :: notifications
+[
+  {
+    "msg": "Task abandoned (stub-mxx839c0-3-0t2xvce, ref: cairn://golden-session/task-mxx839c0-3-1n6ug3s, promoted 0 pin(s), pruned 8 message(s)). Active task is now task-mxx839c0-4-07ulorr. (1 pending proposal(s) remain unapproved — run \"/cairn inspect\")",
+    "type": "info"
+  }
+]
+--- /cairn abandon Task 3: approach X dead end :: status
+{
+  "cairn": "cairn[auto]:T4 14pin 1prop 8pruned"
+}
+--- cairn_abandon_task {"stubLine":"Task 4: approach Y dead end"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Task abandoned (stub-mxx839c0-3-0p1xx3r, ref: cairn://golden-session/task-mxx839c0-4-07ulorr, promoted 0 pin(s), pruned 9 message(s)). Active task is now task-mxx839c0-4-17n0gby."
+    }
+  ],
+  "details": {
+    "stubId": "stub-mxx839c0-3-0p1xx3r",
+    "archiveRef": "cairn://golden-session/task-mxx839c0-4-07ulorr",
+    "promotedCount": 0,
+    "nextTaskId": "task-mxx839c0-4-17n0gby",
+    "prunedMessageCount": 9
+  }
+}
+--- cairn_abandon_task :: notifications
+[]
+--- cairn_abandon_task :: status
+{
+  "cairn": "cairn[auto]:T5 14pin 1prop 9pruned"
+}
+=== modes and controller gates
+--- /cairn mode provisional :: notifications
+[
+  {
+    "msg": "Approval mode set to \"provisional\".",
+    "type": "info"
+  }
+]
+--- /cairn mode provisional :: status
+{
+  "cairn": "cairn[auto]:T5 14pin 1prop 9pruned"
+}
+--- cairn_propose_pin {"content":"Provisional idea"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Proposed Pin (prop-mxx839c0-1-1a14yy0, status=pending). Run \"/cairn approve prop-mxx839c0-1-1a14yy0\" to promote it."
+    }
+  ],
+  "details": {
+    "proposalId": "prop-mxx839c0-1-1a14yy0",
+    "kind": "distilled"
+  }
+}
+--- cairn_propose_pin :: notifications
+[]
+--- cairn_propose_pin :: status
+{
+  "cairn": "cairn[auto]:T5 14pin 2prop 9pruned"
+}
+--- /cairn cold-cache confirm :: notifications
+[
+  {
+    "msg": "Cold-cache mode set to \"confirm\".",
+    "type": "info"
+  }
+]
+--- /cairn cold-cache confirm :: status
+{
+  "cairn": "cairn[auto]:T5 14pin 2prop 9pruned"
+}
+--- /cairn ack :: notifications
+[
+  {
+    "msg": "Cold-cache resume acknowledged for the next request.",
+    "type": "info"
+  }
+]
+--- /cairn ack :: status
+{
+  "cairn": "cairn[auto]:T5 14pin 2prop 9pruned"
+}
+--- /cairn controller reversible :: notifications
+[
+  {
+    "msg": "Controller mode set to \"reversible\".",
+    "type": "info"
+  }
+]
+--- /cairn controller reversible :: status
+{
+  "cairn": "cairn[rev]:T5 14pin 2prop 9pruned"
+}
+--- active tools (reversible)
+[
+  "read",
+  "bash",
+  "cairn_inspect",
+  "cairn_propose_pin",
+  "cairn_propose_lesson",
+  "cairn_propose_plan_update",
+  "cairn_restore",
+  "cairn_close_task",
+  "cairn_abandon_task"
+]
+--- cairn_close_task {"stubLine":"Task 5: closed in reversible mode"}
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Task completed (stub-mxx839c0-3-1bt5eny, ref: cairn://golden-session/task-mxx839c0-4-17n0gby, promoted 0 pin(s), pruned 10 message(s)). Active task is now task-mxx839c0-4-16d8o1t."
+    }
+  ],
+  "details": {
+    "stubId": "stub-mxx839c0-3-1bt5eny",
+    "archiveRef": "cairn://golden-session/task-mxx839c0-4-17n0gby",
+    "promotedCount": 0,
+    "nextTaskId": "task-mxx839c0-4-16d8o1t",
+    "prunedMessageCount": 10
+  }
+}
+--- cairn_close_task :: notifications
+[]
+--- cairn_close_task :: status
+{
+  "cairn": "cairn[rev]:T6 14pin 2prop 10pruned"
+}
+--- cairn_pin {"content":"blocked"} :: THROWS
+cairn_pin requires controllerMode "autonomous" (current: "reversible"). Enable with "/cairn controller autonomous" or use cairn_propose_pin.
+--- cairn_pin :: notifications
+[]
+--- cairn_pin :: status
+{
+  "cairn": "cairn[rev]:T6 14pin 2prop 10pruned"
+}
+--- cairn_unpin {"pinId":"pin-x"} :: THROWS
+cairn_unpin requires controllerMode "autonomous" (current: "reversible").
+--- cairn_unpin :: notifications
+[]
+--- cairn_unpin :: status
+{
+  "cairn": "cairn[rev]:T6 14pin 2prop 10pruned"
+}
+--- cairn_supersede_pin {"oldPinId":"pin-x","content":"x"} :: THROWS
+cairn_supersede_pin requires controllerMode "autonomous" (current: "reversible").
+--- cairn_supersede_pin :: notifications
+[]
+--- cairn_supersede_pin :: status
+{
+  "cairn": "cairn[rev]:T6 14pin 2prop 10pruned"
+}
+--- /cairn controller human :: notifications
+[
+  {
+    "msg": "Controller mode set to \"human\".",
+    "type": "info"
+  }
+]
+--- /cairn controller human :: status
+{
+  "cairn": "cairn:T6 14pin 2prop 10pruned"
+}
+--- active tools (human)
+[
+  "read",
+  "bash",
+  "cairn_inspect",
+  "cairn_propose_pin",
+  "cairn_propose_lesson",
+  "cairn_propose_plan_update",
+  "cairn_restore"
+]
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: golden-session (events=57, mode=provisional, controller=human, coldCache=confirm)\nActive task: task-mxx839c0-4-16d8o1t (0 archived turns, Zone 4 pruned prefix=10 Pi msgs)\nWindow & Cache: ~0 working tok (compaction threshold 48000) | idle 0s / 300s TTL (WARM)\nLiving Plan: rev 3 — Revised plan: - step A - step B\nPins: 14 consolidated (Zone 3), 0 in-place (Zone 4)\nLessons: 2 | Task Stubs: 5 | Pending Proposals: 2\nMask Batches: 0 | Compactions: 0 | Restored Spans: 1\nPrefix FP: a9500a38a7ff | Model: anthropic/claude-sonnet-5-5\nConsolidated Pins (Zone 3):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\n  - pin-mxx839c0-1-1hwg0u5: Pricing uses integer cents\n  - pin-mxx839c0-1-0ar2ryg [MODEL]: Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit\n  - pin-mxx839c0-1-1mbqjce [MODEL]: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3 [MODEL]: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k [MODEL]: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4 [MODEL]: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw [MODEL]: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l [MODEL]: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2 [MODEL]: Bulk finding 6\n  - pin-mxx839c0-1-0crters [MODEL]: Bulk finding 7\n  - pin-mxx839c0-1-10aoxhp [MODEL]: Bulk finding 8\n  - pin-mxx839c0-1-0xwuvh6 [MODEL]: Bulk finding 9\n  - pin-mxx839c0-1-0h7hsnr [MODEL]: Finding C v2\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.\n  - lesson-mxx839c0-1-1r6rxgn: Prefer pure functions.\nArchived Task Stubs:\n  - [completed, MODEL] Task 1: validator fixed (cairn://golden-session/task-mxx839c0-1-0phpzuf)\n  - [completed] Task 2: pricing fixed (cairn://golden-session/task-mxx839c0-3-0ebb52r)\n  - [abandoned] Task 3: approach X dead end (cairn://golden-session/task-mxx839c0-3-1n6ug3s)\n  - [abandoned, MODEL] Task 4: approach Y dead end (cairn://golden-session/task-mxx839c0-4-07ulorr)\n  - [completed, MODEL] Task 5: closed in reversible mode (cairn://golden-session/task-mxx839c0-4-17n0gby)\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxx839c0-1-1b2qzwu (plan): Plan v3 (reason: scope grew)\n  - prop-mxx839c0-1-1a14yy0 (pin): Provisional idea",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "cairn:T6 14pin 2prop 10pruned"
+}
+--- cairn_close_task {"stubLine":"blocked"} :: THROWS
+cairn_close_task is disabled in controllerMode "human". Enable with "/cairn controller reversible" or "/cairn controller autonomous".
+--- cairn_close_task :: notifications
+[]
+--- cairn_close_task :: status
+{
+  "cairn": "cairn:T6 14pin 2prop 10pruned"
+}
+--- cairn_abandon_task {"stubLine":"blocked"} :: THROWS
+cairn_abandon_task is disabled in controllerMode "human". Enable with "/cairn controller reversible" or "/cairn controller autonomous".
+--- cairn_abandon_task :: notifications
+[]
+--- cairn_abandon_task :: status
+{
+  "cairn": "cairn:T6 14pin 2prop 10pruned"
+}
+--- /cairn controller autonomous :: notifications
+[
+  {
+    "msg": "Controller mode set to \"autonomous\".",
+    "type": "info"
+  }
+]
+--- /cairn controller autonomous :: status
+{
+  "cairn": "cairn[auto]:T6 14pin 2prop 10pruned"
+}
+--- /cairn  :: notifications
+[
+  {
+    "msg": "cairn session: golden-session (events=58, mode=provisional, controller=autonomous, coldCache=confirm)\nActive task: task-mxx839c0-4-16d8o1t (0 archived turns, Zone 4 pruned prefix=10 Pi msgs)\nWindow & Cache: ~0 working tok (compaction threshold 48000, nudge 36000) | idle 0s / 300s TTL (WARM)\nLiving Plan: rev 3 — Revised plan: - step A - step B\nPins: 14 consolidated (Zone 3), 0 in-place (Zone 4)\nLessons: 2 | Task Stubs: 5 | Pending Proposals: 2\nMask Batches: 0 | Compactions: 0 | Restored Spans: 1\nPrefix FP: a9500a38a7ff | Model: anthropic/claude-sonnet-5-5\nConsolidated Pins (Zone 3):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\n  - pin-mxx839c0-1-1hwg0u5: Pricing uses integer cents\n  - pin-mxx839c0-1-0ar2ryg [MODEL]: Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit\n  - pin-mxx839c0-1-1mbqjce [MODEL]: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3 [MODEL]: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k [MODEL]: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4 [MODEL]: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw [MODEL]: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l [MODEL]: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2 [MODEL]: Bulk finding 6\n  - pin-mxx839c0-1-0crters [MODEL]: Bulk finding 7\n  - pin-mxx839c0-1-10aoxhp [MODEL]: Bulk finding 8\n  - pin-mxx839c0-1-0xwuvh6 [MODEL]: Bulk finding 9\n  - pin-mxx839c0-1-0h7hsnr [MODEL]: Finding C v2\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.\n  - lesson-mxx839c0-1-1r6rxgn: Prefer pure functions.\nArchived Task Stubs:\n  - [completed, MODEL] Task 1: validator fixed (cairn://golden-session/task-mxx839c0-1-0phpzuf)\n  - [completed] Task 2: pricing fixed (cairn://golden-session/task-mxx839c0-3-0ebb52r)\n  - [abandoned] Task 3: approach X dead end (cairn://golden-session/task-mxx839c0-3-1n6ug3s)\n  - [abandoned, MODEL] Task 4: approach Y dead end (cairn://golden-session/task-mxx839c0-4-07ulorr)\n  - [completed, MODEL] Task 5: closed in reversible mode (cairn://golden-session/task-mxx839c0-4-17n0gby)\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxx839c0-1-1b2qzwu (plan): Plan v3 (reason: scope grew)\n  - prop-mxx839c0-1-1a14yy0 (pin): Provisional idea\n\nRun \"/cairn help\" for all subcommands.",
+    "type": "info"
+  }
+]
+--- /cairn  :: status
+{
+  "cairn": "cairn[auto]:T6 14pin 2prop 10pruned"
+}
+=== pi compaction hooks
+--- session_before_compact (threshold)
+{
+  "cancel": true
+}
+--- session_before_compact (overflow)
+"<undefined>"
+--- session_before_compact :: notifications
+[
+  {
+    "msg": "cairn: preserving authoritative Living Plan, Pins, Lessons, and Stubs across Pi compaction.",
+    "type": "info"
+  }
+]
+--- session_before_compact :: status
+{
+  "cairn": "cairn[auto]:T6 14pin 2prop 10pruned"
+}
+--- session_compact
+"<undefined>"
+--- session_compact :: notifications
+[]
+--- session_compact :: status
+{
+  "cairn": "cairn[auto]:T6 14pin 2prop"
+}
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: golden-session (events=58, mode=provisional, controller=autonomous, coldCache=confirm)\nActive task: task-mxx839c0-4-16d8o1t (0 archived turns, Zone 4 pruned prefix=0 Pi msgs)\nWindow & Cache: ~0 working tok (compaction threshold 48000, nudge 36000) | idle 0s / 300s TTL (WARM)\nLiving Plan: rev 3 — Revised plan: - step A - step B\nPins: 14 consolidated (Zone 3), 0 in-place (Zone 4)\nLessons: 2 | Task Stubs: 5 | Pending Proposals: 2\nMask Batches: 0 | Compactions: 0 | Restored Spans: 1\nPrefix FP: a9500a38a7ff | Model: anthropic/claude-sonnet-5-5\nConsolidated Pins (Zone 3):\n  - pin-mxx839c0-1-077qsi2: validateToken enforces aud === 'checkout-api'\n  - pin-mxx839c0-1-1hwg0u5: Pricing uses integer cents\n  - pin-mxx839c0-1-0ar2ryg [MODEL]: Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit\n  - pin-mxx839c0-1-1mbqjce [MODEL]: Verbatim finding\n  - pin-mxx839c0-1-1m8r3d3 [MODEL]: Bulk finding 1\n  - pin-mxx839c0-1-0rmt30k [MODEL]: Bulk finding 2\n  - pin-mxx839c0-1-18v7wr4 [MODEL]: Bulk finding 3\n  - pin-mxx839c0-1-1v9ownw [MODEL]: Bulk finding 4\n  - pin-mxx839c0-1-0awuw3l [MODEL]: Bulk finding 5\n  - pin-mxx839c0-1-1bx3kt2 [MODEL]: Bulk finding 6\n  - pin-mxx839c0-1-0crters [MODEL]: Bulk finding 7\n  - pin-mxx839c0-1-10aoxhp [MODEL]: Bulk finding 8\n  - pin-mxx839c0-1-0xwuvh6 [MODEL]: Bulk finding 9\n  - pin-mxx839c0-1-0h7hsnr [MODEL]: Finding C v2\nActive Lessons (Zone 3):\n  - lesson-mxx839c0-1-01rwihd: Always run bun test before closing.\n  - lesson-mxx839c0-1-1r6rxgn: Prefer pure functions.\nArchived Task Stubs:\n  - [completed, MODEL] Task 1: validator fixed (cairn://golden-session/task-mxx839c0-1-0phpzuf)\n  - [completed] Task 2: pricing fixed (cairn://golden-session/task-mxx839c0-3-0ebb52r)\n  - [abandoned] Task 3: approach X dead end (cairn://golden-session/task-mxx839c0-3-1n6ug3s)\n  - [abandoned, MODEL] Task 4: approach Y dead end (cairn://golden-session/task-mxx839c0-4-07ulorr)\n  - [completed, MODEL] Task 5: closed in reversible mode (cairn://golden-session/task-mxx839c0-4-17n0gby)\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxx839c0-1-1b2qzwu (plan): Plan v3 (reason: scope grew)\n  - prop-mxx839c0-1-1a14yy0 (pin): Provisional idea",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "cairn[auto]:T6 14pin 2prop"
+}
+=== reset
+--- /cairn reset :: notifications
+[
+  {
+    "msg": "cairn state cleared for this Pi branch (transcript preserved).",
+    "type": "info"
+  }
+]
+--- /cairn reset :: status
+{
+  "cairn": "<undefined>"
+}
+--- /cairn inspect :: notifications
+[
+  {
+    "msg": "cairn session: inactive on this Pi branch (no Living Plan, Pins, Lessons, or Tasks recorded yet; run /cairn plan <text> or /cairn pin <text> to start).",
+    "type": "info"
+  }
+]
+--- /cairn inspect :: status
+{
+  "cairn": "<undefined>"
+}
+--- session_shutdown
+"<undefined>"
+--- session_shutdown :: notifications
+[]
+--- session_shutdown :: status
+{
+  "cairn": "<undefined>"
+}
+=== persisted cairn:* entries
+--- custom entries on the branch
+[
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-07it1b7",
+        "seq": 1,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "SessionOpened",
+        "sessionId": "golden-session",
+        "approvalMode": "strict",
+        "coldCacheMode": "advisory",
+        "controllerMode": "autonomous",
+        "budget": {
+          "outputReserve": 8192,
+          "lessonsCap": 1500,
+          "pinsSoftCap": 8000,
+          "minWorkingHeadroom": 16384,
+          "compactionThreshold": 48000,
+          "minReclaimTokens": 2000,
+          "maskRecencyTurns": 2,
+          "minMaskTargetTokens": 400,
+          "compactionKeepRecentTurns": 1,
+          "coldCacheThresholdTokens": 4000
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-3-1bysksb",
+        "seq": 2,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-4-1t79fml",
+        "seq": 3,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PlanUpdated",
+        "content": "Build checkout: (1) validator, (2) pricing",
+        "reason": "Updated via /cairn plan",
+        "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0ldp53l",
+        "seq": 4,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-077qsi2",
+        "kind": "verbatim",
+        "content": "validateToken enforces aud === 'checkout-api'",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0x4lj3v",
+        "seq": 5,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "LessonAdded",
+        "lessonId": "lesson-mxx839c0-1-01rwihd",
+        "content": "Always run bun test before closing.",
+        "tokenCount": 9,
+        "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-12vzro2",
+        "seq": 6,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0urjvtw",
+        "kind": "verbatim",
+        "content": "Temporary human pin",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-107enwx",
+        "seq": 7,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinUnpinned",
+        "pinId": "pin-mxx839c0-1-0urjvtw",
+        "reason": "Unpinned via /cairn unpin"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0ltavos",
+        "seq": 8,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PlanUpdated",
+        "content": "Long   plan:\n  - first step with plenty of words to pass the preview\n  - second step, also long enough to exceed one hundred characters",
+        "reason": "Updated via /cairn plan",
+        "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1rt9n86",
+        "seq": 9,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PlanUpdated",
+        "content": "Revised plan:\n  - step A\n  - step B",
+        "reason": "Updated via /cairn plan",
+        "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-079ox9i",
+        "seq": 10,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalCreated",
+        "proposalId": "prop-mxx839c0-1-0o43ewz",
+        "payload": {
+          "kind": "pin",
+          "pinKind": "distilled",
+          "content": "Pricing uses integer cents"
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0ilb0d0",
+        "seq": 11,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalCreated",
+        "proposalId": "prop-mxx839c0-1-0hmbxxw",
+        "payload": {
+          "kind": "pin",
+          "pinKind": "verbatim",
+          "content": "Verbatim contract"
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0dmq2fx",
+        "seq": 12,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalCreated",
+        "proposalId": "prop-mxx839c0-1-1od6a3o",
+        "payload": {
+          "kind": "lesson",
+          "content": "Prefer pure functions."
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1vz7pl5",
+        "seq": 13,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalCreated",
+        "proposalId": "prop-mxx839c0-1-1b2qzwu",
+        "payload": {
+          "kind": "plan",
+          "content": "Plan v3",
+          "reason": "scope grew"
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1lq1p7t",
+        "seq": 14,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalResolved",
+        "proposalId": "prop-mxx839c0-1-0o43ewz",
+        "decision": "approved",
+        "appliedArtifact": {
+          "kind": "pin",
+          "pinId": "pin-mxx839c0-1-1hwg0u5",
+          "placement": "in-place"
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1rugq62",
+        "seq": 15,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalResolved",
+        "proposalId": "prop-mxx839c0-1-0hmbxxw",
+        "decision": "rejected"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-11mk7cn",
+        "seq": 16,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalResolved",
+        "proposalId": "prop-mxx839c0-1-1od6a3o",
+        "decision": "approved",
+        "appliedArtifact": {
+          "kind": "lesson",
+          "lessonId": "lesson-mxx839c0-1-1r6rxgn",
+          "tokenCount": 6
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0hxae4k",
+        "seq": 17,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-1-0phpzuf",
+        "turnGroup": {
+          "kind": "user_turn",
+          "turnId": "pi-t0-m0",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Fix validator.ts"
+            }
+          ],
+          "timestamp": 1000
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0mujy9a",
+        "seq": 18,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-1-0phpzuf",
+        "turnGroup": {
+          "kind": "tool_exchange",
+          "turnId": "pi-t1-m1",
+          "toolUses": [
+            {
+              "kind": "tool_use",
+              "toolCallId": "call_1",
+              "name": "read",
+              "input": {
+                "path": "validator.ts"
+              }
+            }
+          ],
+          "toolResults": [
+            {
+              "kind": "tool_result",
+              "toolCallId": "call_1",
+              "content": "export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n"
+            }
+          ],
+          "timestamp": 1002
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-3-1xpp759",
+        "seq": 19,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-1-0phpzuf",
+        "turnGroup": {
+          "kind": "assistant_turn",
+          "turnId": "pi-t2-m3",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Validator fixed."
+            }
+          ],
+          "timestamp": 1001
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-4-1ae6w6x",
+        "seq": 20,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "RequestPreparedTelemetry",
+        "requestId": "req-mxx839c0-5-1ocksg0",
+        "modelId": "anthropic/claude-sonnet-5-5",
+        "prefixFingerprint": "1f7acdb0c64f690a2fee44aca43f74f7aa08ff2a0aa37979646d45a4620fd124"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 0,
+        "syncedMessageCount": 4,
+        "lastObservedMessageCount": 4,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0yy8b8e",
+        "seq": 21,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-1h4g7sv",
+        "kind": "distilled",
+        "content": "Finding A: tokens expire after 15 minutes",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1gw9tbw",
+        "seq": 22,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0ar2ryg",
+        "kind": "distilled",
+        "content": "Finding B:   status rolling\n  progress   pin with a long body that goes well past the seventy-two character preview limit",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0p6guzs",
+        "seq": 23,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-03h0va9",
+        "kind": "distilled",
+        "content": "Finding C",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1xmucrs",
+        "seq": 24,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-1mbqjce",
+        "kind": "verbatim",
+        "content": "Verbatim finding",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0543bto",
+        "seq": 25,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-1m8r3d3",
+        "kind": "distilled",
+        "content": "Bulk finding 1",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0iwuca2",
+        "seq": 26,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0rmt30k",
+        "kind": "distilled",
+        "content": "Bulk finding 2",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-033x7id",
+        "seq": 27,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-18v7wr4",
+        "kind": "distilled",
+        "content": "Bulk finding 3",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0pmiwxt",
+        "seq": 28,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-1v9ownw",
+        "kind": "distilled",
+        "content": "Bulk finding 4",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1728fjn",
+        "seq": 29,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0awuw3l",
+        "kind": "distilled",
+        "content": "Bulk finding 5",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-187nv1j",
+        "seq": 30,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-1bx3kt2",
+        "kind": "distilled",
+        "content": "Bulk finding 6",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1miacwm",
+        "seq": 31,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0crters",
+        "kind": "distilled",
+        "content": "Bulk finding 7",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0bry4cq",
+        "seq": 32,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-10aoxhp",
+        "kind": "distilled",
+        "content": "Bulk finding 8",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1ypsssz",
+        "seq": 33,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinCreated",
+        "pinId": "pin-mxx839c0-1-0xwuvh6",
+        "kind": "distilled",
+        "content": "Bulk finding 9",
+        "placement": "in-place",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-09vau4e",
+        "seq": 34,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinSuperseded",
+        "oldPinId": "pin-mxx839c0-1-03h0va9",
+        "newPinId": "pin-mxx839c0-1-0h7hsnr",
+        "newPinKind": "distilled",
+        "newContent": "Finding C v2",
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-1-0phpzuf"
+        },
+        "createdTaskId": "task-mxx839c0-1-0phpzuf",
+        "reason": "updated",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1xkrg5i",
+        "seq": 35,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PinUnpinned",
+        "pinId": "pin-mxx839c0-1-1h4g7sv",
+        "reason": "obsolete",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1nmy1la",
+        "seq": 36,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskClosed",
+        "taskId": "task-mxx839c0-1-0phpzuf",
+        "outcome": "completed",
+        "stubId": "stub-mxx839c0-2-1x8zl84",
+        "stubLine": "Task 1: validator fixed",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-4-0wazdbt",
+        "seq": 37,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-3-0ebb52r",
+        "title": "Task 2"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 4,
+        "syncedMessageCount": 4,
+        "lastObservedMessageCount": 4,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0903i55",
+        "seq": 38,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-3-0ebb52r",
+        "turnGroup": {
+          "kind": "user_turn",
+          "turnId": "pi-t3-m4",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Now fix pricing.ts"
+            }
+          ],
+          "timestamp": 2000
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-15p95em",
+        "seq": 39,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-3-0ebb52r",
+        "turnGroup": {
+          "kind": "tool_exchange",
+          "turnId": "pi-t4-m5",
+          "toolUses": [
+            {
+              "kind": "tool_use",
+              "toolCallId": "call_2",
+              "name": "bash",
+              "input": {
+                "command": "bun test"
+              }
+            }
+          ],
+          "toolResults": [
+            {
+              "kind": "tool_result",
+              "toolCallId": "call_2",
+              "content": "12 pass"
+            }
+          ],
+          "timestamp": 1002
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-3-1tqeae8",
+        "seq": 40,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "RequestPreparedTelemetry",
+        "requestId": "req-mxx839c0-4-0bajbp7",
+        "modelId": "anthropic/claude-sonnet-5-5",
+        "prefixFingerprint": "a9500a38a7ff1310a296ef2e6b9709b5039e338666a824af55e01951cd1ebce8"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 4,
+        "syncedMessageCount": 7,
+        "lastObservedMessageCount": 7,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0f0b4wo",
+        "seq": 41,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "SpanRestored",
+        "restoreId": "restore-mxx839c0-2-0ev50bd",
+        "taskId": "task-mxx839c0-3-0ebb52r",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-1-0phpzuf",
+        "sourceTaskId": "task-mxx839c0-1-0phpzuf",
+        "turnIds": [
+          "pi-t0-m0",
+          "pi-t1-m1",
+          "pi-t2-m3"
+        ],
+        "content": "Fix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed."
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1togy8t",
+        "seq": 42,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskClosed",
+        "taskId": "task-mxx839c0-3-0ebb52r",
+        "outcome": "completed",
+        "stubId": "stub-mxx839c0-2-0ywm279",
+        "stubLine": "Task 2: pricing fixed",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-3-0ebb52r"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-4-05aco02",
+        "seq": 43,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-3-1n6ug3s",
+        "title": "Task 3"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 7,
+        "syncedMessageCount": 7,
+        "lastObservedMessageCount": 7,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0bz1eev",
+        "seq": 44,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-3-1n6ug3s",
+        "turnGroup": {
+          "kind": "user_turn",
+          "turnId": "pi-t5-m7",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Try approach X"
+            }
+          ],
+          "timestamp": 3000
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0fefljx",
+        "seq": 45,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskClosed",
+        "taskId": "task-mxx839c0-3-1n6ug3s",
+        "outcome": "abandoned",
+        "stubId": "stub-mxx839c0-3-0t2xvce",
+        "stubLine": "Task 3: approach X dead end",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-3-1n6ug3s"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-5-0nxecn6",
+        "seq": 46,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-4-07ulorr",
+        "title": "Task 4"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 8,
+        "syncedMessageCount": 8,
+        "lastObservedMessageCount": 8,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0sit1cj",
+        "seq": 47,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-4-07ulorr",
+        "turnGroup": {
+          "kind": "user_turn",
+          "turnId": "pi-t6-m8",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Try approach Y"
+            }
+          ],
+          "timestamp": 3001
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0y958sw",
+        "seq": 48,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskClosed",
+        "taskId": "task-mxx839c0-4-07ulorr",
+        "outcome": "abandoned",
+        "stubId": "stub-mxx839c0-3-0p1xx3r",
+        "stubLine": "Task 4: approach Y dead end",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-4-07ulorr",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-5-005vij3",
+        "seq": 49,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-4-17n0gby",
+        "title": "Task 5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 9,
+        "syncedMessageCount": 9,
+        "lastObservedMessageCount": 9,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": false,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-06wa9au",
+        "seq": 50,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PolicyUpdated",
+        "approvalMode": "provisional"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-1j23r17",
+        "seq": 51,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "ProposalCreated",
+        "proposalId": "prop-mxx839c0-1-1a14yy0",
+        "payload": {
+          "kind": "pin",
+          "pinKind": "distilled",
+          "content": "Provisional idea"
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxx839c0-4-17n0gby"
+        },
+        "createdTaskId": "task-mxx839c0-4-17n0gby"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1qo8ymm",
+        "seq": 52,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PolicyUpdated",
+        "coldCacheMode": "confirm"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 9,
+        "syncedMessageCount": 9,
+        "lastObservedMessageCount": 9,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": true,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0y3o67k",
+        "seq": 53,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PolicyUpdated",
+        "controllerMode": "reversible"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-0htp50q",
+        "seq": 54,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TurnRecorded",
+        "taskId": "task-mxx839c0-4-17n0gby",
+        "turnGroup": {
+          "kind": "user_turn",
+          "turnId": "pi-t7-m9",
+          "content": [
+            {
+              "kind": "text",
+              "text": "Reversible task"
+            }
+          ],
+          "timestamp": 3002
+        }
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-2-0q5cist",
+        "seq": 55,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskClosed",
+        "taskId": "task-mxx839c0-4-17n0gby",
+        "outcome": "completed",
+        "stubId": "stub-mxx839c0-3-1bt5eny",
+        "stubLine": "Task 5: closed in reversible mode",
+        "archiveRef": "cairn://golden-session/task-mxx839c0-4-17n0gby",
+        "actor": "model_autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-5-1snob0p",
+        "seq": 56,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "TaskStarted",
+        "taskId": "task-mxx839c0-4-16d8o1t",
+        "title": "Task 6"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 10,
+        "syncedMessageCount": 10,
+        "lastObservedMessageCount": 10,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": true,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1edwclk",
+        "seq": 57,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PolicyUpdated",
+        "controllerMode": "human"
+      }
+    }
+  },
+  {
+    "customType": "cairn:event",
+    "data": {
+      "sessionId": "golden-session",
+      "event": {
+        "eventId": "ev-mxx839c0-1-1k7r6cn",
+        "seq": 58,
+        "timestamp": 1797854400000,
+        "schemaVersion": 1,
+        "type": "PolicyUpdated",
+        "controllerMode": "autonomous"
+      }
+    }
+  },
+  {
+    "customType": "cairn:cursor",
+    "data": {
+      "sessionId": "golden-session",
+      "cursor": {
+        "activeTaskStartIndex": 0,
+        "syncedMessageCount": 10,
+        "lastObservedMessageCount": 10,
+        "pendingBoundaryAdvance": false,
+        "acknowledgeNextColdCache": true,
+        "lastModelId": "anthropic/claude-sonnet-5-5"
+      }
+    }
+  },
+  {
+    "customType": "cairn:reset",
+    "data": {
+      "resetAt": 1797854400000
+    }
+  }
+]

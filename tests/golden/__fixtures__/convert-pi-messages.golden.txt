@@ -1,0 +1,334 @@
+{
+  "fromStart": {
+    "turns": [
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t5-m0",
+        "content": [
+          {
+            "kind": "text",
+            "text": "string content user"
+          }
+        ],
+        "timestamp": 10
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t6-m2",
+        "content": [
+          {
+            "kind": "text",
+            "text": "$ ls -la\na.ts\nb.ts"
+          }
+        ],
+        "timestamp": 11
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t7-m4",
+        "content": [
+          {
+            "kind": "text",
+            "text": "custom part 1\ncustom part 2"
+          }
+        ],
+        "timestamp": 13
+      },
+      {
+        "kind": "tool_exchange",
+        "turnId": "pi-t8-m7",
+        "assistantPreamble": [
+          {
+            "kind": "text",
+            "text": "Let me read both files."
+          }
+        ],
+        "toolUses": [
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_1",
+            "name": "read",
+            "input": {
+              "path": "a.ts"
+            },
+            "providerMetadata": {
+              "thoughtSignature": "sig-1"
+            }
+          },
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_2",
+            "name": "write",
+            "input": {}
+          }
+        ],
+        "toolResults": [
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_1",
+            "content": "(empty tool output)"
+          },
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_2",
+            "content": "denied",
+            "isError": true
+          }
+        ],
+        "timestamp": 1002
+      },
+      {
+        "kind": "tool_exchange",
+        "turnId": "pi-t9-m10",
+        "toolUses": [
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_missing",
+            "name": "bash",
+            "input": {
+              "command": "x"
+            }
+          }
+        ],
+        "toolResults": [
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_missing",
+            "content": "Tool execution was aborted or skipped.",
+            "isError": true
+          }
+        ],
+        "timestamp": 1002
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t10-m11",
+        "content": [
+          {
+            "kind": "text",
+            "text": "after missing result"
+          }
+        ],
+        "timestamp": 20
+      },
+      {
+        "kind": "assistant_turn",
+        "turnId": "pi-t11-m14",
+        "content": [
+          {
+            "kind": "text",
+            "text": "plain reply"
+          }
+        ],
+        "timestamp": 30
+      }
+    ],
+    "nextSyncedCount": 15
+  },
+  "fromOffset": {
+    "turns": [
+      {
+        "kind": "tool_exchange",
+        "turnId": "pi-t0-m10",
+        "toolUses": [
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_missing",
+            "name": "bash",
+            "input": {
+              "command": "x"
+            }
+          }
+        ],
+        "toolResults": [
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_missing",
+            "content": "Tool execution was aborted or skipped.",
+            "isError": true
+          }
+        ],
+        "timestamp": 1002
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t1-m11",
+        "content": [
+          {
+            "kind": "text",
+            "text": "after missing result"
+          }
+        ],
+        "timestamp": 20
+      },
+      {
+        "kind": "assistant_turn",
+        "turnId": "pi-t2-m14",
+        "content": [
+          {
+            "kind": "text",
+            "text": "plain reply"
+          }
+        ],
+        "timestamp": 30
+      }
+    ],
+    "nextSyncedCount": 15
+  },
+  "negativeOffset": {
+    "turns": [
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t0-m0",
+        "content": [
+          {
+            "kind": "text",
+            "text": "string content user"
+          }
+        ],
+        "timestamp": 10
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t1-m2",
+        "content": [
+          {
+            "kind": "text",
+            "text": "$ ls -la\na.ts\nb.ts"
+          }
+        ],
+        "timestamp": 11
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t2-m4",
+        "content": [
+          {
+            "kind": "text",
+            "text": "custom part 1\ncustom part 2"
+          }
+        ],
+        "timestamp": 13
+      },
+      {
+        "kind": "tool_exchange",
+        "turnId": "pi-t3-m7",
+        "assistantPreamble": [
+          {
+            "kind": "text",
+            "text": "Let me read both files."
+          }
+        ],
+        "toolUses": [
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_1",
+            "name": "read",
+            "input": {
+              "path": "a.ts"
+            },
+            "providerMetadata": {
+              "thoughtSignature": "sig-1"
+            }
+          },
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_2",
+            "name": "write",
+            "input": {}
+          }
+        ],
+        "toolResults": [
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_1",
+            "content": "(empty tool output)"
+          },
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_2",
+            "content": "denied",
+            "isError": true
+          }
+        ],
+        "timestamp": 1002
+      },
+      {
+        "kind": "tool_exchange",
+        "turnId": "pi-t4-m10",
+        "toolUses": [
+          {
+            "kind": "tool_use",
+            "toolCallId": "tc_missing",
+            "name": "bash",
+            "input": {
+              "command": "x"
+            }
+          }
+        ],
+        "toolResults": [
+          {
+            "kind": "tool_result",
+            "toolCallId": "tc_missing",
+            "content": "Tool execution was aborted or skipped.",
+            "isError": true
+          }
+        ],
+        "timestamp": 1002
+      },
+      {
+        "kind": "user_turn",
+        "turnId": "pi-t5-m11",
+        "content": [
+          {
+            "kind": "text",
+            "text": "after missing result"
+          }
+        ],
+        "timestamp": 20
+      },
+      {
+        "kind": "assistant_turn",
+        "turnId": "pi-t6-m14",
+        "content": [
+          {
+            "kind": "text",
+            "text": "plain reply"
+          }
+        ],
+        "timestamp": 30
+      }
+    ],
+    "nextSyncedCount": 15
+  },
+  "snaps": [
+    [
+      -1,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      8,
+      10
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      10,
+      10
+    ],
+    [
+      99,
+      16
+    ]
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "modified": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Run the long investigation"
+        }
+      ],
+      "timestamp": 1000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "t0",
+          "name": "bash",
+          "arguments": {
+            "command": "step 0"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "t0",
+      "toolName": "bash",
+      "content": [
+        {
+          "type": "text",
+          "text": "export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "t1",
+          "name": "bash",
+          "arguments": {
+            "command": "step 1"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "t1",
+      "toolName": "bash",
+      "content": [
+        {
+          "type": "text",
+          "text": "export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "t2",
+          "name": "bash",
+          "arguments": {
+            "command": "step 2"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "t2",
+      "toolName": "bash",
+      "content": [
+        {
+          "type": "text",
+          "text": "export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_advisory>\nContext window management (autonomous mode): Zone 4 working context has reached the 300-token threshold (compaction threshold: 100000). At the end of a self-contained phase or before starting a new phase, save durable cross-phase facts or contracts with cairn_pin (or update/remove rolling status pins with cairn_supersede_pin / cairn_unpin instead of stacking duplicates) and call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore). (In a long single-turn investigation or subagent run, you can call cairn_close_task after completing an evidence-gathering or research sub-phase — you stay in the same turn with a clean window while pinned findings remain in Zone 3.)\n</cairn_advisory>"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "t9",
+          "name": "bash",
+          "arguments": {
+            "command": "step 9"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "t9",
+      "toolName": "bash",
+      "content": [
+        {
+          "type": "text",
+          "text": "ok"
+        }
+      ],
+      "isError": false,
+      "timestamp": 1003
+    }
+  ],
+  "cursor": {
+    "activeTaskStartIndex": 0,
+    "syncedMessageCount": 9,
+    "lastObservedMessageCount": 9,
+    "pendingBoundaryAdvance": false,
+    "acknowledgeNextColdCache": false,
+    "lastModelId": "anthropic/claude-sonnet-5-5",
+    "nudgedTaskId": "task-1",
+    "nudgedMsgIndex": 6,
+    "nudgedMessage": "Context window management (autonomous mode): Zone 4 working context has reached the 300-token threshold (compaction threshold: 100000). At the end of a self-contained phase or before starting a new phase, save durable cross-phase facts or contracts with cairn_pin (or update/remove rolling status pins with cairn_supersede_pin / cairn_unpin instead of stacking duplicates) and call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore). (In a long single-turn investigation or subagent run, you can call cairn_close_task after completing an evidence-gathering or research sub-phase — you stay in the same turn with a clean window while pinned findings remain in Zone 3.)"
+  },
+  "prunedCount": 0,
+  "maskedCount": 0,
+  "zone23Injected": false,
+  "prefixFingerprint": "c7b20bb68f36b585ceaa3528d275c0310d0fcdf3ba389ab49188f5cbdceca0e9"
+}

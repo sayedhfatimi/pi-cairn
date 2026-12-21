@@ -1,0 +1,82 @@
+{
+  "boundary": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "[Task boundary — previous task archived to Zone 3]"
+          }
+        ],
+        "timestamp": 1766318400000
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Old answer"
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1001
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "New question"
+          }
+        ],
+        "timestamp": 1000
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 1,
+      "syncedMessageCount": 3,
+      "lastObservedMessageCount": 3,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 1,
+    "maskedCount": 0,
+    "zone23Injected": false,
+    "prefixFingerprint": "c7b20bb68f36b585ceaa3528d275c0310d0fcdf3ba389ab49188f5cbdceca0e9"
+  },
+  "passthrough": {
+    "modified": false,
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 3,
+      "lastObservedMessageCount": 3,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    },
+    "prunedCount": 0,
+    "maskedCount": 0,
+    "zone23Injected": false,
+    "prefixFingerprint": null
+  }
+}

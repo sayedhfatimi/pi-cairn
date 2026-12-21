@@ -1,0 +1,732 @@
+{
+  "fold": {
+    "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+    "hasActiveEvents": true,
+    "exists": true,
+    "eventCount": 23,
+    "eventTypes": [
+      "1:SessionOpened",
+      "2:TaskStarted",
+      "3:PlanUpdated",
+      "4:PinCreated",
+      "5:LessonAdded",
+      "6:ProposalCreated",
+      "7:ProposalCreated",
+      "8:ProposalCreated",
+      "9:ProposalResolved",
+      "10:TurnRecorded",
+      "11:TurnRecorded",
+      "12:TurnRecorded",
+      "13:RequestPreparedTelemetry",
+      "14:PinCreated",
+      "15:TaskClosed",
+      "16:TaskStarted",
+      "17:SpanRestored",
+      "18:PolicyUpdated",
+      "19:PolicyUpdated",
+      "20:TurnRecorded",
+      "21:TurnRecorded",
+      "22:TurnRecorded",
+      "23:RequestPreparedTelemetry"
+    ],
+    "afterSeq10": 13,
+    "cursor": {
+      "activeTaskStartIndex": 4,
+      "syncedMessageCount": 8,
+      "lastObservedMessageCount": 8,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5",
+      "nudgedTaskId": "task-mxxse1ir-3-15xruip",
+      "nudgedMsgIndex": 7,
+      "nudgedMessage": "Context window management (reversible mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 5000). At the end of a self-contained phase or before starting a new phase, call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore)."
+    }
+  },
+  "snapshot": {
+    "opened": true,
+    "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+    "approvalMode": "provisional",
+    "coldCacheMode": "advisory",
+    "controllerMode": "reversible",
+    "budget": {
+      "outputReserve": 8192,
+      "lessonsCap": 1500,
+      "pinsSoftCap": 8000,
+      "minWorkingHeadroom": 16384,
+      "compactionThreshold": 5000,
+      "minReclaimTokens": 2000,
+      "maskRecencyTurns": 2,
+      "minMaskTargetTokens": 400,
+      "compactionKeepRecentTurns": 1,
+      "coldCacheThresholdTokens": 4000,
+      "zone4NudgeThreshold": 200
+    },
+    "eventCount": 23,
+    "activeTask": {
+      "taskId": "task-mxxse1ir-3-15xruip",
+      "title": "Task 2",
+      "status": "active",
+      "startedAt": 1797888495411,
+      "startedSeq": 16,
+      "turnIds": [
+        "pi-t3-m4",
+        "pi-t4-m5",
+        "pi-t5-m7"
+      ]
+    },
+    "activeTaskEstimatedTokens": 810,
+    "taskCount": 2,
+    "livingPlan": {
+      "revision": 1,
+      "content": "Build checkout: (1) validator, (2) pricing",
+      "reason": "Updated via /cairn plan",
+      "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+      "epistemicStatus": "authoritative",
+      "updatedAt": 1797888495387,
+      "updatedSeq": 3
+    },
+    "consolidatedPins": [
+      {
+        "pinId": "pin-mxxse1i4-1-08vbgk2",
+        "kind": "verbatim",
+        "status": "active",
+        "placement": "consolidated",
+        "content": "validateToken enforces aud === 'checkout-api'",
+        "epistemicStatus": "authoritative",
+        "provenance": {
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        },
+        "createdTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495388,
+        "createdSeq": 4
+      },
+      {
+        "pinId": "pin-mxxse1i9-1-0bqzq43",
+        "kind": "distilled",
+        "status": "active",
+        "placement": "consolidated",
+        "content": "Pricing uses integer cents",
+        "epistemicStatus": "authoritative",
+        "provenance": {
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+          "proposalId": "prop-mxxse1i7-1-0h5ddnc"
+        },
+        "createdTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495393,
+        "createdSeq": 9
+      },
+      {
+        "pinId": "pin-mxxse1io-1-1dme3bs",
+        "kind": "distilled",
+        "status": "active",
+        "placement": "consolidated",
+        "content": "Model finding",
+        "epistemicStatus": "authoritative",
+        "authority": "model_autonomous",
+        "provenance": {
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        },
+        "createdTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495408,
+        "createdSeq": 14
+      }
+    ],
+    "inPlacePins": [],
+    "activeLessons": [
+      {
+        "lessonId": "lesson-mxxse1i5-1-0431t3r",
+        "content": "Run bun test before closing.",
+        "tokenCount": 7,
+        "status": "active",
+        "epistemicStatus": "authoritative",
+        "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495389,
+        "createdSeq": 5
+      }
+    ],
+    "activeStubs": [
+      {
+        "stubId": "stub-mxxse1iq-2-011acyw",
+        "taskId": "task-mxxse1i3-1-009mcnc",
+        "outcome": "completed",
+        "summaryLine": "Task 1: validator fixed",
+        "archiveRefs": [
+          "cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc"
+        ],
+        "status": "active",
+        "createdAt": 1797888495410,
+        "createdSeq": 15
+      }
+    ],
+    "pendingProposals": [
+      {
+        "proposalId": "prop-mxxse1i7-3-097ptjv",
+        "kind": "lesson",
+        "status": "proposed",
+        "epistemicStatus": "derived",
+        "payload": {
+          "kind": "lesson",
+          "content": "Prefer pure functions."
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        },
+        "createdTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495391,
+        "createdSeq": 7
+      },
+      {
+        "proposalId": "prop-mxxse1i7-5-0jd437g",
+        "kind": "plan",
+        "status": "proposed",
+        "epistemicStatus": "derived",
+        "payload": {
+          "kind": "plan",
+          "content": "Plan v2",
+          "reason": "scope grew"
+        },
+        "provenance": {
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        },
+        "createdTaskId": "task-mxxse1i3-1-009mcnc",
+        "createdAt": 1797888495391,
+        "createdSeq": 8
+      }
+    ],
+    "maskBatchCount": 0,
+    "compactionCount": 0,
+    "restoredSpanCount": 1,
+    "lastRequestAt": 1797888495420,
+    "lastPrefixFingerprint": "e142c502545620ab3d3c37e4854c5a97b9857bc4d81dd38026431f88e1886d5e",
+    "lastModelId": "anthropic/claude-sonnet-5-5",
+    "cumulativeUsage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "recordedTurnCount": 6
+    }
+  },
+  "cursor": {
+    "activeTaskStartIndex": 4,
+    "syncedMessageCount": 8,
+    "lastObservedMessageCount": 8,
+    "pendingBoundaryAdvance": false,
+    "acknowledgeNextColdCache": false,
+    "lastModelId": "anthropic/claude-sonnet-5-5",
+    "nudgedTaskId": "task-mxxse1ir-3-15xruip",
+    "nudgedMsgIndex": 7,
+    "nudgedMessage": "Context window management (reversible mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 5000). At the end of a self-contained phase or before starting a new phase, call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore)."
+  },
+  "inspection": "cairn session: 01a29a81-4f12-72e2-9677-edcc2cdbba0b (events=23, mode=provisional, controller=reversible, coldCache=advisory)\nActive task: task-mxxse1ir-3-15xruip (3 archived turns, Zone 4 pruned prefix=4 Pi msgs)\nWindow & Cache: ~810 working tok (compaction threshold 5000, nudge 200) | idle 11505s / 300s TTL (COLD (closing/pruning is cache-free now))\nLiving Plan: rev 1 — Build checkout: (1) validator, (2) pricing\nPins: 3 consolidated (Zone 3), 0 in-place (Zone 4)\nLessons: 1 | Task Stubs: 1 | Pending Proposals: 2\nMask Batches: 0 | Compactions: 0 | Restored Spans: 1\nPrefix FP: e142c5025456 | Model: anthropic/claude-sonnet-5-5\nConsolidated Pins (Zone 3):\n  - pin-mxxse1i4-1-08vbgk2: validateToken enforces aud === 'checkout-api'\n  - pin-mxxse1i9-1-0bqzq43: Pricing uses integer cents\n  - pin-mxxse1io-1-1dme3bs [MODEL]: Model finding\nActive Lessons (Zone 3):\n  - lesson-mxxse1i5-1-0431t3r: Run bun test before closing.\nArchived Task Stubs:\n  - [completed] Task 1: validator fixed (cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc)\nPending Proposals (use /cairn approve <id> or /cairn reject <id>):\n  - prop-mxxse1i7-3-097ptjv (lesson): Prefer pure functions.\n  - prop-mxxse1i7-5-0jd437g (plan): Plan v2 (reason: scope grew)",
+  "statusBar": "cairn[rev]:T2 3pin 2prop 4pruned",
+  "effectiveControllerMode": "reversible",
+  "shouldCancelThresholdCompaction": true,
+  "state": {
+    "snapshotVersion": 1,
+    "schemaVersion": 1,
+    "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+    "seq": 23,
+    "anchorEventId": "ev-mxxse1j0-4-0m642o0",
+    "createdAt": 0,
+    "state": {
+      "opened": true,
+      "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+      "approvalMode": "provisional",
+      "coldCacheMode": "advisory",
+      "controllerMode": "reversible",
+      "budget": {
+        "outputReserve": 8192,
+        "lessonsCap": 1500,
+        "pinsSoftCap": 8000,
+        "minWorkingHeadroom": 16384,
+        "compactionThreshold": 5000,
+        "minReclaimTokens": 2000,
+        "maskRecencyTurns": 2,
+        "minMaskTargetTokens": 400,
+        "compactionKeepRecentTurns": 1,
+        "coldCacheThresholdTokens": 4000,
+        "zone4NudgeThreshold": 200
+      },
+      "lastSeq": 23,
+      "lastEventId": "ev-mxxse1j0-4-0m642o0",
+      "activeTaskId": "task-mxxse1ir-3-15xruip",
+      "livingPlan": {
+        "revision": 1,
+        "content": "Build checkout: (1) validator, (2) pricing",
+        "reason": "Updated via /cairn plan",
+        "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+        "epistemicStatus": "authoritative",
+        "updatedAt": 1797888495387,
+        "updatedSeq": 3
+      },
+      "planHistory": [
+        {
+          "revision": 1,
+          "content": "Build checkout: (1) validator, (2) pricing",
+          "reason": "Updated via /cairn plan",
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+          "epistemicStatus": "authoritative",
+          "updatedAt": 1797888495387,
+          "updatedSeq": 3
+        }
+      ],
+      "tasks": [
+        [
+          "task-mxxse1i3-1-009mcnc",
+          {
+            "taskId": "task-mxxse1i3-1-009mcnc",
+            "status": "completed",
+            "startedAt": 1797888495387,
+            "startedSeq": 2,
+            "turnIds": [
+              "pi-t0-m0",
+              "pi-t1-m1",
+              "pi-t2-m3"
+            ],
+            "closedAt": 1797888495410,
+            "closedSeq": 15,
+            "stubId": "stub-mxxse1iq-2-011acyw"
+          }
+        ],
+        [
+          "task-mxxse1ir-3-15xruip",
+          {
+            "taskId": "task-mxxse1ir-3-15xruip",
+            "title": "Task 2",
+            "status": "active",
+            "startedAt": 1797888495411,
+            "startedSeq": 16,
+            "turnIds": [
+              "pi-t3-m4",
+              "pi-t4-m5",
+              "pi-t5-m7"
+            ]
+          }
+        ]
+      ],
+      "taskOrder": [
+        "task-mxxse1i3-1-009mcnc",
+        "task-mxxse1ir-3-15xruip"
+      ],
+      "turns": [
+        [
+          "pi-t0-m0",
+          {
+            "taskId": "task-mxxse1i3-1-009mcnc",
+            "seq": 10,
+            "turnGroup": {
+              "kind": "user_turn",
+              "turnId": "pi-t0-m0",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Fix validator.ts"
+                }
+              ],
+              "timestamp": 1000
+            }
+          }
+        ],
+        [
+          "pi-t1-m1",
+          {
+            "taskId": "task-mxxse1i3-1-009mcnc",
+            "seq": 11,
+            "turnGroup": {
+              "kind": "tool_exchange",
+              "turnId": "pi-t1-m1",
+              "toolUses": [
+                {
+                  "kind": "tool_use",
+                  "toolCallId": "call_1",
+                  "name": "read",
+                  "input": {
+                    "path": "validator.ts"
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "kind": "tool_result",
+                  "toolCallId": "call_1",
+                  "content": "export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n"
+                }
+              ],
+              "timestamp": 1002
+            }
+          }
+        ],
+        [
+          "pi-t2-m3",
+          {
+            "taskId": "task-mxxse1i3-1-009mcnc",
+            "seq": 12,
+            "turnGroup": {
+              "kind": "assistant_turn",
+              "turnId": "pi-t2-m3",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Validator fixed."
+                }
+              ],
+              "timestamp": 1001
+            }
+          }
+        ],
+        [
+          "pi-t3-m4",
+          {
+            "taskId": "task-mxxse1ir-3-15xruip",
+            "seq": 20,
+            "turnGroup": {
+              "kind": "user_turn",
+              "turnId": "pi-t3-m4",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "Now pricing"
+                }
+              ],
+              "timestamp": 2000
+            }
+          }
+        ],
+        [
+          "pi-t4-m5",
+          {
+            "taskId": "task-mxxse1ir-3-15xruip",
+            "seq": 21,
+            "turnGroup": {
+              "kind": "tool_exchange",
+              "turnId": "pi-t4-m5",
+              "toolUses": [
+                {
+                  "kind": "tool_use",
+                  "toolCallId": "call_2",
+                  "name": "bash",
+                  "input": {
+                    "command": "bun test"
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "kind": "tool_result",
+                  "toolCallId": "call_2",
+                  "content": "pass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\n"
+                }
+              ],
+              "timestamp": 1002
+            }
+          }
+        ],
+        [
+          "pi-t5-m7",
+          {
+            "taskId": "task-mxxse1ir-3-15xruip",
+            "seq": 22,
+            "turnGroup": {
+              "kind": "user_turn",
+              "turnId": "pi-t5-m7",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "continue"
+                }
+              ],
+              "timestamp": 2003
+            }
+          }
+        ]
+      ],
+      "pins": [
+        [
+          "pin-mxxse1i4-1-08vbgk2",
+          {
+            "pinId": "pin-mxxse1i4-1-08vbgk2",
+            "kind": "verbatim",
+            "status": "active",
+            "placement": "consolidated",
+            "content": "validateToken enforces aud === 'checkout-api'",
+            "epistemicStatus": "authoritative",
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495388,
+            "createdSeq": 4
+          }
+        ],
+        [
+          "pin-mxxse1i9-1-0bqzq43",
+          {
+            "pinId": "pin-mxxse1i9-1-0bqzq43",
+            "kind": "distilled",
+            "status": "active",
+            "placement": "consolidated",
+            "content": "Pricing uses integer cents",
+            "epistemicStatus": "authoritative",
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+              "proposalId": "prop-mxxse1i7-1-0h5ddnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495393,
+            "createdSeq": 9
+          }
+        ],
+        [
+          "pin-mxxse1io-1-1dme3bs",
+          {
+            "pinId": "pin-mxxse1io-1-1dme3bs",
+            "kind": "distilled",
+            "status": "active",
+            "placement": "consolidated",
+            "content": "Model finding",
+            "epistemicStatus": "authoritative",
+            "authority": "model_autonomous",
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495408,
+            "createdSeq": 14
+          }
+        ]
+      ],
+      "lessons": [
+        [
+          "lesson-mxxse1i5-1-0431t3r",
+          {
+            "lessonId": "lesson-mxxse1i5-1-0431t3r",
+            "content": "Run bun test before closing.",
+            "tokenCount": 7,
+            "status": "active",
+            "epistemicStatus": "authoritative",
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495389,
+            "createdSeq": 5
+          }
+        ]
+      ],
+      "stubs": [
+        [
+          "stub-mxxse1iq-2-011acyw",
+          {
+            "stubId": "stub-mxxse1iq-2-011acyw",
+            "taskId": "task-mxxse1i3-1-009mcnc",
+            "outcome": "completed",
+            "summaryLine": "Task 1: validator fixed",
+            "archiveRefs": [
+              "cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc"
+            ],
+            "status": "active",
+            "createdAt": 1797888495410,
+            "createdSeq": 15
+          }
+        ]
+      ],
+      "proposals": [
+        [
+          "prop-mxxse1i7-1-0h5ddnc",
+          {
+            "proposalId": "prop-mxxse1i7-1-0h5ddnc",
+            "kind": "pin",
+            "status": "approved",
+            "epistemicStatus": "derived",
+            "payload": {
+              "kind": "pin",
+              "pinKind": "distilled",
+              "content": "Pricing uses integer cents"
+            },
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495391,
+            "createdSeq": 6,
+            "resolvedAt": 1797888495393,
+            "resolvedSeq": 9
+          }
+        ],
+        [
+          "prop-mxxse1i7-3-097ptjv",
+          {
+            "proposalId": "prop-mxxse1i7-3-097ptjv",
+            "kind": "lesson",
+            "status": "proposed",
+            "epistemicStatus": "derived",
+            "payload": {
+              "kind": "lesson",
+              "content": "Prefer pure functions."
+            },
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495391,
+            "createdSeq": 7
+          }
+        ],
+        [
+          "prop-mxxse1i7-5-0jd437g",
+          {
+            "proposalId": "prop-mxxse1i7-5-0jd437g",
+            "kind": "plan",
+            "status": "proposed",
+            "epistemicStatus": "derived",
+            "payload": {
+              "kind": "plan",
+              "content": "Plan v2",
+              "reason": "scope grew"
+            },
+            "provenance": {
+              "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+            },
+            "createdTaskId": "task-mxxse1i3-1-009mcnc",
+            "createdAt": 1797888495391,
+            "createdSeq": 8
+          }
+        ]
+      ],
+      "maskBatches": [],
+      "compactions": [],
+      "restoredSpans": [
+        {
+          "restoreId": "restore-mxxse1iu-2-0wsbcqw",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "archiveRef": "cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc",
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+          "turnIds": [
+            "pi-t0-m0",
+            "pi-t1-m1",
+            "pi-t2-m3"
+          ],
+          "content": "Fix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed.",
+          "createdAt": 1797888495413,
+          "createdSeq": 17
+        }
+      ],
+      "lastRequestAt": 1797888495420,
+      "lastPrefixFingerprint": "e142c502545620ab3d3c37e4854c5a97b9857bc4d81dd38026431f88e1886d5e",
+      "lastModelId": "anthropic/claude-sonnet-5-5"
+    }
+  },
+  "projected": {
+    "modified": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\nBuild checkout: (1) validator, (2) pricing\n\n## Consolidated Survivors (cairn)\n### Active Pins (Authoritative Decisions — do not contradict)\n- [pin-mxxse1i4-1-08vbgk2] (verbatim, authoritative) validateToken enforces aud === 'checkout-api'\n- [pin-mxxse1i9-1-0bqzq43] (distilled, authoritative) Pricing uses integer cents\n- [pin-mxxse1io-1-1dme3bs] (distilled, authoritative, MODEL) Model finding\n### Lessons Learned\n- [lesson-mxxse1i5-1-0431t3r] Run bun test before closing.\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [completed] Task 1: validator fixed (ref: cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc)\n\n</cairn_session_context>"
+          },
+          {
+            "type": "text",
+            "text": "Now pricing"
+          }
+        ],
+        "timestamp": 2000
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "call_2",
+            "name": "bash",
+            "arguments": {
+              "command": "bun test"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1002
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "call_2",
+        "toolName": "bash",
+        "content": [
+          {
+            "type": "text",
+            "text": "pass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\n"
+          }
+        ],
+        "isError": false,
+        "timestamp": 2002
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "continue"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_advisory>\nContext window management (reversible mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 5000). At the end of a self-contained phase or before starting a new phase, call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore).\n</cairn_advisory>"
+          },
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[RESTORED ARCHIVE cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc]:\nFix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed.\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 2003
+      }
+    ],
+    "cursor": {
+      "activeTaskStartIndex": 4,
+      "syncedMessageCount": 8,
+      "lastObservedMessageCount": 8,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "anthropic/claude-sonnet-5-5",
+      "nudgedTaskId": "task-mxxse1ir-3-15xruip",
+      "nudgedMsgIndex": 7,
+      "nudgedMessage": "Context window management (reversible mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 5000). At the end of a self-contained phase or before starting a new phase, call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore)."
+    },
+    "prunedCount": 4,
+    "maskedCount": 0,
+    "zone23Injected": true,
+    "prefixFingerprint": "53c7891a4e9472be2873941c50474dec67de8d749e54485833f0e9a0ebdca0e0"
+  },
+  "appendedByProjection": [
+    {
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxz8mio-1-0phpzuf",
+          "seq": 24,
+          "timestamp": 1797900000000,
+          "schemaVersion": 1,
+          "type": "RequestPreparedTelemetry",
+          "requestId": "req-mxxz8mio-2-07it1b7",
+          "modelId": "anthropic/claude-sonnet-5-5",
+          "prefixFingerprint": "53c7891a4e9472be2873941c50474dec67de8d749e54485833f0e9a0ebdca0e0"
+        }
+      }
+    }
+  ]
+}

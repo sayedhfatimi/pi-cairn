@@ -1,0 +1,995 @@
+{
+  "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+  "entries": [
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i0-2-14p90n2",
+          "seq": 1,
+          "timestamp": 1797888495383,
+          "schemaVersion": 1,
+          "type": "SessionOpened",
+          "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+          "approvalMode": "strict",
+          "coldCacheMode": "advisory",
+          "controllerMode": "autonomous",
+          "budget": {
+            "outputReserve": 8192,
+            "lessonsCap": 1500,
+            "pinsSoftCap": 8000,
+            "minWorkingHeadroom": 16384,
+            "compactionThreshold": 5000,
+            "minReclaimTokens": 2000,
+            "maskRecencyTurns": 2,
+            "minMaskTargetTokens": 400,
+            "compactionKeepRecentTurns": 1,
+            "coldCacheThresholdTokens": 4000,
+            "zone4NudgeThreshold": 200
+          }
+        }
+      },
+      "id": "df8fc730",
+      "parentId": null,
+      "timestamp": "2026-12-21T21:28:15.384Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i0-3-08788yr",
+          "seq": 2,
+          "timestamp": 1797888495383,
+          "schemaVersion": 1,
+          "type": "TaskStarted",
+          "taskId": "task-mxxse1hz-1-1w6mdc0"
+        }
+      },
+      "id": "dc47c73d",
+      "parentId": "df8fc730",
+      "timestamp": "2026-12-21T21:28:15.385Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i1-4-0ljjlee",
+          "seq": 3,
+          "timestamp": 1797888495385,
+          "schemaVersion": 1,
+          "type": "PlanUpdated",
+          "content": "Discarded plan",
+          "reason": "Updated via /cairn plan",
+          "sourceTaskId": "task-mxxse1hz-1-1w6mdc0"
+        }
+      },
+      "id": "a056512e",
+      "parentId": "dc47c73d",
+      "timestamp": "2026-12-21T21:28:15.385Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i3-2-05kjelj",
+          "seq": 4,
+          "timestamp": 1797888495387,
+          "schemaVersion": 1,
+          "type": "PinCreated",
+          "pinId": "pin-mxxse1i3-1-0rq67fm",
+          "kind": "verbatim",
+          "content": "Discarded pin",
+          "placement": "in-place",
+          "provenance": {
+            "sourceTaskId": "task-mxxse1hz-1-1w6mdc0"
+          },
+          "createdTaskId": "task-mxxse1hz-1-1w6mdc0"
+        }
+      },
+      "id": "0fef8f32",
+      "parentId": "a056512e",
+      "timestamp": "2026-12-21T21:28:15.387Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:reset",
+      "data": {
+        "resetAt": 1797888495387
+      },
+      "id": "90babd0a",
+      "parentId": "0fef8f32",
+      "timestamp": "2026-12-21T21:28:15.387Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i3-2-15w2mu8",
+          "seq": 1,
+          "timestamp": 1797888495387,
+          "schemaVersion": 1,
+          "type": "SessionOpened",
+          "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+          "approvalMode": "strict",
+          "coldCacheMode": "advisory",
+          "controllerMode": "autonomous",
+          "budget": {
+            "outputReserve": 8192,
+            "lessonsCap": 1500,
+            "pinsSoftCap": 8000,
+            "minWorkingHeadroom": 16384,
+            "compactionThreshold": 5000,
+            "minReclaimTokens": 2000,
+            "maskRecencyTurns": 2,
+            "minMaskTargetTokens": 400,
+            "compactionKeepRecentTurns": 1,
+            "coldCacheThresholdTokens": 4000,
+            "zone4NudgeThreshold": 200
+          }
+        }
+      },
+      "id": "5c405833",
+      "parentId": "90babd0a",
+      "timestamp": "2026-12-21T21:28:15.387Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i3-3-0r06xla",
+          "seq": 2,
+          "timestamp": 1797888495387,
+          "schemaVersion": 1,
+          "type": "TaskStarted",
+          "taskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "3ea3a97c",
+      "parentId": "5c405833",
+      "timestamp": "2026-12-21T21:28:15.387Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i3-4-1fma4vz",
+          "seq": 3,
+          "timestamp": 1797888495387,
+          "schemaVersion": 1,
+          "type": "PlanUpdated",
+          "content": "Build checkout: (1) validator, (2) pricing",
+          "reason": "Updated via /cairn plan",
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "cbdc5b2f",
+      "parentId": "3ea3a97c",
+      "timestamp": "2026-12-21T21:28:15.388Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i4-2-01cb2fe",
+          "seq": 4,
+          "timestamp": 1797888495388,
+          "schemaVersion": 1,
+          "type": "PinCreated",
+          "pinId": "pin-mxxse1i4-1-08vbgk2",
+          "kind": "verbatim",
+          "content": "validateToken enforces aud === 'checkout-api'",
+          "placement": "in-place",
+          "provenance": {
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+          },
+          "createdTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "1f7073be",
+      "parentId": "cbdc5b2f",
+      "timestamp": "2026-12-21T21:28:15.388Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i5-2-17sc3f6",
+          "seq": 5,
+          "timestamp": 1797888495389,
+          "schemaVersion": 1,
+          "type": "LessonAdded",
+          "lessonId": "lesson-mxxse1i5-1-0431t3r",
+          "content": "Run bun test before closing.",
+          "tokenCount": 7,
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "8d23252c",
+      "parentId": "1f7073be",
+      "timestamp": "2026-12-21T21:28:15.390Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i7-2-1udnju4",
+          "seq": 6,
+          "timestamp": 1797888495391,
+          "schemaVersion": 1,
+          "type": "ProposalCreated",
+          "proposalId": "prop-mxxse1i7-1-0h5ddnc",
+          "payload": {
+            "kind": "pin",
+            "pinKind": "distilled",
+            "content": "Pricing uses integer cents"
+          },
+          "provenance": {
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+          },
+          "createdTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "f96a1fce",
+      "parentId": "8d23252c",
+      "timestamp": "2026-12-21T21:28:15.391Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i7-4-16qsuuw",
+          "seq": 7,
+          "timestamp": 1797888495391,
+          "schemaVersion": 1,
+          "type": "ProposalCreated",
+          "proposalId": "prop-mxxse1i7-3-097ptjv",
+          "payload": {
+            "kind": "lesson",
+            "content": "Prefer pure functions."
+          },
+          "provenance": {
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+          },
+          "createdTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "5607b032",
+      "parentId": "f96a1fce",
+      "timestamp": "2026-12-21T21:28:15.391Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i7-6-0mj36qo",
+          "seq": 8,
+          "timestamp": 1797888495391,
+          "schemaVersion": 1,
+          "type": "ProposalCreated",
+          "proposalId": "prop-mxxse1i7-5-0jd437g",
+          "payload": {
+            "kind": "plan",
+            "content": "Plan v2",
+            "reason": "scope grew"
+          },
+          "provenance": {
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+          },
+          "createdTaskId": "task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "a2792cf9",
+      "parentId": "5607b032",
+      "timestamp": "2026-12-21T21:28:15.391Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1i9-2-0blp349",
+          "seq": 9,
+          "timestamp": 1797888495393,
+          "schemaVersion": 1,
+          "type": "ProposalResolved",
+          "proposalId": "prop-mxxse1i7-1-0h5ddnc",
+          "decision": "approved",
+          "appliedArtifact": {
+            "kind": "pin",
+            "pinId": "pin-mxxse1i9-1-0bqzq43",
+            "placement": "in-place"
+          }
+        }
+      },
+      "id": "a684321c",
+      "parentId": "a2792cf9",
+      "timestamp": "2026-12-21T21:28:15.393Z"
+    },
+    {
+      "type": "message",
+      "id": "bf86194c",
+      "parentId": "a684321c",
+      "timestamp": "2026-12-21T21:28:15.393Z",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Fix validator.ts"
+          }
+        ],
+        "timestamp": 1000
+      }
+    },
+    {
+      "type": "message",
+      "id": "1b122f9d",
+      "parentId": "bf86194c",
+      "timestamp": "2026-12-21T21:28:15.393Z",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "call_1",
+            "name": "read",
+            "arguments": {
+              "path": "validator.ts"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1002
+      }
+    },
+    {
+      "type": "message",
+      "id": "1769e068",
+      "parentId": "1b122f9d",
+      "timestamp": "2026-12-21T21:28:15.393Z",
+      "message": {
+        "role": "toolResult",
+        "toolCallId": "call_1",
+        "toolName": "read",
+        "content": [
+          {
+            "type": "text",
+            "text": "export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n"
+          }
+        ],
+        "isError": false,
+        "timestamp": 1003
+      }
+    },
+    {
+      "type": "message",
+      "id": "c69bab66",
+      "parentId": "1769e068",
+      "timestamp": "2026-12-21T21:28:15.393Z",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Validator fixed."
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1001
+      }
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ib-1-1oo6idt",
+          "seq": 10,
+          "timestamp": 1797888495395,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1i3-1-009mcnc",
+          "turnGroup": {
+            "kind": "user_turn",
+            "turnId": "pi-t0-m0",
+            "content": [
+              {
+                "kind": "text",
+                "text": "Fix validator.ts"
+              }
+            ],
+            "timestamp": 1000
+          }
+        }
+      },
+      "id": "824970ec",
+      "parentId": "c69bab66",
+      "timestamp": "2026-12-21T21:28:15.395Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ic-2-0ccxit8",
+          "seq": 11,
+          "timestamp": 1797888495396,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1i3-1-009mcnc",
+          "turnGroup": {
+            "kind": "tool_exchange",
+            "turnId": "pi-t1-m1",
+            "toolUses": [
+              {
+                "kind": "tool_use",
+                "toolCallId": "call_1",
+                "name": "read",
+                "input": {
+                  "path": "validator.ts"
+                }
+              }
+            ],
+            "toolResults": [
+              {
+                "kind": "tool_result",
+                "toolCallId": "call_1",
+                "content": "export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n"
+              }
+            ],
+            "timestamp": 1002
+          }
+        }
+      },
+      "id": "7ab9b478",
+      "parentId": "824970ec",
+      "timestamp": "2026-12-21T21:28:15.396Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ic-3-1tdx994",
+          "seq": 12,
+          "timestamp": 1797888495396,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1i3-1-009mcnc",
+          "turnGroup": {
+            "kind": "assistant_turn",
+            "turnId": "pi-t2-m3",
+            "content": [
+              {
+                "kind": "text",
+                "text": "Validator fixed."
+              }
+            ],
+            "timestamp": 1001
+          }
+        }
+      },
+      "id": "3d466e38",
+      "parentId": "7ab9b478",
+      "timestamp": "2026-12-21T21:28:15.397Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1im-4-1y5lb4u",
+          "seq": 13,
+          "timestamp": 1797888495406,
+          "schemaVersion": 1,
+          "type": "RequestPreparedTelemetry",
+          "requestId": "req-mxxse1im-5-1ybzbtc",
+          "modelId": "anthropic/claude-sonnet-5-5",
+          "prefixFingerprint": "c1ef633c4961e8859b49e29f8e2c4d05b31a29d566e1b8a8d04c42ad85f57401"
+        }
+      },
+      "id": "9a379927",
+      "parentId": "3d466e38",
+      "timestamp": "2026-12-21T21:28:15.406Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:cursor",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "cursor": {
+          "activeTaskStartIndex": 0,
+          "syncedMessageCount": 4,
+          "lastObservedMessageCount": 4,
+          "pendingBoundaryAdvance": false,
+          "acknowledgeNextColdCache": false,
+          "lastModelId": "anthropic/claude-sonnet-5-5"
+        }
+      },
+      "id": "dec6d2f2",
+      "parentId": "9a379927",
+      "timestamp": "2026-12-21T21:28:15.407Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1io-2-0uokia8",
+          "seq": 14,
+          "timestamp": 1797888495408,
+          "schemaVersion": 1,
+          "type": "PinCreated",
+          "pinId": "pin-mxxse1io-1-1dme3bs",
+          "kind": "distilled",
+          "content": "Model finding",
+          "placement": "in-place",
+          "provenance": {
+            "sourceTaskId": "task-mxxse1i3-1-009mcnc"
+          },
+          "createdTaskId": "task-mxxse1i3-1-009mcnc",
+          "actor": "model_autonomous"
+        }
+      },
+      "id": "3610d552",
+      "parentId": "dec6d2f2",
+      "timestamp": "2026-12-21T21:28:15.408Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1iq-1-0t0e7zs",
+          "seq": 15,
+          "timestamp": 1797888495410,
+          "schemaVersion": 1,
+          "type": "TaskClosed",
+          "taskId": "task-mxxse1i3-1-009mcnc",
+          "outcome": "completed",
+          "stubId": "stub-mxxse1iq-2-011acyw",
+          "stubLine": "Task 1: validator fixed",
+          "archiveRef": "cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc"
+        }
+      },
+      "id": "c6f34965",
+      "parentId": "3610d552",
+      "timestamp": "2026-12-21T21:28:15.411Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ir-4-0058wpa",
+          "seq": 16,
+          "timestamp": 1797888495411,
+          "schemaVersion": 1,
+          "type": "TaskStarted",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "title": "Task 2"
+        }
+      },
+      "id": "179d577f",
+      "parentId": "c6f34965",
+      "timestamp": "2026-12-21T21:28:15.411Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:cursor",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "cursor": {
+          "activeTaskStartIndex": 4,
+          "syncedMessageCount": 4,
+          "lastObservedMessageCount": 4,
+          "pendingBoundaryAdvance": false,
+          "acknowledgeNextColdCache": false,
+          "lastModelId": "anthropic/claude-sonnet-5-5"
+        }
+      },
+      "id": "dabc43be",
+      "parentId": "179d577f",
+      "timestamp": "2026-12-21T21:28:15.412Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1iu-1-0kzc88o",
+          "seq": 17,
+          "timestamp": 1797888495413,
+          "schemaVersion": 1,
+          "type": "SpanRestored",
+          "restoreId": "restore-mxxse1iu-2-0wsbcqw",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "archiveRef": "cairn://01a29a81-4f12-72e2-9677-edcc2cdbba0b/task-mxxse1i3-1-009mcnc",
+          "sourceTaskId": "task-mxxse1i3-1-009mcnc",
+          "turnIds": ["pi-t0-m0", "pi-t1-m1", "pi-t2-m3"],
+          "content": "Fix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\nexport function validateToken() {}\n\n---\nValidator fixed."
+        }
+      },
+      "id": "98791071",
+      "parentId": "dabc43be",
+      "timestamp": "2026-12-21T21:28:15.414Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1iv-1-11vidtz",
+          "seq": 18,
+          "timestamp": 1797888495415,
+          "schemaVersion": 1,
+          "type": "PolicyUpdated",
+          "approvalMode": "provisional"
+        }
+      },
+      "id": "10fea1fb",
+      "parentId": "98791071",
+      "timestamp": "2026-12-21T21:28:15.415Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ix-1-0zbdrv1",
+          "seq": 19,
+          "timestamp": 1797888495417,
+          "schemaVersion": 1,
+          "type": "PolicyUpdated",
+          "controllerMode": "reversible"
+        }
+      },
+      "id": "1134c4e5",
+      "parentId": "10fea1fb",
+      "timestamp": "2026-12-21T21:28:15.417Z"
+    },
+    {
+      "type": "message",
+      "id": "3a359a7c",
+      "parentId": "1134c4e5",
+      "timestamp": "2026-12-21T21:28:15.417Z",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Now pricing"
+          }
+        ],
+        "timestamp": 2000
+      }
+    },
+    {
+      "type": "message",
+      "id": "0bb11c3c",
+      "parentId": "3a359a7c",
+      "timestamp": "2026-12-21T21:28:15.417Z",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "call_2",
+            "name": "bash",
+            "arguments": {
+              "command": "bun test"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input": 10,
+          "output": 10,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 20,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1002
+      }
+    },
+    {
+      "type": "message",
+      "id": "53f8086b",
+      "parentId": "0bb11c3c",
+      "timestamp": "2026-12-21T21:28:15.417Z",
+      "message": {
+        "role": "toolResult",
+        "toolCallId": "call_2",
+        "toolName": "bash",
+        "content": [
+          {
+            "type": "text",
+            "text": "pass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\n"
+          }
+        ],
+        "isError": false,
+        "timestamp": 2002
+      }
+    },
+    {
+      "type": "message",
+      "id": "335fff50",
+      "parentId": "53f8086b",
+      "timestamp": "2026-12-21T21:28:15.417Z",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "continue"
+          }
+        ],
+        "timestamp": 2003
+      }
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1ix-1-0dszqid",
+          "seq": 20,
+          "timestamp": 1797888495417,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "turnGroup": {
+            "kind": "user_turn",
+            "turnId": "pi-t3-m4",
+            "content": [
+              {
+                "kind": "text",
+                "text": "Now pricing"
+              }
+            ],
+            "timestamp": 2000
+          }
+        }
+      },
+      "id": "a0feda20",
+      "parentId": "335fff50",
+      "timestamp": "2026-12-21T21:28:15.417Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1iy-2-12d0fmz",
+          "seq": 21,
+          "timestamp": 1797888495418,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "turnGroup": {
+            "kind": "tool_exchange",
+            "turnId": "pi-t4-m5",
+            "toolUses": [
+              {
+                "kind": "tool_use",
+                "toolCallId": "call_2",
+                "name": "bash",
+                "input": {
+                  "command": "bun test"
+                }
+              }
+            ],
+            "toolResults": [
+              {
+                "kind": "tool_result",
+                "toolCallId": "call_2",
+                "content": "pass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\npass\n"
+              }
+            ],
+            "timestamp": 1002
+          }
+        }
+      },
+      "id": "cb2bc4f8",
+      "parentId": "a0feda20",
+      "timestamp": "2026-12-21T21:28:15.418Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1iy-3-1mhwazd",
+          "seq": 22,
+          "timestamp": 1797888495418,
+          "schemaVersion": 1,
+          "type": "TurnRecorded",
+          "taskId": "task-mxxse1ir-3-15xruip",
+          "turnGroup": {
+            "kind": "user_turn",
+            "turnId": "pi-t5-m7",
+            "content": [
+              {
+                "kind": "text",
+                "text": "continue"
+              }
+            ],
+            "timestamp": 2003
+          }
+        }
+      },
+      "id": "a74a3ba2",
+      "parentId": "cb2bc4f8",
+      "timestamp": "2026-12-21T21:28:15.418Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "event": {
+          "eventId": "ev-mxxse1j0-4-0m642o0",
+          "seq": 23,
+          "timestamp": 1797888495420,
+          "schemaVersion": 1,
+          "type": "RequestPreparedTelemetry",
+          "requestId": "req-mxxse1j0-5-1m849g3",
+          "modelId": "anthropic/claude-sonnet-5-5",
+          "prefixFingerprint": "e142c502545620ab3d3c37e4854c5a97b9857bc4d81dd38026431f88e1886d5e"
+        }
+      },
+      "id": "e57d9b7d",
+      "parentId": "a74a3ba2",
+      "timestamp": "2026-12-21T21:28:15.420Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:cursor",
+      "data": {
+        "sessionId": "01a29a81-4f12-72e2-9677-edcc2cdbba0b",
+        "cursor": {
+          "activeTaskStartIndex": 4,
+          "syncedMessageCount": 8,
+          "lastObservedMessageCount": 8,
+          "pendingBoundaryAdvance": false,
+          "acknowledgeNextColdCache": false,
+          "lastModelId": "anthropic/claude-sonnet-5-5",
+          "nudgedTaskId": "task-mxxse1ir-3-15xruip",
+          "nudgedMsgIndex": 7,
+          "nudgedMessage": "Context window management (reversible mode): Zone 4 working context has reached the 200-token threshold (compaction threshold: 5000). At the end of a self-contained phase or before starting a new phase, call cairn_close_task with a concise stub to prune working history losslessly (archived turns remain searchable via cairn_restore)."
+        }
+      },
+      "id": "4db40cc7",
+      "parentId": "e57d9b7d",
+      "timestamp": "2026-12-21T21:28:15.420Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "other-session",
+        "event": {
+          "seq": 99,
+          "type": "PinCreated",
+          "eventId": "ev-foreign"
+        }
+      },
+      "id": "0869cc64",
+      "parentId": "4db40cc7",
+      "timestamp": "2026-12-21T21:28:15.421Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:event",
+      "data": {
+        "sessionId": "",
+        "event": {
+          "seq": 1
+        }
+      },
+      "id": "cb3eab6b",
+      "parentId": "0869cc64",
+      "timestamp": "2026-12-21T21:28:15.421Z"
+    },
+    {
+      "type": "custom",
+      "customType": "cairn:cursor",
+      "data": "not-an-object",
+      "id": "729a651f",
+      "parentId": "cb3eab6b",
+      "timestamp": "2026-12-21T21:28:15.421Z"
+    },
+    {
+      "type": "custom",
+      "customType": "not-cairn",
+      "data": {
+        "x": 1
+      },
+      "id": "fce032cb",
+      "parentId": "729a651f",
+      "timestamp": "2026-12-21T21:28:15.421Z"
+    }
+  ]
+}

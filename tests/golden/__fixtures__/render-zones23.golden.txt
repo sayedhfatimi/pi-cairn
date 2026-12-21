@@ -1,0 +1,6 @@
+{
+  "full": "<cairn_session_context>\n\n## Living Plan (rev 3)\n1. Validator\n2. Pricing\n\n## Consolidated Survivors (cairn)\n### Active Pins (Authoritative Decisions — do not contradict)\n- [pin-1] (verbatim, authoritative) aud === 'checkout-api'\n- [pin-2] (distilled, provisional, MODEL) Finding: tokens expire\n### Lessons Learned\n- [lesson-1] Run tests\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [completed] Task 1 done (ref: cairn://s/task-1)\n- [abandoned, MODEL] Task 2 dead end (ref: cairn://s/task-2, cairn://s/task-2/turn-3)\n\n</cairn_session_context>",
+  "planOnly": "<cairn_session_context>\n\n## Living Plan (rev 1)\nPlan\n\n</cairn_session_context>",
+  "emptyZone3": "",
+  "stubsOnly": "<cairn_session_context>\n\n## Consolidated Survivors (cairn)\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [completed] Only stub (ref: cairn://s/t)\n\n</cairn_session_context>"
+}

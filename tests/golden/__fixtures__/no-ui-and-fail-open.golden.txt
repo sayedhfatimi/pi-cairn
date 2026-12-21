@@ -1,0 +1,7 @@
+stdout:Living Plan updated to rev 1.
+
+stderr:cairn error: Malformed ArchiveRef (must start with "cairn://"): "not-a-ref".
+
+warn:pi-cairn: context hook failed open (system prompt unavailable)
+context:"<undefined>"
+notifications:[]

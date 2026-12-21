@@ -1,0 +1,90 @@
+{
+  "modified": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<cairn_session_context>\n\n## Living Plan (rev 1)\n1. Validator\n2. Pricing\n\n## Consolidated Survivors (cairn)\n### Active Pins (Authoritative Decisions — do not contradict)\n- [pin-5] (verbatim, authoritative) Human pin T1\n- [pin-7] (distilled, authoritative, MODEL) Model pin T1\n### Lessons Learned\n- [lesson-9] Lesson one\n### Completed / Archived Tasks (Restorable via cairn_restore)\n- [completed, MODEL] Task 1: validator fixed (ref: cairn://golden/task-1)\n\n</cairn_session_context>"
+        },
+        {
+          "type": "text",
+          "text": "Now pricing"
+        }
+      ],
+      "timestamp": 2000
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_r",
+          "name": "cairn_restore",
+          "arguments": {
+            "archiveRef": "cairn://golden/task-1"
+          }
+        }
+      ],
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "usage": {
+        "input": 10,
+        "output": 10,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 20,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1002
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "call_r",
+      "toolName": "cairn_restore",
+      "content": [
+        {
+          "type": "text",
+          "text": "Restored cairn://golden/task-1 (restoreId=restore-35):\nold"
+        }
+      ],
+      "isError": false,
+      "timestamp": 2002
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "continue"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-30, verbatim)]: Human pin T2\n[ACTIVE PIN (in-place, pin-32, distilled, MODEL)]: Model pin T2\n[RESTORED ARCHIVE cairn://golden/task-1]:\nFix validator.ts\n---\ntool_use:read:call_1:{\"path\":\"validator.ts\"}\ntool_result:call_1:export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n\n---\ntool_use:read:call_2:{\"path\":\"b.ts\"}\ntool_result:call_2:export function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\nexport function validateToken() { return check(aud); }\n\n---\nValidator fixed.\n---\nDouble-check edge cases\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\nFix validator.ts\n</cairn_working_context>"
+        }
+      ],
+      "timestamp": 2003
+    }
+  ],
+  "cursor": {
+    "activeTaskStartIndex": 7,
+    "syncedMessageCount": 11,
+    "lastObservedMessageCount": 11,
+    "pendingBoundaryAdvance": false,
+    "acknowledgeNextColdCache": false,
+    "lastModelId": "anthropic/claude-sonnet-5-5"
+  },
+  "prunedCount": 7,
+  "maskedCount": 0,
+  "zone23Injected": true,
+  "prefixFingerprint": "699c2d42af571eacb5a051550f778971b9a9119858d46c71e034c9bce8126828"
+}

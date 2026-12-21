@@ -1,0 +1,185 @@
+[
+  {
+    "raw": "<undefined>",
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": null,
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": "string",
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": [],
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {},
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "activeTaskStartIndex": 3,
+      "syncedMessageCount": 5,
+      "lastObservedMessageCount": 6,
+      "pendingBoundaryAdvance": true,
+      "acknowledgeNextColdCache": true,
+      "lastModelId": "openai/gpt-5",
+      "nudgedTaskId": "task-1",
+      "nudgedMsgIndex": 4,
+      "nudgedMessage": "nudge",
+      "extra": "dropped"
+    },
+    "cursor": {
+      "activeTaskStartIndex": 3,
+      "syncedMessageCount": 5,
+      "lastObservedMessageCount": 6,
+      "pendingBoundaryAdvance": true,
+      "acknowledgeNextColdCache": true,
+      "lastModelId": "openai/gpt-5",
+      "nudgedTaskId": "task-1",
+      "nudgedMsgIndex": 4,
+      "nudgedMessage": "nudge"
+    }
+  },
+  {
+    "raw": {
+      "activeTaskStartIndex": -1,
+      "syncedMessageCount": 2.5,
+      "lastObservedMessageCount": "7",
+      "pendingBoundaryAdvance": "true",
+      "acknowledgeNextColdCache": 1,
+      "lastModelId": 42,
+      "nudgedTaskId": "task-1",
+      "nudgedMsgIndex": 4
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "nudgedTaskId": "  ",
+      "nudgedMsgIndex": 0,
+      "nudgedMessage": "m"
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "nudgedTaskId": "t",
+      "nudgedMsgIndex": 1.5,
+      "nudgedMessage": "m"
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "nudgedTaskId": "t",
+      "nudgedMsgIndex": -1,
+      "nudgedMessage": "m"
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "nudgedTaskId": "t",
+      "nudgedMsgIndex": 0,
+      "nudgedMessage": " \n "
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  },
+  {
+    "raw": {
+      "nudgedTaskId": "t",
+      "nudgedMsgIndex": 0,
+      "nudgedMessage": "m",
+      "lastModelId": ""
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false,
+      "lastModelId": "",
+      "nudgedTaskId": "t",
+      "nudgedMsgIndex": 0,
+      "nudgedMessage": "m"
+    }
+  },
+  {
+    "raw": {
+      "activeTaskStartIndex": null,
+      "syncedMessageCount": null,
+      "lastObservedMessageCount": 0
+    },
+    "cursor": {
+      "activeTaskStartIndex": 0,
+      "syncedMessageCount": 0,
+      "lastObservedMessageCount": 0,
+      "pendingBoundaryAdvance": false,
+      "acknowledgeNextColdCache": false
+    }
+  }
+]
