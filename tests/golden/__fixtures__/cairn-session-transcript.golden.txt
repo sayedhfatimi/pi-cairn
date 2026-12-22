@@ -688,6 +688,10 @@ cairn_supersede_pin: content must not be empty.
         {
           "type": "text",
           "text": "Fix validator.ts"
+        },
+        {
+          "type": "text",
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-mxx839c0-1-077qsi2, verbatim)]: validateToken enforces aud === 'checkout-api'\n[ACTIVE PIN (in-place, pin-mxx839c0-1-1hwg0u5, distilled)]: Pricing uses integer cents\n</cairn_working_context>"
         }
       ],
       "timestamp": 1000
@@ -764,16 +768,6 @@ cairn_supersede_pin: content must not be empty.
       },
       "stopReason": "stop",
       "timestamp": 1001
-    },
-    {
-      "role": "user",
-      "content": [
-        {
-          "type": "text",
-          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-mxx839c0-1-077qsi2, verbatim)]: validateToken enforces aud === 'checkout-api'\n[ACTIVE PIN (in-place, pin-mxx839c0-1-1hwg0u5, distilled)]: Pricing uses integer cents\n</cairn_working_context>"
-        }
-      ],
-      "timestamp": 1797854400000
     }
   ]
 }
