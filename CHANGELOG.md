@@ -2,6 +2,13 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.7.3 - 2026-12-22
+
+### Fixes
+
+- Options passed in code (`createPiCairnExtension(overrides)`, `loadPiCairnOptions({ overrides })`) and `PiCairnManager` options follow the same rules as `cairn.json`: an invalid value is ignored and the config value, else the default, applies. Before, an invalid `approvalMode` passed in code was persisted, so every snapshot was rejected and each resume replayed the full log, and `autoMask: 0` turned masking off; it now falls back to the config value or the default (on).
+- Unknown keys in overrides are no longer carried.
+
 ## 0.7.2 - 2026-12-22
 
 ### Fixes
