@@ -121,7 +121,7 @@ describe("pi-cairn hardening", () => {
     expect(turns[3]?.kind).toBe("tool_exchange");
   });
 
-  test("projector: multi-tool loop never emits trailing user after toolResult and preserves Zone 4 prefix stability", async () => {
+  test("projector: multi-tool loop puts Zone 4 on the tail and keeps every earlier message byte-identical", async () => {
     const sm = SessionManager.inMemory("/tmp/pi-cairn-loop");
     const manager = new PiCairnManager({
       getSessionManager: () => sm,
@@ -148,11 +148,12 @@ describe("pi-cairn hardening", () => {
       model,
     });
     expect(step1.modified).toBe(true);
-    expect(step1.messages).toHaveLength(3);
-    expect(step1.messages?.at(-1)?.role).toBe("toolResult");
-    expect(JSON.stringify(step1.messages?.[0])).toContain(
+    expect(step1.messages).toHaveLength(4);
+    expect(step1.messages?.at(-1)?.role).toBe("user");
+    expect(JSON.stringify(step1.messages?.at(-1))).toContain(
       "Keep API responses backwards compatible",
     );
+    expect(JSON.stringify(step1.messages?.[0])).toBe(JSON.stringify(u1));
 
     const step2 = await manager.projectContext({
       messages: [u1, a1, tr1, a2, tr2],
@@ -160,11 +161,11 @@ describe("pi-cairn hardening", () => {
       model,
     });
     expect(step2.modified).toBe(true);
-    expect(step2.messages).toHaveLength(5);
-    expect(step2.messages?.at(-1)?.role).toBe("toolResult");
-    // Leading message u1 stays byte-identical across tool steps -> KV cache hit!
-    expect(JSON.stringify(step2.messages?.[0])).toBe(
-      JSON.stringify(step1.messages?.[0]),
+    expect(step2.messages).toHaveLength(6);
+    expect(step2.messages?.at(-1)?.role).toBe("user");
+    // Every message step 1 sent before its tail is byte-identical in step 2 -> KV cache hit!
+    expect(JSON.stringify(step2.messages?.slice(0, 3))).toBe(
+      JSON.stringify(step1.messages?.slice(0, 3)),
     );
   });
 

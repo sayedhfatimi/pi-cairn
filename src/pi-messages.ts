@@ -341,10 +341,14 @@ export function prependLeadingContext(
 }
 
 /**
- * Attaches Zone 4 in-place working context (mid-task Pins, manual restored spans,
- * provisional proposals, cold-cache notice) to the most recent `user` message in the active
- * task without mutating Zones 1–3, avoiding consecutive `role: "user"` messages after
- * `toolResult` turns AND keeping the Zone 4 prefix cache-warm across multi-tool loops.
+ * Attaches the Zone 4 envelope (mid-task Pins, manual restored spans, provisional
+ * proposals, cold-cache notice) to the tail of the request, as OpenCode's
+ * `withZone4Envelope` does: as the last text block of the last message when that is a
+ * `user` message, else as a new synthetic `user` message appended at the end (after a
+ * `toolResult` in a tool loop). Every earlier message is returned untouched, so an
+ * envelope that changes mid-task rewrites only the tail of the provider's prompt cache.
+ * The synthetic message exists only in the request: it is never part of Pi's branch, so
+ * branch message indices (cursor fields, nudge anchors) never count it.
  */
 export function appendTrailingContext(
   messages: readonly AgentMessage[],
@@ -352,25 +356,12 @@ export function appendTrailingContext(
   nowMs: number,
 ): AgentMessage[] {
   const next = [...messages];
-  // Prefer the most recent `user` message so tool loops ([..., U, A1, TR1, A2, TR2]) keep U
-  // byte-identical across every tool step and never emit consecutive `user` turns after `toolResult`.
-  let targetIdx = -1;
-  for (let idx = next.length - 1; idx >= 0; idx -= 1) {
-    if (next[idx]?.role === "user") {
-      targetIdx = idx;
-      break;
-    }
-  }
-  if (targetIdx >= 0) {
-    const existing = next[targetIdx] as UserMessage;
-    const updatedContent = withTextBlock(
-      existing.content,
-      { type: "text", text },
-      "end",
-    );
-    next[targetIdx] = {
-      ...existing,
-      content: updatedContent,
+  const lastIdx = next.length - 1;
+  const last = lastIdx >= 0 ? next[lastIdx] : undefined;
+  if (last !== undefined && last.role === "user") {
+    next[lastIdx] = {
+      ...last,
+      content: withTextBlock(last.content, { type: "text", text }, "end"),
     };
     return next;
   }
