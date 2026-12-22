@@ -23,6 +23,30 @@ export function sanitizeBudgetPatch(
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
+/**
+ * `defaultCacheTTLMs` rule shared by every config path: only a finite number `> 0` is
+ * accepted; anything else (0, negative, non-finite, non-number) falls back to the
+ * 5-minute default.
+ */
+export function isValidCacheTTLMs(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Returns `options` unchanged unless it carries an invalid `defaultCacheTTLMs`, which is
+ * then dropped (falling back to the next config layer, else the 5-minute default).
+ */
+export function dropInvalidCacheTTL(options: PiCairnOptions): PiCairnOptions {
+  if (
+    options.defaultCacheTTLMs === undefined ||
+    isValidCacheTTLMs(options.defaultCacheTTLMs)
+  ) {
+    return options;
+  }
+  const { defaultCacheTTLMs: _invalid, ...rest } = options;
+  return rest;
+}
+
 function readJsonFile(filePath: string): Record<string, unknown> | undefined {
   if (!existsSync(filePath)) return undefined;
   try {
@@ -66,11 +90,7 @@ function parsePartialOptions(
   ) {
     result.defaultContextWindow = raw.defaultContextWindow;
   }
-  if (
-    typeof raw.defaultCacheTTLMs === "number" &&
-    Number.isFinite(raw.defaultCacheTTLMs) &&
-    raw.defaultCacheTTLMs > 0
-  ) {
+  if (isValidCacheTTLMs(raw.defaultCacheTTLMs)) {
     result.defaultCacheTTLMs = raw.defaultCacheTTLMs;
   }
   if (typeof raw.showStatus === "boolean") {
@@ -104,7 +124,7 @@ export function loadPiCairnOptions(
 
   const globalOpts = parsePartialOptions(globalRaw);
   const projectOpts = parsePartialOptions(projectRaw);
-  const overrides = params.overrides ?? {};
+  const overrides = dropInvalidCacheTTL(params.overrides ?? {});
   const { budget: rawOverrideBudget, ...restOverrides } = overrides;
   const overrideBudget = sanitizeBudgetPatch(rawOverrideBudget);
 
