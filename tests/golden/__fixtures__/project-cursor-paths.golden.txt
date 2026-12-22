@@ -109,10 +109,6 @@
           {
             "type": "text",
             "text": "first string user"
-          },
-          {
-            "type": "text",
-            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
           }
         ],
         "timestamp": 1
@@ -148,6 +144,16 @@
         },
         "stopReason": "toolUse",
         "timestamp": 1002
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-5, verbatim)]: In-place for strings\n</cairn_working_context>"
+          }
+        ],
+        "timestamp": 1766318401000
       }
     ],
     "cursor": {
