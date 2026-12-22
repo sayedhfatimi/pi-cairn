@@ -32,21 +32,6 @@ export function isValidCacheTTLMs(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
-/**
- * Returns `options` unchanged unless it carries an invalid `defaultCacheTTLMs`, which is
- * then dropped (falling back to the next config layer, else the 5-minute default).
- */
-export function dropInvalidCacheTTL(options: PiCairnOptions): PiCairnOptions {
-  if (
-    options.defaultCacheTTLMs === undefined ||
-    isValidCacheTTLMs(options.defaultCacheTTLMs)
-  ) {
-    return options;
-  }
-  const { defaultCacheTTLMs: _invalid, ...rest } = options;
-  return rest;
-}
-
 function readJsonFile(filePath: string): Record<string, unknown> | undefined {
   if (!existsSync(filePath)) return undefined;
   try {
@@ -64,6 +49,11 @@ function readJsonFile(filePath: string): Record<string, unknown> | undefined {
   return undefined;
 }
 
+/**
+ * The per-key rules every config path shares (cairn.json layers, programmatic overrides,
+ * `PiCairnManager` options): a key is kept only when its value is valid, so a dropped
+ * key lets the next layer apply (else the default).
+ */
 function parsePartialOptions(
   raw: Record<string, unknown> | undefined,
 ): PiCairnOptions {
@@ -103,6 +93,18 @@ function parsePartialOptions(
   return result;
 }
 
+/**
+ * Checks options a caller passes in code (`createPiCairnExtension(overrides)`,
+ * `loadPiCairnOptions({ overrides })`, `PiCairnManager` options) by the same per-key
+ * rules as cairn.json, dropping every invalid value. Only own enumerable keys are read.
+ */
+export function sanitizePiCairnOptions(
+  options: PiCairnOptions | undefined,
+): PiCairnOptions {
+  if (options === null || typeof options !== "object") return {};
+  return parsePartialOptions({ ...options });
+}
+
 export interface LoadPiCairnOptionsParams {
   readonly cwd: string;
   readonly isProjectTrusted: boolean;
@@ -124,9 +126,9 @@ export function loadPiCairnOptions(
 
   const globalOpts = parsePartialOptions(globalRaw);
   const projectOpts = parsePartialOptions(projectRaw);
-  const overrides = dropInvalidCacheTTL(params.overrides ?? {});
-  const { budget: rawOverrideBudget, ...restOverrides } = overrides;
-  const overrideBudget = sanitizeBudgetPatch(rawOverrideBudget);
+  const { budget: overrideBudget, ...restOverrides } = sanitizePiCairnOptions(
+    params.overrides,
+  );
 
   const mergedBudget: Partial<BudgetConfig> = {
     ...(globalOpts.budget ?? {}),

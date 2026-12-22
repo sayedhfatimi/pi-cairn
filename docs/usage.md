@@ -250,6 +250,8 @@ Place optional configuration in `~/.pi/agent/cairn.json` (or `$PI_CODING_AGENT_D
 | `defaultCacheTTLMs`    | `300000`         | Provider prompt-cache TTL in ms (default 5 min) used for cold-cache detection. Only a finite number greater than `0` is accepted; `0`, negative, non-finite or non-numeric values are ignored, so a lower config layer's value applies, else the 5-minute default                                                                                        |
 | `budget`               | `cairn` defaults | Partial `BudgetConfig` overrides (`compactionThreshold`, `zone4NudgeThreshold` — defaults to 75% of `compactionThreshold` = `36000`, set `0` to disable — `maskRecencyTurns`, `minMaskTargetTokens`, `minReclaimTokens`, `lessonsCap`, `pinsSoftCap`, `minWorkingHeadroom`, etc.)                                                                        |
 
+Every key is checked the same way wherever it comes from: either `cairn.json` file, options passed in code to `createPiCairnExtension(overrides)` or `loadPiCairnOptions({ overrides })`, and options handed straight to `PiCairnManager`. Mode keys must be one of the values above, `autoMask` and `showStatus` must be booleans, `defaultContextWindow` and `defaultCacheTTLMs` must be finite numbers greater than `0`, and `budget` keeps only known keys with valid values. An invalid value is ignored, so the next layer applies (a code override falls back to the `cairn.json` value), else the default.
+
 ---
 
 ## Provider Notes
