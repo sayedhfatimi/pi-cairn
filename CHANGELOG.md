@@ -2,6 +2,12 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.7.2 - 2026-12-22
+
+### Fixes
+
+- `defaultCacheTTLMs` is validated on every config path: a finite number `> 0`, else the next config layer, else 5 minutes. `cairn.json` already did this; programmatic overrides (`createPiCairnExtension(overrides)`, `loadPiCairnOptions({ overrides })`) and `PiCairnManager` options now do too. Before, an override of `0` made every resumed request cold, and `-1`, `NaN`, `Infinity` or a string made core throw, so the context hook failed open on every turn and cairn silently did nothing.
+
 ## 0.7.1 - 2026-12-21
 
 ### Fixes
