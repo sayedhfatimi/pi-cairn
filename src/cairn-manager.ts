@@ -23,7 +23,7 @@ import {
   PiBranchSessionStore,
   type PiSessionManagerLike,
 } from "./branch-store.js";
-import { dropInvalidCacheTTL, sanitizeBudgetPatch } from "./config.js";
+import { sanitizeBudgetPatch, sanitizePiCairnOptions } from "./config.js";
 import {
   computeSyncEndIndex,
   convertPiMessagesToTurns,
@@ -129,7 +129,7 @@ export class PiCairnManager {
 
   constructor(params: PiCairnManagerParams) {
     this.getSessionManager = params.getSessionManager;
-    this.options = dropInvalidCacheTTL(params.options ?? {});
+    this.options = sanitizePiCairnOptions(params.options);
     this.clock = params.clock ?? defaultClock;
     this.store = new PiBranchSessionStore(
       () => this.getSessionManager(),
@@ -145,7 +145,7 @@ export class PiCairnManager {
   ): void {
     this.getSessionManager = getSessionManager;
     if (options !== undefined) {
-      this.options = dropInvalidCacheTTL(options);
+      this.options = sanitizePiCairnOptions(options);
     }
     if (model !== undefined) {
       this.activeModel = model;

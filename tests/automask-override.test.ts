@@ -12,10 +12,10 @@ import {
   userMsg,
 } from "./helpers.js";
 
-// Unsanitised `autoMask` overrides (non-booleans from JS callers) keep 0.6.0's split
-// behaviour: the idle fast path tests `autoMask !== false` (any non-false value opens a
-// session), while the projector tests truthiness (a falsy value such as 0 skips Stage-1
-// masking; a truthy one such as "no" runs it).
+// A non-boolean `autoMask` override from a JS caller (0, "no") is dropped like an invalid
+// cairn.json value, so the default (`true`) applies: the idle session opens and Stage-1
+// masking runs. Before 0.8.0 such values reached the plugin unchecked, and a falsy one
+// (0) opened the session but skipped masking.
 
 let agentDir: string;
 let prevAgentDir: string | undefined;
@@ -93,17 +93,17 @@ async function runIdleContextHook(autoMask: unknown) {
   };
 }
 
-describe("unsanitised autoMask overrides", () => {
-  test("autoMask: 0 opens the idle session but runs no Stage-1 masking (falsy)", async () => {
+describe("invalid autoMask overrides fall back to the default", () => {
+  test("autoMask: 0 is dropped: the idle session opens and Stage-1 masking runs", async () => {
     expect(await runIdleContextHook(0)).toEqual({
       wroteCairnEntries: true,
       sessionOpened: true,
-      stage1Ran: false,
-      maskedInOutput: false,
+      stage1Ran: true,
+      maskedInOutput: true,
     });
   });
 
-  test('autoMask: "no" opens the idle session and runs Stage-1 masking (truthy)', async () => {
+  test('autoMask: "no" is dropped: the idle session opens and Stage-1 masking runs', async () => {
     expect(await runIdleContextHook("no")).toEqual({
       wroteCairnEntries: true,
       sessionOpened: true,
