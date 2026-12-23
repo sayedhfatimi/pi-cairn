@@ -13,7 +13,11 @@ import {
   type TextBlock,
 } from "@sayedhfatimi/cairn/core";
 import { type PiHistoryEra, WHOLE_BRANCH_ERA } from "./branch-store.js";
-import { applyPiHistorySync, planPiHistorySync } from "./history-sync.js";
+import {
+  activeTaskRecordedSince,
+  applyPiHistorySync,
+  planPiHistorySync,
+} from "./history-sync.js";
 import {
   appendTrailingContext,
   applyStage1MasksToPiMessages,
@@ -147,6 +151,11 @@ export interface ProjectPiContextParams {
   readonly era?: PiHistoryEra | undefined;
   /** The running message converter's version (default `PI_CONVERTER_VERSION`). */
   readonly converterVersion?: number | undefined;
+  /**
+   * Seq of the last cairn event before `cursor` was written, when it was read from Pi's
+   * branch (see `PiHistoryState.cursorEventSeq`).
+   */
+  readonly cursorEventSeq?: number | undefined;
 }
 
 export interface PiProjectionResult {
@@ -185,30 +194,40 @@ export async function projectPiContext(
 ): Promise<PiProjectionResult> {
   const nowMs = params.nowMs ?? Date.now();
   const { session, messages, options } = params;
+  const history = messages;
+  const era = params.era ?? WHOLE_BRANCH_ERA;
 
-  // Advance pending boundary if /cairn close ran without branch message visibility.
+  // Advance pending boundary if /cairn close ran without branch message visibility. When
+  // a hook has recorded into the active task since the cursor was written, the advance
+  // was applied (only the cursor write that cleared it was lost): not applied again.
   let pendingBoundary: number | undefined;
-  if (params.cursor.pendingBoundaryAdvance === true) {
+  if (
+    params.cursor.pendingBoundaryAdvance === true &&
+    !(
+      params.cursorEventSeq !== undefined &&
+      activeTaskRecordedSince(session, params.cursorEventSeq)
+    )
+  ) {
     const trailingIsUser =
-      messages.length > 0 && messages[messages.length - 1]?.role === "user";
-    const boundary = trailingIsUser ? messages.length - 1 : messages.length;
-    pendingBoundary = snapToAtomicBoundary(messages, boundary);
+      history.length > 0 && history[history.length - 1]?.role === "user";
+    const boundary = trailingIsUser ? history.length - 1 : history.length;
+    pendingBoundary = snapToAtomicBoundary(history, boundary);
   }
 
   // Sync newly completed Pi turns into cairn's canonical event stream, reconciled with
   // the turns already recorded (the log is the truth, the cursor a hint).
   const plan = planPiHistorySync({
     session,
-    messages,
+    messages: history,
     cursor: params.cursor,
-    era: params.era ?? WHOLE_BRANCH_ERA,
+    era,
     cursorBoundary: pendingBoundary ?? params.cursor.activeTaskStartIndex,
     ...(pendingBoundary !== undefined ? { skipBefore: pendingBoundary } : {}),
     converterVersion: params.converterVersion,
   });
   const syncedMessageCount = await applyPiHistorySync(
     session,
-    messages,
+    history,
     plan,
     nowMs,
   );

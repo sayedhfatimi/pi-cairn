@@ -784,3 +784,152 @@ describe("history sync: a close keeps messages for the next task once (Task 4)",
     expect(await t.taskText(closedTaskId)).toContain("KEPT_PROMPT");
   });
 });
+
+/** A manager over `t`'s branch whose Pi projection fails while `fails()` is true. */
+function blindManager(t: ReturnType<typeof setup>, fails: () => boolean) {
+  return new PiCairnManager({
+    getSessionManager: () =>
+      new Proxy(t.sm, {
+        get(target, prop, receiver) {
+          if (prop === "buildSessionProjection" && fails()) {
+            return () => {
+              throw new Error("projection failed");
+            };
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      }),
+    appendEntry: (customType, data) => {
+      t.sm.appendCustomEntry(customType, data);
+    },
+  });
+}
+
+describe("history sync: review round 2", () => {
+  test("a null context_edit on a closed task's message keeps the active task in view, unrecorded again", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    const a1 = t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    t.sm.appendMessage(userMsg("Q2_ACTIVE"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    await t.hook();
+    t.sm.appendContextEdit(a1, null);
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(1);
+    expect(JSON.stringify(res.messages)).toContain("Q2_ACTIVE");
+    for (const marker of ["Q1", "A1", "Q2_ACTIVE", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+    await t.hook();
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a lost close-cursor write and a content edit on the closed task record nothing of it into the active task", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    const a1 = t.sm.appendMessage(assistantTextMsg("A1"));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    t.loseCursorWrites(true);
+    await expect(
+      t.manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "Task 1",
+        model: MODEL,
+        agentIdle: true,
+      }),
+    ).rejects.toThrow("EIO");
+    // The next hook's cursor write is lost too: the cursor still says the old boundary.
+    t.sm.appendMessage(userMsg("Q2"));
+    await expect(t.hook()).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendContextEdit(a1, {
+      content: [{ type: "text", text: "A1_EDITED" }],
+    });
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(2);
+    expect(await t.count("A1_EDITED")).toBe(0);
+    for (const marker of ["Q1", "A1", "Q2", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.taskText(closedTaskId)).toContain("A1");
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a closed task that started at a kept message keeps its boundary after a lost close-cursor write", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-kept-closed");
+    const keptId = t.sm.appendMessage(userMsg("KEPT_PROMPT"));
+    await t.hook();
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    await t.manager.onPiCompacted({
+      id: t.sm.appendCompaction("SUMMARY", keptId, 1_000),
+    });
+    t.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    t.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "T2_OUT"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("FINAL2"));
+    t.loseCursorWrites(true);
+    await expect(
+      t.manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "Task 2",
+        model: MODEL,
+        agentIdle: true,
+      }),
+    ).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(userMsg("Q3"));
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(t.branch().length - 1);
+    for (const marker of ["KEPT_PROMPT", "T2_OUT", "FINAL2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
+
+  test("a pending boundary advance and a lost hook-cursor write: the advance is not applied twice", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-pending-lost");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("G_UNSYNCED_TAIL"));
+    let projectionFails = true;
+    await blindManager(t, () => projectionFails).closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    projectionFails = false;
+    t.sm.appendMessage(userMsg("NEXT_PROMPT"));
+    t.loseCursorWrites(true);
+    await expect(t.hook()).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    expect((await t.manager.loadCursor()).pendingBoundaryAdvance).toBe(true);
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(2);
+    for (const marker of ["Q1", "NEXT_PROMPT", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.count("G_UNSYNCED_TAIL")).toBe(0);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+});
