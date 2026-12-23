@@ -2,6 +2,22 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.9.0 - 2026-12-23
+
+Review sweep, phase 2: history sync. **Now depends on `@sayedhfatimi/cairn` `^0.11.0`**, and with it brings in cairn 0.10.0's changes (see cairn's changelog). **Downgrade note:** once a session has withdrawn turns, pi-cairn 0.8.0 or earlier can't replay its log and fails open (cairn stops shaping that session).
+
+### Fixes
+
+- Every path that records Pi history (the context hook, the close, the sync before compaction) reconciles Pi's saved branch against cairn's log, so a message is recorded once however often a hook runs (RX-03). Messages another extension adds or rewrites in the hook's list are never recorded.
+- A Pi context edit that changes earlier messages withdraws the recorded turns from the point where the history diverged; an edit to a closed task's content changes nothing.
+- After a compaction, a stale cursor no longer records the wrong messages, and new messages are still recorded when Pi can't project the branch.
+- A close no longer archives the messages it keeps for the next task twice, and it goes ahead when its sync can't withdraw changed turns.
+- Sessions logged by pi-cairn 0.8.0 keep their active task on upgrade.
+
+### Changed (model-visible)
+
+- Model-written text in Zones 2–3 and in `/cairn inspect` / `cairn_inspect` (pins, stubs, a plan proposal's reason) is rendered on one line (R4-04).
+
 ## 0.8.0 - 2026-12-23
 
 Review sweep, phase 1.
