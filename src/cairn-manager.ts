@@ -312,6 +312,22 @@ export class PiCairnManager {
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),
     );
+    // Two closes in one assistant message (parallel tool calls): the first opened the active
+    // task at this message (or at the user message preserved just before it) and nothing
+    // has been synced into it since. A second close would archive the preserved user
+    // message as a near-empty task and prune it from view.
+    if (
+      params.actor === "model_autonomous" &&
+      inFlightCallIndex !== null &&
+      safePrevStart > 0 &&
+      safePrevStart >= inFlightCallIndex - 1 &&
+      safePrevStart <= inFlightCallIndex &&
+      cursor.syncedMessageCount <= safePrevStart
+    ) {
+      throw new Error(
+        "This assistant message opened the active task (a close already ran in it), so the task has nothing to close yet. Continue the task and close it once it holds work.",
+      );
+    }
     const syncEndIndex = computeSyncEndIndex(
       branchMessages,
       inFlightCallIndex,

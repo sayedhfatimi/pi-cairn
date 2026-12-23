@@ -5,7 +5,16 @@ import { getCairnArgumentCompletions } from "../src/commands.js";
 import { createPiCairnExtension } from "../src/extension.js";
 import { formatCompactionPreservation } from "../src/format.js";
 import type { PiCairnOptions } from "../src/types.js";
-import { createMockPiHost, execTool } from "./helpers.js";
+import {
+  assistantTextMsg,
+  assistantToolMsg,
+  createMockPiHost,
+  execTool,
+  toolResultMsg,
+  userMsg,
+} from "./helpers.js";
+
+const CAIRN_CLOSE = "cairn_close_task";
 
 describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", () => {
   test("autonomous default activates all 5 controller tools while explicit human mode hides them (zero Zone 1 schema overhead) and blocks execution", async () => {
@@ -1026,5 +1035,71 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     expect(JSON.stringify(dgAfterPin.messages)).not.toContain(
       "<cairn_advisory>",
     );
+  });
+
+  test("R5-05: a second model close in the assistant message that opened the active task is rejected", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-double-close" });
+    createPiCairnExtension({ controllerMode: "autonomous" })(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    await host.commands.get("cairn")?.handler("plan Two phases", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+
+    host.sm.appendMessage(userMsg("Do phase 1"));
+    host.sm.appendMessage(assistantTextMsg("Phase 1 work"));
+    host.sm.appendMessage(
+      userMsg("Close phase 1, then start phase 2: USER_INSTRUCTION", 2000),
+    );
+    await host.emit("context", { type: "context", messages: branch() });
+    // The model emits two parallel close calls in one assistant message.
+    const twoCloses = assistantToolMsg("c1", CAIRN_CLOSE, {
+      stubLine: "phase 1 done",
+    });
+    host.sm.appendMessage({
+      ...twoCloses,
+      content: [
+        ...twoCloses.content,
+        {
+          type: "toolCall",
+          id: "c2",
+          name: CAIRN_CLOSE,
+          arguments: { stubLine: "phase 1 done (again)" },
+        },
+      ],
+    });
+    await execTool(
+      host.tools,
+      CAIRN_CLOSE,
+      { stubLine: "phase 1 done" },
+      host.ctx,
+    );
+    host.sm.appendMessage(toolResultMsg("c1", CAIRN_CLOSE, "closed", 2002));
+    await expect(
+      execTool(
+        host.tools,
+        CAIRN_CLOSE,
+        { stubLine: "phase 1 done (again)" },
+        host.ctx,
+      ),
+    ).rejects.toThrow("opened the active task");
+    host.sm.appendMessage({
+      ...toolResultMsg("c2", CAIRN_CLOSE, "rejected", 2003),
+      isError: true,
+    });
+
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    const sent = JSON.stringify(res?.messages);
+    // One stub in Zone 3 (the rejected close left none), and the instruction is still sent.
+    expect(sent).toContain("] phase 1 done (ref:");
+    expect(sent).not.toContain("] phase 1 done (again) (ref:");
+    expect(sent).toContain("USER_INSTRUCTION");
   });
 });
