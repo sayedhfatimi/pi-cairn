@@ -451,19 +451,35 @@ export class PiCairnManager {
         ? branchMessages.slice(0, syncEndIndex)
         : branchMessages;
 
-    const slicePlan = planPiHistorySync({
-      session,
-      messages: syncSlice,
-      cursor,
-      era,
-      cursorBoundary: safePrevStart,
-    });
+    // The whole list is the branch plan's list: reuse it.
+    const slicePlan =
+      syncSlice === branchMessages
+        ? branchPlan
+        : planPiHistorySync({
+            session,
+            messages: syncSlice,
+            cursor,
+            era,
+            cursorBoundary: safePrevStart,
+          });
+    const seqBeforeSync = session.state.lastSeq;
     const syncedCount = await applyPiHistorySync(
       session,
       syncSlice,
       slicePlan,
       nowMs,
     );
+    // The branch plan still holds unless the sync withdrew or recorded turns.
+    const branchPlanAfterSync =
+      session.state.lastSeq === seqBeforeSync
+        ? branchPlan
+        : planPiHistorySync({
+            session,
+            messages: branchMessages,
+            cursor,
+            era,
+            cursorBoundary: safePrevStart,
+          });
 
     const knownCount = Math.max(
       branchMessages.length,
@@ -485,13 +501,7 @@ export class PiCairnManager {
     const keptTurnIds = turnsKeptForNextTask(
       session,
       branchMessages,
-      planPiHistorySync({
-        session,
-        messages: branchMessages,
-        cursor,
-        era,
-        cursorBoundary: safePrevStart,
-      }),
+      branchPlanAfterSync,
       era,
       nextStart,
     );
