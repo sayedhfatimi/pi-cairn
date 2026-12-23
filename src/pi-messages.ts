@@ -581,21 +581,21 @@ function isUserLike(message: AgentMessage | undefined): boolean {
 /**
  * Index of the message that prompted the agent's current run, when it lies at or after
  * `prevStart`, or `null`. User-like messages (`user`, `custom`, `bashExecution` in
- * context, compaction and branch summaries) arrive in blocks: a block right after a
- * `toolResult` without bash output is steering Pi delivered mid-run and is skipped.
- * Otherwise the block's first message (from `prevStart` on) is the prompt, preferring the
- * latest block with a `user` message: an extension's `custom` block counts only when no
- * such block lies in the task, since it may be a follow-up mid-run.
+ * context, compaction and branch summaries) arrive in blocks; a block right after a
+ * `toolResult` reads as steering Pi delivered mid-run. The latest non-steering block with a
+ * `user` message is the prompt (its first message from `prevStart` on); failing that, the
+ * earliest other block in the task, since an extension's `custom` block may be a mid-run
+ * follow-up.
  */
 export function findRunPromptIndex(
   messages: readonly AgentMessage[],
   prevStart: number,
 ): number | null {
-  let fallback: number | null = null;
-  // A run can also end on a tool result (a tool returning `terminate: true`), so a block
-  // after one may be a new prompt: when nothing else is found, the earliest such block in
-  // the task is kept in view rather than archived.
-  let earliestSkipped: number | null = null;
+  // Blocks that may be the prompt but are not preferred: custom- or summary-only blocks,
+  // and blocks read as steering (a run can also end on a tool result, e.g. a tool returning
+  // `terminate: true`). When no user block is found, the earliest of them is the prompt,
+  // so a misread keeps more in view rather than archiving the instruction.
+  let earliestCandidate: number | null = null;
   let i = messages.length - 1;
   while (i >= prevStart) {
     if (!isUserLike(messages[i])) {
@@ -606,25 +606,28 @@ export function findRunPromptIndex(
     while (blockStart > 0 && isUserLike(messages[blockStart - 1])) {
       blockStart -= 1;
     }
+    const block = messages.slice(blockStart, i + 1);
     // Pi holds `!cmd` output while a run streams and adds it only at a run's start or end
-    // (pi-coding-agent 1.10 `_flushPendingBashMessages`; never with a steer), so a block
-    // carrying it is never mid-run steering.
+    // (pi-coding-agent 1.10 `_flushPendingBashMessages`; never with a steer), and adds
+    // summaries only on compaction or tree navigation, so a block carrying either is never
+    // mid-run steering.
     const steering =
       messages[blockStart - 1]?.role === "toolResult" &&
-      !messages
-        .slice(blockStart, i + 1)
-        .some((m) => m.role === "bashExecution");
-    if (!steering) {
-      const start = Math.max(blockStart, prevStart);
-      const hasUser = messages
-        .slice(start, i + 1)
-        .some((m) => m.role === "user");
-      if (hasUser) return start;
-      fallback ??= start;
-    } else {
-      earliestSkipped = Math.max(blockStart, prevStart);
+      !block.some(
+        (m) =>
+          m.role === "bashExecution" ||
+          m.role === "compactionSummary" ||
+          m.role === "branchSummary",
+      );
+    const start = Math.max(blockStart, prevStart);
+    if (
+      !steering &&
+      messages.slice(start, i + 1).some((m) => m.role === "user")
+    ) {
+      return start;
     }
+    earliestCandidate = start;
     i = blockStart - 1;
   }
-  return fallback ?? earliestSkipped;
+  return earliestCandidate;
 }
