@@ -446,7 +446,11 @@ export class PiBranchSessionStore implements SessionStore {
     };
     return {
       cursor: folded.cursorPredatesCompaction
-        ? cursorAfterPiCompaction(folded.cursor, baseline ?? 0)
+        ? cursorAfterPiCompaction(
+            folded.cursor,
+            // Unknown kept count: keep the cursor's (recording adopts from it).
+            baseline ?? folded.cursor.syncedMessageCount,
+          )
         : folded.cursor,
       era,
       cursorEventSeq: folded.cursorEventSeq,
