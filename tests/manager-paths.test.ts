@@ -1758,6 +1758,74 @@ describe("mid-run close with an observed run start", () => {
     });
   }
 
+  // After a compaction the task starts at its summary, so the branch cannot tell whether a
+  // run with no fresh prompt opened the task: such a close is refused, as before.
+  for (const kind of ["custom", "terminate"] as const) {
+    test(`a ${kind === "custom" ? "custom-triggered run" : "run after a `terminate: true` result"} following an idle close and a \`/compact\` that kept the closed run is refused`, async () => {
+      const { host, cairn, context, startRun, settleRun } = await startHost(
+        `/tmp/pi-cairn-runstart-compact-kept-${kind}`,
+      );
+      await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+      const keptId = host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+      await context();
+      if (kind === "custom") {
+        host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+      } else {
+        host.sm.appendMessage(
+          assistantToolMsg("t0", "deploy", {}, { timestamp: 1001 }),
+        );
+        host.sm.appendMessage(
+          toolResultMsg("t0", "deploy", "DEPLOY_OUTPUT", 1002),
+        );
+      }
+      await settleRun();
+      expect(await cairn("close Deployed")).toMatchObject({ type: "info" });
+      await host.emit("session_before_compact", {
+        type: "session_before_compact",
+        reason: "manual",
+      });
+      host.sm.appendCompaction("SUMMARY_TEXT", keptId, 1_000);
+      await host.emit("session_compact", {
+        type: "session_compact",
+        fromExtension: false,
+        reason: "manual",
+        willRetry: false,
+      });
+      if (kind === "custom") {
+        const trigger = {
+          role: "custom",
+          customType: "x",
+          content: "CUSTOM_TRIGGER run the linter",
+          display: true,
+          timestamp: 3000,
+        } as AgentMessage;
+        await startRun({ messageType: "custom", message: trigger });
+        host.sm.appendCustomMessageEntry(
+          "x",
+          "CUSTOM_TRIGGER run the linter",
+          true,
+        );
+      } else {
+        await startRun({ messageType: "user", prompt: "NEXT_PROMPT" });
+        host.sm.appendMessage(userMsg("NEXT_PROMPT check the logs", 3000));
+      }
+      await context();
+      host.sm.appendMessage(
+        assistantToolMsg("t1", "read", { path: "a" }, { timestamp: 3001 }),
+      );
+      expect(await cairn("close too early")).toEqual({
+        msg: REFUSAL,
+        type: "error",
+      });
+      host.sm.appendMessage(toolResultMsg("t1", "read", "A_CONTENTS", 3002));
+      const sent = await context();
+      await settleRun();
+      expect(sent).toContain("SUMMARY_TEXT");
+      expect(sent).toContain("FIRST_PROMPT");
+      expect(sent).not.toContain("] too early (ref:");
+    });
+  }
+
   test("without an observed run start the branch is read as before", async () => {
     // Unobserved (e.g. the extension loaded mid-run): the terminate case is still refused.
     const { host, cairn, context, startRun, settleRun } = await startHost(
