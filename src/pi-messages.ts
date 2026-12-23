@@ -565,19 +565,24 @@ export function computeSyncEndIndex(
 
 /** A message that reaches the model as a user turn (`convertPiMessagesToTurns`). */
 function isUserLike(message: AgentMessage | undefined): boolean {
-  return message?.role === "user" || message?.role === "custom";
+  if (message === undefined) return false;
+  if (message.role === "bashExecution") return !message.excludeFromContext;
+  return message.role === "user" || message.role === "custom";
 }
 
 /**
  * Index of the message that prompted the agent's current run, when it lies at or after
- * `prevStart`, or `null`. User-like messages (`user`, `custom`) arrive in blocks: a block
- * right after a `toolResult` is steering Pi delivered mid-run and is skipped; otherwise the
- * block's first message (from `prevStart` on) is the prompt.
+ * `prevStart`, or `null`. User-like messages (`user`, `custom`, `bashExecution` in context)
+ * arrive in blocks: a block right after a `toolResult` is steering Pi delivered mid-run and
+ * is skipped. Otherwise the block's first message (from `prevStart` on) is the prompt,
+ * preferring the latest block with a `user` message: an extension's `custom` block counts
+ * only when no such block lies in the task, since it may be a follow-up mid-run.
  */
 export function findRunPromptIndex(
   messages: readonly AgentMessage[],
   prevStart: number,
 ): number | null {
+  let fallback: number | null = null;
   let i = messages.length - 1;
   while (i >= prevStart) {
     if (!isUserLike(messages[i])) {
@@ -589,9 +594,14 @@ export function findRunPromptIndex(
       blockStart -= 1;
     }
     if (messages[blockStart - 1]?.role !== "toolResult") {
-      return Math.max(blockStart, prevStart);
+      const start = Math.max(blockStart, prevStart);
+      const hasUser = messages
+        .slice(start, i + 1)
+        .some((m) => m.role === "user");
+      if (hasUser) return start;
+      fallback ??= start;
     }
     i = blockStart - 1;
   }
-  return null;
+  return fallback;
 }

@@ -499,13 +499,21 @@ describe("PiCairnManager paths", () => {
       }) as AgentMessage;
     // A note injected after the prompt belongs to the prompt's block.
     expect(findRunPromptIndex([...run.slice(0, 3), custom("note")], 0)).toBe(2);
-    // A custom message can start a run, and can be part of a steering block.
+    // A custom message can start a run: it counts when no user block lies in the task,
+    // else the latest user block wins (more stays in view, nothing is dropped).
+    expect(
+      findRunPromptIndex(
+        [...run.slice(0, 2), custom("RUN"), run[3] as AgentMessage],
+        2,
+      ),
+    ).toBe(2);
     expect(
       findRunPromptIndex(
         [...run.slice(0, 2), custom("RUN"), run[3] as AgentMessage],
         0,
       ),
-    ).toBe(2);
+    ).toBe(0);
+    // A custom message inside a steering block is steering too.
     expect(
       findRunPromptIndex(
         [
@@ -513,6 +521,39 @@ describe("PiCairnManager paths", () => {
           custom("steer"),
           userMsg("steer 2"),
           run[6] as AgentMessage,
+        ],
+        0,
+      ),
+    ).toBe(2);
+    // An extension's follow-up after an assistant reply does not replace the user prompt.
+    expect(
+      findRunPromptIndex(
+        [
+          ...run.slice(0, 5),
+          assistantTextMsg("partial answer"),
+          custom("reminder"),
+          run[6] as AgentMessage,
+        ],
+        0,
+      ),
+    ).toBe(2);
+    // Bash output the user ran just before the prompt stays with it.
+    const bash = {
+      role: "bashExecution",
+      command: "bun test",
+      output: "3 failing",
+      exitCode: 1,
+      cancelled: false,
+      truncated: false,
+      timestamp: 1,
+    } as AgentMessage;
+    expect(
+      findRunPromptIndex(
+        [
+          ...run.slice(0, 2),
+          bash,
+          userMsg("fix those"),
+          run[3] as AgentMessage,
         ],
         0,
       ),
