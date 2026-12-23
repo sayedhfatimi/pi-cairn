@@ -558,6 +558,19 @@ describe("PiCairnManager paths", () => {
         0,
       ),
     ).toBe(2);
+    // ...also after a run that ended on a tool result (aborted mid-tool).
+    expect(
+      findRunPromptIndex(
+        [
+          run[3] as AgentMessage,
+          run[4] as AgentMessage,
+          bash,
+          userMsg("fix those"),
+          run[6] as AgentMessage,
+        ],
+        0,
+      ),
+    ).toBe(2);
   });
 
   test("R5-03: a command close mid-run keeps the prompt that opened the task, pruning nothing", async () => {

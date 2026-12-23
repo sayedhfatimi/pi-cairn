@@ -573,8 +573,8 @@ function isUserLike(message: AgentMessage | undefined): boolean {
 /**
  * Index of the message that prompted the agent's current run, when it lies at or after
  * `prevStart`, or `null`. User-like messages (`user`, `custom`, `bashExecution` in context)
- * arrive in blocks: a block right after a `toolResult` is steering Pi delivered mid-run and
- * is skipped. Otherwise the block's first message (from `prevStart` on) is the prompt,
+ * arrive in blocks: a block right after a `toolResult` without bash output is steering Pi
+ * delivered mid-run and is skipped. Otherwise the block's first message (from `prevStart` on) is the prompt,
  * preferring the latest block with a `user` message: an extension's `custom` block counts
  * only when no such block lies in the task, since it may be a follow-up mid-run.
  */
@@ -593,7 +593,13 @@ export function findRunPromptIndex(
     while (blockStart > 0 && isUserLike(messages[blockStart - 1])) {
       blockStart -= 1;
     }
-    if (messages[blockStart - 1]?.role !== "toolResult") {
+    // Pi holds `!cmd` output until the next prompt, so a block carrying it is never steering.
+    const steering =
+      messages[blockStart - 1]?.role === "toolResult" &&
+      !messages
+        .slice(blockStart, i + 1)
+        .some((m) => m.role === "bashExecution");
+    if (!steering) {
       const start = Math.max(blockStart, prevStart);
       const hasUser = messages
         .slice(start, i + 1)
