@@ -329,9 +329,9 @@ export function getCairnArgumentCompletions(
 /** Host state for `executeCairnCommand`. */
 export interface ExecuteCairnCommandOptions {
   /**
-   * Whether Pi's agent is idle (`ctx.isIdle()`). Pi runs commands at once, even mid-run;
-   * when idle, a close looks for no in-flight tool call. Unknown (`undefined`) is treated
-   * as possibly running.
+   * Whether Pi's agent is idle (`ctx.isIdle()`). Pi runs commands at once, even mid-run:
+   * `true` makes a close look for no in-flight tool call; `false` makes it keep the current
+   * run's prompt in view. Omitted: only an unpaired tool call at the tail counts as in flight.
    */
   readonly agentIdle?: boolean | undefined;
 }
