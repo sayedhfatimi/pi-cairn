@@ -8,6 +8,7 @@ import {
   type RequestProjection,
   type SessionInspection,
   type TaskStub,
+  toSingleLine,
 } from "@sayedhfatimi/cairn/core";
 
 /** The authority tag model-authored entries carry (`, MODEL` in Zones 2–4). */
@@ -16,6 +17,18 @@ export function modelTag(
   tag = ", MODEL",
 ): string {
   return authority === "model_autonomous" ? tag : "";
+}
+
+/**
+ * Pin content as rendered (core's rule, R4-04): model-authored content on one line, so a
+ * newline in it cannot forge another line such as a human-authority pin; human content as
+ * written.
+ */
+export function renderedPinContent(
+  content: string,
+  authority: EpistemicAuthority | undefined,
+): string {
+  return authority === "model_autonomous" ? toSingleLine(content) : content;
 }
 
 type Zone3Pin = Pick<
@@ -57,7 +70,7 @@ function renderSessionContext(
         "### Active Pins (Authoritative Decisions — do not contradict)",
         ...zone3.pins.map(
           (pin) =>
-            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${modelTag(pin.authority)}) ${pin.content}`,
+            `- [${pin.pinId}] (${pin.kind}, ${pin.epistemicStatus}${modelTag(pin.authority)}) ${renderedPinContent(pin.content, pin.authority)}`,
         ),
       );
     }
@@ -74,7 +87,7 @@ function renderSessionContext(
         "### Completed / Archived Tasks (Restorable via cairn_restore)",
         ...zone3.stubs.map(
           (stub) =>
-            `- [${stub.outcome}${modelTag(stub.authority)}] ${stub.summaryLine} (ref: ${stub.archiveRefs.join(", ")})`,
+            `- [${stub.outcome}${modelTag(stub.authority)}] ${toSingleLine(stub.summaryLine)} (ref: ${stub.archiveRefs.join(", ")})`,
         ),
       );
     }
@@ -123,7 +136,7 @@ function inPlacePinLine(
   authority: EpistemicAuthority | undefined,
   content: string,
 ): string {
-  return `[ACTIVE PIN (in-place, ${pinId}, ${kind}${modelTag(authority)})]: ${content}`;
+  return `[ACTIVE PIN (in-place, ${pinId}, ${kind}${modelTag(authority)})]: ${renderedPinContent(content, authority)}`;
 }
 
 function restoredArchiveLines(archiveRef: string, content: string): string[] {
@@ -136,7 +149,8 @@ function provisionalLine(
   kind: string,
   content: string,
 ): string {
-  return `${marker} (${proposalId}, ${kind}): ${content}`;
+  // Proposals are model-written: always on one line.
+  return `${marker} (${proposalId}, ${kind}): ${toSingleLine(content)}`;
 }
 
 /**
