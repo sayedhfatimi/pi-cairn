@@ -634,7 +634,7 @@ export function computeSyncEndIndex(
  * A message that reaches the model as a user turn: those `convertPiMessagesToTurns`
  * records, plus Pi's compaction and branch summaries (which can hold a compacted prompt).
  */
-export function isUserLike(message: AgentMessage | undefined): boolean {
+function isUserLike(message: AgentMessage | undefined): boolean {
   if (message === undefined) return false;
   if (message.role === "bashExecution") return !message.excludeFromContext;
   return (
@@ -642,6 +642,20 @@ export function isUserLike(message: AgentMessage | undefined): boolean {
     message.role === "custom" ||
     message.role === "compactionSummary" ||
     message.role === "branchSummary"
+  );
+}
+
+/**
+ * A message Pi can add while idle just before a run's prompt, which belongs with it: `!cmd`
+ * output (`!!cmd` output too, which the model never sees), a custom message sent without
+ * `triggerTurn`, and a branch summary from tree navigation. Not a user message (a prompt of
+ * its own) or a compaction summary (the compacted history before it).
+ */
+export function isRunPreface(message: AgentMessage | undefined): boolean {
+  return (
+    message?.role === "bashExecution" ||
+    message?.role === "custom" ||
+    message?.role === "branchSummary"
   );
 }
 
