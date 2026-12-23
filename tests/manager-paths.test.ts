@@ -9,12 +9,14 @@ import {
 } from "@sayedhfatimi/cairn/core";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
+  createPiCairnExtension,
   PiCairnManager,
   type PiSessionCursor,
 } from "../src/index.js";
 import {
   assistantTextMsg,
   assistantToolMsg,
+  createMockPiHost,
   toolResultMsg,
   userMsg,
 } from "./helpers.js";
@@ -213,5 +215,86 @@ describe("PiCairnManager paths", () => {
     const archived = after.readArchive(result.archiveRef);
     expect(archived.content).toContain("archived prompt");
     expect(archived.content).toContain("archived reply");
+  });
+
+  test("R5-03: a /cairn close typed during a running tool call keeps the instruction, the call and its result", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-inflight" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+
+    host.sm.appendMessage(userMsg("Earlier work"));
+    host.sm.appendMessage(assistantTextMsg("Earlier answer"));
+    host.sm.appendMessage(userMsg("Read the config file", 2000));
+    await host.emit("context", { type: "context", messages: branch() });
+    host.sm.appendMessage(
+      assistantToolMsg(
+        "tc_cfg",
+        "read",
+        { path: "config.json" },
+        {
+          timestamp: 2001,
+        },
+      ),
+    );
+    // Pi runs extension commands at once, even while the tool call executes.
+    host.setIdle(false);
+    await cairnCmd?.handler("close Earlier work done", host.ctx);
+    host.setIdle(true);
+    host.sm.appendMessage(
+      toolResultMsg("tc_cfg", "read", "CONFIG_FILE_CONTENTS", 2002),
+    );
+
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("Read the config file");
+    expect(sent).toContain('"id":"tc_cfg"');
+    expect(sent).toContain("CONFIG_FILE_CONTENTS");
+    expect(sent).not.toContain("Earlier answer");
+  });
+
+  test("an idle human close after an aborted tool-call message prunes the whole closed task", async () => {
+    const { sm, manager } = setup();
+    sm.appendMessage(userMsg("Run it"));
+    sm.appendMessage(
+      assistantToolMsg(
+        "tc_abort",
+        "bash",
+        { cmd: "sleep" },
+        {
+          stopReason: "aborted",
+        },
+      ),
+    );
+    const closed = await manager.closeAndAdvanceTask({
+      outcome: "abandoned",
+      stubLine: "aborted run",
+      model: MODEL,
+    });
+    expect(closed.prunedMessageCount).toBe(2);
+  });
+
+  test("an idle human close prunes an unpaired tool call a crash left at the tail", async () => {
+    const { sm, manager } = setup();
+    sm.appendMessage(userMsg("Run it"));
+    sm.appendMessage(assistantToolMsg("tc_orphan", "bash", { cmd: "sleep" }));
+    const closed = await manager.closeAndAdvanceTask({
+      outcome: "abandoned",
+      stubLine: "crashed run",
+      model: MODEL,
+      agentIdle: true,
+    });
+    expect(closed.prunedMessageCount).toBe(2);
   });
 });

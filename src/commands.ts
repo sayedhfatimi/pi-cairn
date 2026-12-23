@@ -21,6 +21,8 @@ interface SubcommandContext {
   /** The trimmed text after the subcommand. */
   readonly rest: string;
   readonly model: PiModelInfo | undefined;
+  /** `true` when Pi reported the agent idle (nothing can be in flight); see `ExecuteCairnCommandOptions`. */
+  readonly agentIdle: boolean | undefined;
 }
 
 type SubcommandHandler = (cmd: SubcommandContext) => Promise<string>;
@@ -51,6 +53,7 @@ async function closeOrAbandon({
   sub,
   rest,
   model,
+  agentIdle,
 }: SubcommandContext): Promise<string> {
   if (rest.length === 0) {
     return `Usage: /cairn ${sub} <one-line task stub summary>`;
@@ -60,6 +63,7 @@ async function closeOrAbandon({
     outcome,
     stubLine: rest,
     model,
+    ...(agentIdle !== undefined ? { agentIdle } : {}),
   });
   const pendingWarning =
     closed.pendingProposalCount > 0
@@ -322,20 +326,32 @@ export function getCairnArgumentCompletions(
   }));
 }
 
+/** Host state for `executeCairnCommand`. */
+export interface ExecuteCairnCommandOptions {
+  /**
+   * Whether Pi's agent is idle (`ctx.isIdle()`). Pi runs commands at once, even mid-run;
+   * when idle, a close looks for no in-flight tool call. Unknown (`undefined`) is treated
+   * as possibly running.
+   */
+  readonly agentIdle?: boolean | undefined;
+}
+
 export async function executeCairnCommand(
   manager: PiCairnManager,
   rawArgs: string,
   model?: PiModelInfo,
+  options: ExecuteCairnCommandOptions = {},
 ): Promise<string> {
   return manager.runExclusive(() =>
-    executeCairnCommandInner(manager, rawArgs, model),
+    executeCairnCommandInner(manager, rawArgs, model, options.agentIdle),
   );
 }
 
 async function executeCairnCommandInner(
   manager: PiCairnManager,
   rawArgs: string,
-  model?: PiModelInfo,
+  model: PiModelInfo | undefined,
+  agentIdle: boolean | undefined,
 ): Promise<string> {
   const trimmed = rawArgs.trim();
   if (trimmed.length === 0) {
@@ -350,5 +366,5 @@ async function executeCairnCommandInner(
   if (handler === undefined) {
     return `Unknown /cairn subcommand "${sub}".\n\n${HELP_TEXT}`;
   }
-  return handler({ manager, sub, rest, model });
+  return handler({ manager, sub, rest, model, agentIdle });
 }

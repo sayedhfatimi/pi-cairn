@@ -508,11 +508,12 @@ export function attachAnchoredNudgeToPiMessage(
 }
 
 /**
- * Index of an in-flight assistant tool-call message at the tail (a model-invoked close runs
- * mid-turn before its toolResult is appended), or `null`. When Pi executes several tool
+ * Index of an in-flight assistant tool-call message at the tail (a close runs mid-turn
+ * before the call's toolResult is appended), or `null`. When Pi executes several tool
  * calls of one assistant message sequentially, earlier calls' toolResults may already sit
  * after it, so this walks back past trailing toolResult messages before looking for an
- * unpaired toolCall.
+ * unpaired toolCall. An aborted or errored assistant message is never executed, so its
+ * unpaired calls are not in flight.
  */
 export function findInFlightToolCallIndex(
   messages: readonly AgentMessage[],
@@ -526,7 +527,12 @@ export function findInFlightToolCallIndex(
     tailIdx -= 1;
   }
   const tailMsg = tailIdx >= 0 ? messages[tailIdx] : undefined;
-  if (tailMsg !== undefined && tailMsg.role === "assistant") {
+  if (
+    tailMsg !== undefined &&
+    tailMsg.role === "assistant" &&
+    tailMsg.stopReason !== "aborted" &&
+    tailMsg.stopReason !== "error"
+  ) {
     const hasUnpairedCall = tailMsg.content.some(
       (b) => b.type === "toolCall" && !trailingResultIds.has(b.id),
     );

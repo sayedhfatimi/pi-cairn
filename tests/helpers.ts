@@ -49,6 +49,7 @@ export function createMockPiHost(options: MockPiHostOptions = {}) {
   const hasActiveToolsApi = options.activeTools !== undefined;
   let activeTools = [...(options.activeTools ?? [])];
   let setActiveToolsCalls = 0;
+  let idle = true;
 
   const piBase = {
     on(event: string, handler: EventHandler) {
@@ -107,6 +108,7 @@ export function createMockPiHost(options: MockPiHostOptions = {}) {
     },
     isProjectTrusted: () => false,
     getSystemPrompt: () => "Pi system prompt",
+    isIdle: () => idle,
     ui: {
       notify(msg: string, type?: string) {
         notifications.push(type === undefined ? { msg } : { msg, type });
@@ -137,6 +139,10 @@ export function createMockPiHost(options: MockPiHostOptions = {}) {
     emit,
     getActiveTools: () => [...activeTools],
     getSetActiveToolsCalls: () => setActiveToolsCalls,
+    /** `ctx.isIdle()` (default true: no agent run in progress). */
+    setIdle: (next: boolean) => {
+      idle = next;
+    },
   };
 }
 

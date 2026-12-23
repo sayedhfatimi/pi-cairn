@@ -91,6 +91,11 @@ export interface CloseAndAdvanceTaskParams {
   readonly actor?: EpistemicAuthority;
   readonly model?: PiModelInfo | undefined;
   readonly nowMs?: number;
+  /**
+   * `true` when the host reported the agent idle, so no tool call can be in flight (an
+   * unpaired call at the tail was left by a crash). A model close never sets it.
+   */
+  readonly agentIdle?: boolean | undefined;
 }
 
 export interface CloseAndAdvanceTaskResult {
@@ -295,11 +300,14 @@ export class PiCairnManager {
     // so we MUST apply the exact same filter here to keep cursor indices aligned.
     const branchMessages = this.readBranchMessages() ?? [];
 
-    // Only a model-invoked close can run mid-turn, before its own toolResult exists.
+    // A close can run mid-turn: a model close before its own toolResult exists, and a
+    // `/cairn close|abandon` command (Pi runs commands at once, even while a tool call
+    // executes). Either way the in-flight call, its prompting user message and its results
+    // belong to the next task. Nothing is in flight while the agent is idle.
     const inFlightCallIndex =
-      params.actor === "model_autonomous"
-        ? findInFlightToolCallIndex(branchMessages)
-        : null;
+      params.agentIdle === true
+        ? null
+        : findInFlightToolCallIndex(branchMessages);
     const safePrevStart = snapToAtomicBoundary(
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),

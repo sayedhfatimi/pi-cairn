@@ -206,6 +206,10 @@ export function createPiCairnExtension(
             manager,
             args,
             toModelInfo(ctx),
+            {
+              agentIdle:
+                typeof ctx.isIdle === "function" ? ctx.isIdle() : undefined,
+            },
           );
           await syncControllerTools(ctx);
           await refreshStatus(ctx);

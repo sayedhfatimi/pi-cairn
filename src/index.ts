@@ -14,6 +14,7 @@ export {
   type ProjectContextParams,
 } from "./cairn-manager.js";
 export {
+  type ExecuteCairnCommandOptions,
   executeCairnCommand,
   getCairnArgumentCompletions,
 } from "./commands.js";
