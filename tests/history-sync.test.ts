@@ -1192,6 +1192,99 @@ describe("history sync: review round 3", () => {
 });
 
 describe("history sync: review round 4", () => {
+  test("a v0.8.0 log with the kept prompt in both tasks withdraws nothing and keeps masks", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-v080");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("KEPT_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    // v0.8.0 withdrew nothing: the kept prompt stays in the closed task...
+    const noWithdraw = spyOn(
+      ContextSession.prototype,
+      "withdrawTurns",
+    ).mockImplementation(async () => {});
+    restores.push(() => noWithdraw.mockRestore());
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    noWithdraw.mockRestore();
+    // ...and v0.8.0's next hooks recorded it again, with the run, into the next task.
+    t.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "closed"));
+    t.sm.appendMessage(assistantToolMsg("r1", "read", { path: "big.ts" }));
+    t.sm.appendMessage(toolResultMsg("r1", "read", "BIG_OUTPUT ".repeat(800)));
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    t.sm.appendMessage(assistantTextMsg("A3"));
+    t.sm.appendMessage(userMsg("Q4"));
+    const session = await t.session();
+    const v080 = convertPiMessagesToTurns(
+      t.branch(),
+      2,
+      1_000,
+      session.state.turns.size,
+    );
+    await recordPiTurns(session, v080.turns);
+    await t.manager.saveCursor({
+      ...(await t.manager.loadCursor()),
+      syncedMessageCount: t.branch().length,
+    });
+    await session.updateBudget({
+      maskRecencyTurns: 1,
+      minMaskTargetTokens: 10,
+      minReclaimTokens: 10,
+    });
+    await session.compactWorkingMaterial({ runStage1: true, runStage2: false });
+    const masked = (await t.session()).state.maskBatches.length;
+    expect(masked).toBeGreaterThan(0);
+    expect(await t.count("KEPT_PROMPT")).toBe(2);
+
+    await t.hook();
+    expect(await t.withdrawnCount()).toBe(0);
+    const after = await t.session();
+    expect(after.state.maskBatches.length).toBe(masked);
+    expect(after.inspect().maskBatchCount).toBeGreaterThan(0);
+    expect(await t.count("BIG_OUTPUT")).toBe(1);
+    expect(await t.count("Q4")).toBe(1);
+  });
+
+  test("a blind close, then a prompt that makes no turn: the closed task's tail never enters the next task", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-r4-image");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("G_UNSYNCED_TAIL"));
+    let projectionFails = true;
+    await blindManager(t, () => projectionFails).closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    projectionFails = false;
+    t.sm.appendMessage({
+      role: "user",
+      content: [{ type: "image", data: "AAAA", mimeType: "image/png" }],
+      timestamp: 2000,
+    });
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A3"));
+    t.sm.appendMessage(userMsg("Q4"));
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(2);
+    expect(await t.count("G_UNSYNCED_TAIL")).toBe(0);
+    for (const marker of ["Q1", "A2", "Q3", "A3", "Q4"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
   test("closed tasks around an unsynced tail: a task with no turns yet records from its boundary", async () => {
     const t = await start("/tmp/pi-cairn-history-sync-r4-gap");
     t.sm.appendMessage(userMsg("Q1"));

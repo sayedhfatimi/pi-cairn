@@ -366,7 +366,12 @@ export function planPiHistorySync(
   const pendingUnapplied =
     params.cursor.pendingBoundaryAdvance === true &&
     params.skipBefore === undefined;
-  const limit = pendingUnapplied ? length : bound;
+  // A boundary on a message that makes no turn (an image-only prompt, an excluded bash
+  // run) extends to the first turn at or after it.
+  const firstTurnAtBound =
+    candidates[firstAtOrAfter(candidates, searchFrom, bound)]?.msgIndex ??
+    bound;
+  const limit = pendingUnapplied ? length : Math.max(bound, firstTurnAtBound);
 
   // The active task's live turns, located as a run by content: the latest occurrence
   // that starts at or before the limit (repeated short prompts do not mislead it).
@@ -388,9 +393,15 @@ export function planPiHistorySync(
   } else {
     boundary = bound;
     if (activeRecorded.length > 0) {
-      // Not located: the active task's own messages changed (a revert), compared from
-      // just after the closed tasks' turns.
-      activeFrom = located >= 0 ? located : closedCount;
+      // A log written before this sync (v0.8.0) recorded a close's kept prompt into both
+      // tasks: the active run then starts inside the closed tasks' turns. Compared there,
+      // nothing is withdrawn.
+      const overlapping =
+        located >= 0 ? -1 : locateRun(candidates, 0, activeRecorded, limit);
+      // Not located at all: the active task's own messages changed (a revert), compared
+      // from just after the closed tasks' turns.
+      activeFrom =
+        located >= 0 ? located : overlapping >= 0 ? overlapping : closedCount;
       if (located >= 0 && pendingUnapplied) {
         boundary = Math.max(
           boundary,
