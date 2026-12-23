@@ -344,7 +344,7 @@ export class PiCairnManager {
     // run again on every close. Refused until the run finishes; nothing changes.
     if (runPromptIndex !== null && runPromptIndex <= safePrevStart) {
       throw new Error(
-        "This run started the current task; close it after the run finishes.",
+        "A run that may have started the current task is still in progress; close or abandon it once the run finishes (Esc, or the RPC `abort` command, stops the run).",
       );
     }
     const syncEndIndex =
