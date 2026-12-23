@@ -86,23 +86,49 @@ export function activeTaskRecordedSince(
   return false;
 }
 
-/** Position of the first of `candidates` from `from` on equivalent to `turn`, or -1. */
-function locate(
+/**
+ * Position of the latest run of `candidates` (from `from` on, starting at a message index
+ * at or before `limit`) equivalent, turn by turn, to all of `run`; -1 when there is none
+ * or `run` is empty.
+ */
+function locateRun(
   candidates: readonly PiTurnSpan[],
   from: number,
-  turn: EraTurn | undefined,
+  run: readonly EraTurn[],
+  limit: number,
 ): number {
-  if (turn === undefined) return -1;
-  for (let k = Math.max(0, from); k < candidates.length; k += 1) {
-    const candidate = candidates[k];
-    if (
-      candidate !== undefined &&
-      turnGroupsEquivalent(candidate.turnGroup, turn.turnGroup)
-    ) {
-      return k;
+  if (run.length === 0) return -1;
+  for (let p = candidates.length - run.length; p >= Math.max(0, from); p -= 1) {
+    if ((candidates[p]?.msgIndex ?? limit + 1) > limit) continue;
+    let matches = true;
+    for (let k = 0; k < run.length; k += 1) {
+      const candidate = candidates[p + k];
+      const turn = run[k];
+      if (
+        candidate === undefined ||
+        turn === undefined ||
+        !turnGroupsEquivalent(candidate.turnGroup, turn.turnGroup)
+      ) {
+        matches = false;
+        break;
+      }
     }
+    if (matches) return p;
   }
   return -1;
+}
+
+/** Position of the first of `candidates` from `from` on starting at or after `index`. */
+function firstAtOrAfter(
+  candidates: readonly PiTurnSpan[],
+  from: number,
+  index: number,
+): number {
+  let k = Math.max(0, from);
+  while (k < candidates.length && (candidates[k]?.msgIndex ?? index) < index) {
+    k += 1;
+  }
+  return k;
 }
 
 export interface PlanPiHistorySyncParams {
@@ -112,6 +138,7 @@ export interface PlanPiHistorySyncParams {
   readonly cursor: {
     readonly syncedMessageCount: number;
     readonly converterVersion?: number;
+    readonly pendingBoundaryAdvance?: boolean;
   };
   readonly era: PiHistoryEra;
   /** The active task's start as the cursor says (a hint; the log can move it later). */
@@ -123,6 +150,12 @@ export interface PlanPiHistorySyncParams {
   readonly skipBefore?: number;
   /** The running converter's version (default `PI_CONVERTER_VERSION`; tests set it). */
   readonly converterVersion?: number | undefined;
+  /**
+   * Seq of the last cairn event before the cursor was written (`undefined`: unknown, the
+   * cursor is taken as the active task's). A cursor older than the active task's start
+   * gives no boundary for it.
+   */
+  readonly cursorEventSeq?: number | undefined;
 }
 
 /** A recorded turn of the active task and the visible message it matched, if any. */
@@ -162,11 +195,13 @@ export interface PiHistorySyncPlan {
  *   branch), so a divergence at 0 is a revert like any other.
  * - The list diverges from a closed task's turn: Pi cannot revert across a close (moving
  *   the branch back reopens the task), so the closed tasks' turns are left as they are
- *   and the active task is compared from its first live turn, found by content (that is
- *   its start), or from the cursor's boundary when it has none.
- * - The active task starts at the cursor's boundary or after the newest closed task's
- *   matched turn, whichever is later (a lost close-cursor write is harmless); a cursor
- *   boundary past the visible list is ignored.
+ *   and the active task is compared from its live turns, found as a run by content
+ *   (that is its start), or from its boundary when they are not found.
+ * - The active task's boundary is the cursor's when the cursor was written after the task
+ *   started; an older cursor (a lost close-cursor write) gives way to the log's: after
+ *   the era's kept messages, the closed tasks' turns and the active task's own first
+ *   turn. The active task's turns are located, as a whole run, at their latest
+ *   occurrence starting at or before that boundary.
  * - When Pi cannot say where the era's own messages start, or the cursor was written by
  *   another converter version, the log is adopted: recording continues from the cursor's
  *   count and nothing is withdrawn.
@@ -204,12 +239,22 @@ export function planPiHistorySync(
   const recorded = eraTurns(session, era.startSeq);
   const firstActive = recorded.findIndex((t) => t.taskId === activeTaskId);
   const closedCount = firstActive < 0 ? recorded.length : firstActive;
-  // The era's own messages start after the kept ones, which were recorded before the
-  // compaction. A task that started after the compaction at a kept message (a close
-  // that kept them for it withdrew them from the closing task) owns them from its start.
+  const closedRecorded = recorded.slice(0, closedCount);
+  const activeRecorded = recorded.slice(closedCount);
   const activeTask =
     activeTaskId === null ? undefined : session.state.tasks.get(activeTaskId);
-  // Such turns sit below the era's baseline; candidates start at the lowest of them.
+  // The cursor's boundary is the active task's only when the cursor was written after
+  // the task started; an older cursor (the close's write was lost) says nothing of it.
+  const cursorTrusted =
+    params.cursorEventSeq === undefined ||
+    activeTask === undefined ||
+    params.cursorEventSeq >= activeTask.startedSeq;
+  const taskStartedInEra =
+    activeTask !== undefined && activeTask.startedSeq > era.startSeq;
+  // The era's own messages start after the kept ones, which were recorded before the
+  // compaction. A task that started after the compaction at a kept message (a close
+  // that kept them for it withdrew them from the closing task) owns them from its start,
+  // and its turns sit below the era's baseline: candidates start at the lowest of them.
   const lowestEraIndex = recorded.reduce(
     (lowest, t) => Math.min(lowest, t.msgIndex),
     length,
@@ -218,100 +263,117 @@ export function planPiHistorySync(
     era.baseline,
     length,
     lowestEraIndex,
-    activeTask !== undefined &&
-      activeTask.startedSeq > era.startSeq &&
-      closedCount === 0
+    cursorTrusted && taskStartedInEra && closedCount === 0
       ? cursorBoundary
       : length,
   );
   const { spans: candidates, nextSyncedCount: stopIndex } =
     convertPiMessagesToSpans(messages, baseline, 0);
 
-  let result: ReconcileResult = reconcileRecordedTurns(recorded, candidates);
-  let compared: readonly PiTurnSpan[] = candidates;
-  const activeRecorded = recorded.slice(closedCount);
-  let resumeBase = baseline;
-  let boundary = cursorBoundary;
+  // Closed tasks' turns first: where they end, or where an edit changed one of them.
+  const closedResult = reconcileRecordedTurns(closedRecorded, candidates);
+  const closedDiverged = closedResult.outcome === "diverged";
+  if (!closedDiverged && closedResult.matched < closedCount) {
+    // The list ends inside the closed tasks' turns: nothing of the active task shows.
+    return {
+      boundary: Math.min(
+        Math.max(cursorBoundary, candidates.at(-1)?.end ?? baseline),
+        length,
+      ),
+      withdraw: [],
+      divergedMsgIndex: null,
+      recordFrom: null,
+      stopIndex,
+      activeMatches: activeRecorded.map((t) => ({
+        turnId: t.turnId,
+        msgIndex: null,
+      })),
+      converterVersion: running,
+    };
+  }
+  const closedEnd =
+    closedCount > 0 && !closedDiverged
+      ? (candidates[closedCount - 1]?.end ?? baseline)
+      : null;
+  const searchFrom = closedDiverged
+    ? (closedResult.divergedAt ?? 0)
+    : closedCount;
 
-  if (
-    result.outcome === "diverged" &&
-    result.divergedAt !== null &&
-    result.divergedAt < closedCount
-  ) {
-    // A closed task's message changed (a context edit): compare only the active task,
-    // from its first live turn found by content (an edit that drops a message shifts
-    // every later index), or from the cursor when it has none.
-    const located = locate(candidates, result.divergedAt, activeRecorded[0]);
-    if (located >= 0) {
-      compared = candidates.slice(located);
-      boundary = candidates[located]?.msgIndex ?? cursorBoundary;
-      resumeBase = boundary;
-    } else {
-      compared = candidates.filter((c) => c.msgIndex >= cursorBoundary);
-      resumeBase = Math.max(cursorBoundary, baseline);
-    }
-    result = reconcileRecordedTurns(activeRecorded, compared);
-  } else {
-    // The log's boundary: just after the newest closed task's matched turn.
-    let closedEnd = 0;
-    if (closedCount > 0) {
-      const closedMatched = Math.min(result.matched, closedCount);
-      closedEnd =
-        closedMatched > 0
-          ? (candidates[closedMatched - 1]?.end ?? baseline)
-          : baseline;
-    }
-    // A cursor boundary past the visible list is a stale hint: the log alone decides.
-    boundary = Math.min(
-      params.cursorBoundary > length
-        ? closedEnd
-        : Math.max(cursorBoundary, closedEnd),
-      length,
-    );
-    const closedVisible = result.matched >= closedCount;
-    resumeBase =
-      closedCount > 0
-        ? (candidates[Math.min(closedCount, candidates.length) - 1]?.end ??
-          baseline)
-        : baseline;
-    // Messages after the closed task's turns and before the active task's start that no
-    // task recorded (a pending boundary advance skipped the closed task's tail) are
-    // compared with nothing, on every later hook too. The active task starts at its
-    // first live turn, found by content; with none yet, the cursor's count says how far
-    // the skip went.
-    let activeFrom = closedCount;
-    if (closedCount > 0 && closedVisible) {
-      if (activeRecorded.length > 0) {
-        const located = locate(candidates, closedCount, activeRecorded[0]);
-        if (located > closedCount) {
-          activeFrom = located;
-          const activeStart = candidates[located]?.msgIndex ?? boundary;
-          resumeBase = activeStart;
-          boundary = Math.min(Math.max(boundary, activeStart), length);
-        }
-      } else {
-        const skipTo = Math.max(
-          closedEnd,
-          Math.min(params.cursor.syncedMessageCount, boundary),
+  // The latest the active task can start: the cursor's boundary when it is the active
+  // task's (trusted and within the list), else the log's (after the era's kept messages,
+  // the closed task's turns and the start of the active task's own turns).
+  const lowestActiveIndex = activeRecorded.reduce(
+    (lowest, t) => Math.min(lowest, t.msgIndex),
+    Number.POSITIVE_INFINITY,
+  );
+  const bound =
+    cursorTrusted && params.cursorBoundary <= length
+      ? cursorBoundary
+      : Math.min(
+          Math.max(
+            Math.min(era.baseline, length),
+            closedEnd ?? 0,
+            Number.isFinite(lowestActiveIndex) ? lowestActiveIndex : 0,
+          ),
+          length,
         );
-        while (
-          activeFrom < candidates.length &&
-          (candidates[activeFrom]?.msgIndex ?? length) < skipTo
-        ) {
-          activeFrom += 1;
-        }
-        if (activeFrom > closedCount) resumeBase = skipTo;
-      }
+  // A pending boundary advance this hook does not apply (a hook applied it already and
+  // its cursor write was lost) leaves the cursor's boundary below the real start.
+  const pendingUnapplied =
+    params.cursor.pendingBoundaryAdvance === true &&
+    params.skipBefore === undefined;
+  const limit = pendingUnapplied ? length : bound;
+
+  // The active task's live turns, located as a run by content: the latest occurrence
+  // that starts at or before the limit (repeated short prompts do not mislead it).
+  const located = locateRun(candidates, searchFrom, activeRecorded, limit);
+  let activeFrom: number;
+  let boundary: number;
+  let resumeBase: number;
+  if (closedDiverged) {
+    // A closed task's message changed (a context edit; an edit that drops a message
+    // shifts every later index): Pi cannot revert across a close, so its turns stay.
+    if (located >= 0) {
+      activeFrom = located;
+      boundary = candidates[located]?.msgIndex ?? bound;
+    } else {
+      activeFrom = firstAtOrAfter(candidates, searchFrom, bound);
+      boundary = bound;
     }
-    compared = candidates.slice(activeFrom);
-    const activeResult = reconcileRecordedTurns(activeRecorded, compared);
-    // A list that ends inside the closed tasks' turns shows nothing of the active task.
-    result = closedVisible ? activeResult : result;
-    if (!closedVisible) {
-      compared = [];
-      result = { ...result, matched: 0, divergedAt: null };
+    resumeBase = Math.max(boundary, baseline);
+  } else {
+    boundary = bound;
+    if (activeRecorded.length > 0) {
+      // Not located: the active task's own messages changed (a revert), compared from
+      // just after the closed tasks' turns.
+      activeFrom = located >= 0 ? located : closedCount;
+      if (located >= 0 && pendingUnapplied) {
+        boundary = Math.max(
+          boundary,
+          candidates[located]?.msgIndex ?? boundary,
+        );
+      }
+      resumeBase =
+        activeFrom > closedCount
+          ? (candidates[activeFrom]?.msgIndex ?? closedEnd ?? baseline)
+          : (closedEnd ?? baseline);
+    } else {
+      // Nothing recorded yet: messages after the closed tasks' turns up to the cursor's
+      // count were skipped (a pending advance) or recorded with the closed task (a close
+      // whose withdrawal failed); recording starts after them.
+      const skipTo =
+        closedEnd === null
+          ? baseline
+          : Math.max(
+              closedEnd,
+              Math.min(params.cursor.syncedMessageCount, boundary),
+            );
+      activeFrom = firstAtOrAfter(candidates, closedCount, skipTo);
+      resumeBase = skipTo;
     }
   }
+  const compared = candidates.slice(activeFrom);
+  const result = reconcileRecordedTurns(activeRecorded, compared);
 
   const activeMatches: PiActiveTurnMatch[] = activeRecorded.map((turn, k) => ({
     turnId: turn.turnId,

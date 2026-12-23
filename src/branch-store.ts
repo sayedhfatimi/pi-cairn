@@ -71,9 +71,10 @@ export interface PiHistoryState {
   readonly era: PiHistoryEra;
   /**
    * Seq of the last cairn event written before the cursor: turns with a higher seq were
-   * recorded after it (by a hook whose own cursor write was lost).
+   * recorded after it (by a hook whose own cursor write was lost). `undefined` when the
+   * cursor is derived from a later compaction.
    */
-  readonly cursorEventSeq: number;
+  readonly cursorEventSeq?: number;
 }
 
 /** The cursor without its Zone 4 nudge anchor (a closed or compacted task drops it). */
@@ -453,7 +454,10 @@ export class PiBranchSessionStore implements SessionStore {
           )
         : folded.cursor,
       era,
-      cursorEventSeq: folded.cursorEventSeq,
+      // A cursor derived from the compaction is the post-compaction one: taken as is.
+      ...(folded.cursorPredatesCompaction
+        ? {}
+        : { cursorEventSeq: folded.cursorEventSeq }),
     };
   }
 
