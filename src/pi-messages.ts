@@ -562,3 +562,23 @@ export function computeSyncEndIndex(
     ? inFlightCallIndex - 1
     : (inFlightCallIndex ?? messages.length);
 }
+
+/**
+ * Index of the user message that prompted the agent's current run, when it lies after
+ * `prevStart`, or `null`. Steering messages Pi delivers mid-run follow a `toolResult`, so
+ * they are skipped: the prompt is the last user message not preceded by one.
+ */
+export function findRunPromptIndex(
+  messages: readonly AgentMessage[],
+  prevStart: number,
+): number | null {
+  for (let i = messages.length - 1; i > prevStart; i -= 1) {
+    if (
+      messages[i]?.role === "user" &&
+      messages[i - 1]?.role !== "toolResult"
+    ) {
+      return i;
+    }
+  }
+  return null;
+}
