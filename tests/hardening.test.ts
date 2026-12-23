@@ -808,4 +808,98 @@ describe("review 2026-12-22 fixes", () => {
       setSystemTime();
     }
   });
+
+  test("R5-02: Pi compaction archives the last assistant reply no context hook synced", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-compact-sync" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    await host.commands.get("cairn")?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    const recordedText = async () => {
+      const session = await new PiCairnManager({
+        getSessionManager: () => host.sm,
+        appendEntry: (t, d) => {
+          host.sm.appendCustomEntry(t, d);
+        },
+      }).getOrOpen();
+      return JSON.stringify([...session.state.turns.values()]);
+    };
+
+    host.sm.appendMessage(userMsg("Question 1"));
+    await host.emit("context", { type: "context", messages: branch() });
+    host.sm.appendMessage(assistantTextMsg("Answer 1"));
+    const keptId = host.sm.appendMessage(userMsg("Question 2", 2000));
+    await host.emit("context", { type: "context", messages: branch() });
+    // The turn ends with a final reply; Pi compacts before any context hook syncs it.
+    host.sm.appendMessage(
+      assistantTextMsg("FINAL_ANSWER_MARKER", { timestamp: 2001 }),
+    );
+    await host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "manual",
+    });
+    host.sm.appendCompaction("Summary of Question 1", keptId, 1_000);
+    await host.emit("session_compact", {
+      type: "session_compact",
+      fromExtension: false,
+      reason: "manual",
+      willRetry: false,
+    });
+    expect(await recordedText()).toContain("FINAL_ANSWER_MARKER");
+
+    // The kept messages are not recorded twice by the next context hook.
+    host.sm.appendMessage(userMsg("Question 3", 3000));
+    await host.emit("context", { type: "context", messages: branch() });
+    const text = await recordedText();
+    expect(text.split("FINAL_ANSWER_MARKER")).toHaveLength(2);
+    expect(text.split("Question 2")).toHaveLength(2);
+    expect(text).toContain("Question 3");
+  });
+
+  test("R5-02: a cancelled threshold compaction keeps the pre-compaction sync without duplicates", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-compact-cancel" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Task 1"));
+    host.sm.appendMessage(assistantTextMsg("Done 1"));
+    await cairnCmd?.handler("close Task 1 done", host.ctx);
+    host.sm.appendMessage(userMsg("Task 2 small prompt", 2000));
+    await host.emit("context", { type: "context", messages: branch() });
+    host.sm.appendMessage(
+      assistantTextMsg("TASK2_REPLY_MARKER", { timestamp: 2001 }),
+    );
+
+    const res = (await host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "threshold",
+    })) as { cancel?: boolean } | undefined;
+    expect(res?.cancel).toBe(true);
+
+    host.sm.appendMessage(userMsg("Task 2 follow-up", 3000));
+    await host.emit("context", { type: "context", messages: branch() });
+    const session = await new PiCairnManager({
+      getSessionManager: () => host.sm,
+      appendEntry: (t, d) => {
+        host.sm.appendCustomEntry(t, d);
+      },
+    }).getOrOpen();
+    const text = JSON.stringify([...session.state.turns.values()]);
+    expect(text.split("TASK2_REPLY_MARKER")).toHaveLength(2);
+    expect(text).toContain("Task 2 follow-up");
+  });
 });
