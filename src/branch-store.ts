@@ -47,6 +47,8 @@ interface BranchFoldResult {
   readonly compaction?: { readonly entryId: string; readonly eventSeq: number };
   /** A Pi `compaction` entry follows the newest `cairn:cursor` entry (the cursor is stale). */
   readonly cursorPredatesCompaction: boolean;
+  /** Seq of the last cairn event before the newest `cairn:cursor` entry (0: none). */
+  readonly cursorEventSeq: number;
 }
 
 /**
@@ -67,6 +69,11 @@ export const WHOLE_BRANCH_ERA: PiHistoryEra = { startSeq: 0, baseline: 0 };
 export interface PiHistoryState {
   readonly cursor: PiSessionCursor;
   readonly era: PiHistoryEra;
+  /**
+   * Seq of the last cairn event written before the cursor: turns with a higher seq were
+   * recorded after it (by a hook whose own cursor write was lost).
+   */
+  readonly cursorEventSeq: number;
 }
 
 /** The cursor without its Zone 4 nudge anchor (a closed or compacted task drops it). */
@@ -195,6 +202,7 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
   let cursor: PiSessionCursor = { ...DEFAULT_PI_CURSOR };
   let compaction: BranchFoldResult["compaction"];
   let cursorPredatesCompaction = false;
+  let cursorEventSeq = 0;
 
   for (const entry of entries) {
     if (entry.type === "compaction") {
@@ -213,6 +221,7 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
       // A reset session records the visible list from its first message again.
       compaction = undefined;
       cursorPredatesCompaction = false;
+      cursorEventSeq = 0;
       continue;
     }
     if (entry.customType === CAIRN_EVENT_ENTRY_TYPE) {
@@ -242,6 +251,7 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
       if (data.cursor !== undefined) {
         cursor = sanitizeCursor(data.cursor);
         cursorPredatesCompaction = false;
+        cursorEventSeq = events[events.length - 1]?.seq ?? 0;
       }
     }
   }
@@ -252,6 +262,7 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
     cursor,
     ...(compaction !== undefined ? { compaction } : {}),
     cursorPredatesCompaction,
+    cursorEventSeq,
   };
 }
 
@@ -419,7 +430,11 @@ export class PiBranchSessionStore implements SessionStore {
   loadHistoryState(): PiHistoryState {
     const folded = this.foldCurrentBranch();
     if (folded.compaction === undefined) {
-      return { cursor: folded.cursor, era: WHOLE_BRANCH_ERA };
+      return {
+        cursor: folded.cursor,
+        era: WHOLE_BRANCH_ERA,
+        cursorEventSeq: folded.cursorEventSeq,
+      };
     }
     const baseline = computeKeptBaseline(
       this.getSessionManager(),
@@ -434,6 +449,7 @@ export class PiBranchSessionStore implements SessionStore {
         ? cursorAfterPiCompaction(folded.cursor, baseline ?? 0)
         : folded.cursor,
       era,
+      cursorEventSeq: folded.cursorEventSeq,
     };
   }
 

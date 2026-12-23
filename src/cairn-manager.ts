@@ -589,7 +589,7 @@ export class PiCairnManager {
     }
 
     const session = await this.getOrOpen(params.model);
-    const { cursor, era } = this.loadHistoryState();
+    const { cursor, era, cursorEventSeq } = this.loadHistoryState();
     const modelKey = this.resolveModelId(params.model);
 
     const result = await projectPiContext({
@@ -597,6 +597,7 @@ export class PiCairnManager {
       cursor,
       era,
       messages: params.messages,
+      cursorEventSeq,
       systemPromptText: params.systemPromptText,
       modelKey,
       options: this.options,
