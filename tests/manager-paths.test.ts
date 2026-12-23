@@ -1038,3 +1038,258 @@ describe("PiCairnManager paths", () => {
     expect(done.prunedMessageCount).toBe(4);
   });
 });
+
+// Pi's run start as the extension observes it (`before_agent_start` .. `agent_settled`)
+// decides whether a mid-run `/cairn close` is refused (decision K), instead of reading the
+// run's prompt off the branch.
+describe("mid-run close with an observed run start", () => {
+  const REFUSAL =
+    "cairn error: A run that may have started the current task is still in progress; close or abandon it once the run finishes (Esc, or the RPC `abort` command, stops the run).";
+
+  async function startHost(cwd: string) {
+    const host = createMockPiHost({ cwd });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairn = async (args: string) => {
+      await host.commands.get("cairn")?.handler(args, host.ctx);
+      return host.notifications.at(-1);
+    };
+    await cairn("plan Sprint plan");
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    const context = async () => {
+      const res = (await host.emit("context", {
+        type: "context",
+        messages: branch(),
+      })) as { messages?: AgentMessage[] } | undefined;
+      return JSON.stringify(res?.messages ?? branch());
+    };
+    // Pi emits `before_agent_start` before it appends the run's starting messages, and
+    // reports the agent busy until `agent_settled`.
+    const startRun = async (
+      trigger:
+        | { readonly messageType: "user"; readonly prompt: string }
+        | { readonly messageType: "custom"; readonly message: AgentMessage },
+    ) => {
+      await host.emit("before_agent_start", {
+        type: "before_agent_start",
+        systemPrompt: "Pi system prompt",
+        systemPromptOptions: {},
+        ...trigger,
+      });
+      host.setIdle(false);
+    };
+    const settleRun = async () => {
+      host.setIdle(true);
+      await host.emit("agent_settled", {
+        type: "agent_settled",
+        aborted: false,
+      });
+    };
+    return { host, cairn, context, startRun, settleRun };
+  }
+
+  test("a run started after a `terminate: true` tool result is not taken for the task's opening run", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-terminate",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT deploy it" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+    await context();
+    // A tool returning `terminate: true` ends the run on its tool result; the task stays open.
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "deploy", {}, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "deploy", "DEPLOY_OUTPUT", 1002));
+    await settleRun();
+
+    await startRun({
+      messageType: "user",
+      prompt: "SECOND_PROMPT check the logs",
+    });
+    host.sm.appendMessage(userMsg("SECOND_PROMPT check the logs", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "read", { path: "log" }, { timestamp: 3001 }),
+    );
+    // The open task began with the first run, so a close during the second one goes ahead.
+    expect(await cairn("close Deployed")).toMatchObject({ type: "info" });
+    // The second run now opened the active task: closing again during it is refused.
+    expect(await cairn("close again")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t2", "read", "LOG_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Deployed (ref:");
+    expect(sent).toContain("SECOND_PROMPT");
+    expect(sent).toContain("LOG_CONTENTS");
+    expect(sent).not.toContain("FIRST_PROMPT");
+    expect(sent).not.toContain("DEPLOY_OUTPUT");
+    expect(sent).not.toContain("] again (ref:");
+  });
+
+  test("a run started by an extension's custom message is not taken for the task's opening run", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-custom",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT build it" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT build it"));
+    await context();
+    host.sm.appendMessage(
+      assistantTextMsg("FIRST_ANSWER", { timestamp: 1001 }),
+    );
+    await settleRun();
+
+    // `pi.sendMessage(..., { triggerTurn: true })` while idle starts a run.
+    const trigger = {
+      role: "custom",
+      customType: "reminder-extension",
+      content: "CUSTOM_TRIGGER run the linter",
+      display: true,
+      timestamp: 3000,
+    } as AgentMessage;
+    await startRun({ messageType: "custom", message: trigger });
+    // Pi stores it as a `custom_message` entry when the run appends it.
+    host.sm.appendCustomMessageEntry(
+      "reminder-extension",
+      "CUSTOM_TRIGGER run the linter",
+      true,
+    );
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "bash", { cmd: "lint" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Built")).toMatchObject({ type: "info" });
+    expect(await cairn("abandon again")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t2", "bash", "LINT_OUTPUT", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Built (ref:");
+    expect(sent).toContain("CUSTOM_TRIGGER");
+    expect(sent).toContain("LINT_OUTPUT");
+    expect(sent).not.toContain("FIRST_PROMPT");
+    expect(sent).not.toContain("FIRST_ANSWER");
+  });
+
+  test("closes are still refused while the observed run that opened the task runs", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-opening",
+    );
+    await startRun({ messageType: "user", prompt: "EARLIER" });
+    host.sm.appendMessage(userMsg("EARLIER"));
+    host.sm.appendMessage(assistantTextMsg("EARLIER_ANSWER"));
+    await settleRun();
+    expect((await cairn("close Earlier done"))?.type).toBe("info");
+
+    // The next run's prompt opens the active task (the idle close put its start here).
+    await startRun({ messageType: "user", prompt: "OPENING_PROMPT" });
+    host.sm.appendMessage(userMsg("OPENING_PROMPT", 3000));
+    expect(await cairn("close too early")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "a.ts" }, { timestamp: 3001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "read", "A_CONTENTS", 3002));
+    // After a tool result, a run that opened the task with its prompt is refused too.
+    host.sm.appendMessage(userMsg("steering note", 3003));
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "read", { path: "b.ts" }, { timestamp: 3004 }),
+    );
+    expect(await cairn("abandon too early")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    const running = await context();
+    expect(running).toContain("OPENING_PROMPT");
+    expect(running).not.toContain("too early (ref:");
+
+    // Once idle, a close archives the run as before.
+    host.sm.appendMessage(toolResultMsg("t2", "read", "B_CONTENTS", 3005));
+    host.sm.appendMessage(assistantTextMsg("All done", { timestamp: 3006 }));
+    await settleRun();
+    expect((await cairn("close Opening done"))?.type).toBe("info");
+    host.sm.appendMessage(userMsg("Next", 4000));
+    const after = await context();
+    expect(after).toContain("] Opening done (ref:");
+    expect(after).not.toContain("OPENING_PROMPT");
+  });
+
+  test("without an observed run start the branch is read as before", async () => {
+    // Unobserved (e.g. the extension loaded mid-run): the terminate case is still refused.
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-fallback",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT deploy it" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "deploy", {}, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "deploy", "DEPLOY_OUTPUT", 1002));
+    await settleRun();
+    host.setIdle(false);
+    host.sm.appendMessage(userMsg("SECOND_PROMPT check the logs", 3000));
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "read", { path: "log" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Deployed")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.setIdle(true);
+  });
+
+  test("a compaction during the observed run falls back to reading the branch", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-compacted",
+    );
+    await startRun({ messageType: "user", prompt: "Refactor the parser" });
+    host.sm.appendMessage(userMsg("Refactor the parser"));
+    await context();
+    const keptId = host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "p.ts" }, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "read", "P_CONTENTS", 1002));
+    await context();
+    // Pi compacts mid-run; the prompt survives only in the summary.
+    await host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "threshold",
+    });
+    host.sm.appendCompaction(
+      "SUMMARY_INSTR refactor the parser",
+      keptId,
+      1_000,
+    );
+    await host.emit("session_compact", {
+      type: "session_compact",
+      fromExtension: false,
+      reason: "threshold",
+      willRetry: false,
+    });
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "bash", { cmd: "bun test" }, { timestamp: 1003 }),
+    );
+    expect(await cairn("close mid-run")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t2", "bash", "T2_OUT", 1004));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("SUMMARY_INSTR");
+  });
+});
