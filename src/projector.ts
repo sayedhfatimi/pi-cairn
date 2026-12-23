@@ -165,8 +165,10 @@ export interface ProjectPiContextParams {
   readonly recordHistory?: boolean | undefined;
   /**
    * `true` when the history compared is the hook's own messages (Pi's branch is
-   * unavailable): an earlier extension's in-place rewrite of a prompt or a tool output is
-   * tolerated (core's `drift`) instead of withdrawn as an edit.
+   * unavailable): core's `drift`. An earlier extension's in-place rewrite of a tool output
+   * is tolerated; a rewrite of a prompt is tolerated once a recorded turn follows it. The
+   * newest prompt, rewritten before anything follows it, is withdrawn and recorded again
+   * once (as core documents).
    */
   readonly drift?: boolean | undefined;
   /**

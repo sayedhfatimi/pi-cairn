@@ -197,8 +197,10 @@ export interface PlanPiHistorySyncParams {
   /**
    * Core's comparison options. Only a path that compares against the hook's own
    * messages (Pi's branch unavailable) passes `{ drift: true }`: there an earlier
-   * extension's in-place rewrite of a prompt or a tool output is not an edit. Pi's branch
-   * is compared strictly (a changed prompt or tool result there is a real edit).
+   * extension's in-place rewrite of a tool output is not an edit, nor is a rewrite of a
+   * prompt once a recorded turn follows it; the newest prompt, rewritten before anything
+   * follows it, is withdrawn and recorded again once (as core documents). Pi's branch is
+   * compared strictly (a changed prompt or tool result there is a real edit).
    */
   readonly compareOptions?: ReconcileOptions | undefined;
 }
