@@ -14,6 +14,7 @@ import {
   type PiSessionCursor,
 } from "../src/index.js";
 import { findRunPromptIndex } from "../src/pi-messages.js";
+import { locateObservedRunStart } from "../src/run-start.js";
 import {
   assistantTextMsg,
   assistantToolMsg,
@@ -1291,5 +1292,77 @@ describe("mid-run close with an observed run start", () => {
     const sent = await context();
     await settleRun();
     expect(sent).toContain("SUMMARY_INSTR");
+  });
+});
+
+describe("locateObservedRunStart", () => {
+  const bash = {
+    role: "bashExecution",
+    command: "bun test",
+    output: "3 failing",
+    exitCode: 1,
+    cancelled: false,
+    truncated: false,
+    timestamp: 1,
+  } as Parameters<SessionManager["appendMessage"]>[0];
+  // Pi's prompt-and-loadout update message; the `context` hook never sees it.
+  const systemUpdate = {
+    role: "system",
+    content: "",
+    timestamp: 1,
+  } as unknown as Parameters<SessionManager["appendMessage"]>[0];
+  const visible = (sm: SessionManager) =>
+    sm.buildSessionProjection().messages.filter((m) => m.role !== "system");
+
+  test("places the run after its start entry, counting only messages the context hook sees", () => {
+    const sm = SessionManager.inMemory("/tmp/pi-cairn-locate-run");
+    expect(locateObservedRunStart(sm, { afterEntryId: null })).toBe(0);
+    sm.appendMessage(userMsg("old"));
+    const edited = sm.appendMessage(assistantTextMsg("old answer"));
+    sm.appendContextEdit(edited, null);
+    const leaf = sm.getLeafId();
+    // Nothing appended by the run yet: the run starts at the end.
+    expect(locateObservedRunStart(sm, { afterEntryId: leaf })).toBe(
+      visible(sm).length,
+    );
+    sm.appendCustomEntry("cairn:cursor", {});
+    sm.appendMessage(systemUpdate);
+    // `!cmd` output Pi held while the run started lands before the prompt, in the run.
+    sm.appendMessage(bash);
+    sm.appendMessage(userMsg("RUN_PROMPT"));
+    const messages = visible(sm);
+    const at = locateObservedRunStart(sm, { afterEntryId: leaf });
+    expect(at).toBe(1);
+    expect(messages[at ?? -1]?.role).toBe("bashExecution");
+    expect(messages[(at ?? -1) + 1]).toMatchObject({ role: "user" });
+    expect(locateObservedRunStart(sm, { afterEntryId: null })).toBe(0);
+  });
+
+  test("cannot place a run whose entry left the branch or that a compaction rewrote", () => {
+    const sm = SessionManager.inMemory("/tmp/pi-cairn-locate-run-gone");
+    expect(locateObservedRunStart(sm, { afterEntryId: "missing" })).toBe(
+      undefined,
+    );
+    const kept = sm.appendMessage(userMsg("PRE_RUN"));
+    sm.appendMessage(assistantTextMsg("pre-run answer"));
+    const leaf = sm.getLeafId();
+    sm.appendMessage(userMsg("RUN_PROMPT"));
+    expect(locateObservedRunStart(sm, { afterEntryId: leaf })).toBe(2);
+    // A compaction during the run keeping pre-run messages: its summary leads the list
+    // ahead of them, so no index marks where the run began.
+    sm.appendCompaction("SUMMARY", kept, 1_000);
+    expect(visible(sm).map((m) => m.role)).toEqual([
+      "compactionSummary",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(locateObservedRunStart(sm, { afterEntryId: leaf })).toBe(undefined);
+    // A run that started after the compaction is placed as usual.
+    const afterCompaction = sm.getLeafId();
+    sm.appendMessage(userMsg("NEXT_PROMPT"));
+    expect(locateObservedRunStart(sm, { afterEntryId: afterCompaction })).toBe(
+      4,
+    );
   });
 });
