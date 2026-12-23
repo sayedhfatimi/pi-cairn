@@ -1241,16 +1241,18 @@ describe("mid-run close with an observed run start", () => {
 
     // The run's prompt opens the active task; its reply ends a turn, and Pi then delivers
     // a queued follow-up inside the same run (no new `before_agent_start`).
-    await startRun({ messageType: "user", prompt: "RUN_PROMPT" });
-    host.sm.appendMessage(userMsg("RUN_PROMPT write the parser", 3000));
-    await context();
-    host.sm.appendMessage(assistantTextMsg("FIRST_REPLY", { timestamp: 3001 }));
-    host.sm.appendMessage(userMsg("FOLLOW_UP also update the docs", 3002));
+    await startRun({ messageType: "user", prompt: "OPENING_PROMPT" });
+    host.sm.appendMessage(userMsg("OPENING_PROMPT", 3000));
     await context();
     host.sm.appendMessage(
-      assistantToolMsg("t1", "read", { path: "docs.md" }, { timestamp: 3003 }),
+      assistantTextMsg("OPENING_ANSWER", { timestamp: 3001 }),
     );
-    expect(await cairn("close Parser written")).toMatchObject({
+    host.sm.appendMessage(userMsg("FOLLOW_UP now lint it", 3002));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "bash", { cmd: "lint" }, { timestamp: 3003 }),
+    );
+    expect(await cairn("close Opening")).toMatchObject({
       type: "info",
     });
     // The follow-up now opened the active task: closing again in this run is refused.
@@ -1258,14 +1260,14 @@ describe("mid-run close with an observed run start", () => {
       msg: REFUSAL,
       type: "error",
     });
-    host.sm.appendMessage(toolResultMsg("t1", "read", "DOCS_CONTENTS", 3004));
+    host.sm.appendMessage(toolResultMsg("t1", "bash", "LINT_OUTPUT", 3004));
     const sent = await context();
     await settleRun();
-    expect(sent).toContain("] Parser written (ref:");
+    expect(sent).toContain("] Opening (ref:");
     expect(sent).toContain("FOLLOW_UP");
-    expect(sent).toContain("DOCS_CONTENTS");
-    expect(sent).not.toContain("RUN_PROMPT");
-    expect(sent).not.toContain("FIRST_REPLY");
+    expect(sent).toContain("LINT_OUTPUT");
+    expect(sent).not.toContain("OPENING_PROMPT");
+    expect(sent).not.toContain("OPENING_ANSWER");
   });
 
   test("a human close after a model close in the same run reads the run as before", async () => {
@@ -1320,6 +1322,91 @@ describe("mid-run close with an observed run start", () => {
     expect(sent).toContain("FOLLOW_UP");
     expect(sent).not.toContain("MODEL_CLOSED_REPLY");
     expect(sent).not.toContain("A_CONTENTS");
+  });
+
+  test("a human abandon later in a run in which the model closed a task goes ahead", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-model-close-abandon",
+    );
+    await startRun({
+      messageType: "user",
+      prompt: "PROMPT audit auth then db",
+    });
+    host.sm.appendMessage(userMsg("PROMPT audit auth then db", 1000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("r1", "read", { path: "auth.ts" }, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("r1", "read", "AUTH", 1002));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg(
+        "c1",
+        "cairn_close_task",
+        { stubLine: "auth audited" },
+        { timestamp: 1003 },
+      ),
+    );
+    await execTool(
+      host.tools,
+      "cairn_close_task",
+      { stubLine: "auth audited" },
+      host.ctx,
+    );
+    host.sm.appendMessage(
+      toolResultMsg("c1", "cairn_close_task", "closed", 1004),
+    );
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("r2", "read", { path: "db.ts" }, { timestamp: 1005 }),
+    );
+    host.sm.appendMessage(toolResultMsg("r2", "read", "DB_CONTENTS", 1006));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("r3", "bash", { cmd: "bun test" }, { timestamp: 1007 }),
+    );
+    // The model's close opened the active task mid-run; the human abandons it, keeping
+    // the in-flight call for the next task, as before run starts were observed.
+    const abandoned = await cairn("abandon wrong approach");
+    expect(abandoned).toMatchObject({ type: "info" });
+    expect(abandoned?.msg).toContain("Task abandoned");
+    host.sm.appendMessage(toolResultMsg("r3", "bash", "TEST_OUTPUT", 1008));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] auth audited (ref:");
+    expect(sent).toContain("] wrong approach (ref:");
+    expect(sent).toContain("TEST_OUTPUT");
+    expect(sent).not.toContain("DB_CONTENTS");
+  });
+
+  test("a close after Pi starts a run but before it appends the prompt", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-unappended",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT deploy it" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "deploy", {}, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "deploy", "DEPLOY_OUTPUT", 1002));
+    await settleRun();
+
+    // The task began before this run: the close goes ahead, the next task starts at the run.
+    await startRun({ messageType: "user", prompt: "SECOND_PROMPT" });
+    expect(await cairn("close Deployed")).toMatchObject({ type: "info" });
+    // The run now starts the (still empty) active task: closing again is refused.
+    expect(await cairn("close nothing yet")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(userMsg("SECOND_PROMPT check the logs", 3000));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Deployed (ref:");
+    expect(sent).toContain("SECOND_PROMPT");
+    expect(sent).not.toContain("DEPLOY_OUTPUT");
+    expect(sent).not.toContain("] nothing yet (ref:");
   });
 
   test("without an observed run start the branch is read as before", async () => {
