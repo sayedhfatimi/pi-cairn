@@ -1432,3 +1432,70 @@ describe("history sync: review round 4", () => {
     }
   });
 });
+
+describe("history sync: drift on the hook-list fallback", () => {
+  test("Pi's branch unavailable: an extension's per-request prompt rewrite and cleared tool outputs withdraw nothing", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-drift");
+    // Pi cannot project the branch, so the hook's own messages are reconciled.
+    const blind = blindManager(t, () => true);
+    const base: AgentMessage[] = [
+      userMsg("Q1"),
+      assistantTextMsg("A1"),
+      userMsg("Q2"),
+      assistantToolMsg("t1", "read", { path: "a.ts" }),
+      toolResultMsg("t1", "read", "T1_OUT"),
+    ];
+    let request = 0;
+    // An earlier extension stamps the first prompt on every request and clears every
+    // tool output but the newest in place.
+    const hook = (list: AgentMessage[]) => {
+      request += 1;
+      let lastResult = -1;
+      list.forEach((m, i) => {
+        if (m.role === "toolResult") lastResult = i;
+      });
+      const rewritten = list.map((m, i) => {
+        if (i === 0 && m.role === "user") {
+          return {
+            ...m,
+            content: [
+              { type: "text" as const, text: `Q1 [request ${request}]` },
+            ],
+          };
+        }
+        if (m.role === "toolResult" && i !== lastResult) {
+          return {
+            ...m,
+            content: [{ type: "text" as const, text: "[cleared]" }],
+          };
+        }
+        return m;
+      });
+      return blind.projectContext({
+        messages: rewritten,
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+    };
+    let list = base;
+    await hook(list);
+    list = [
+      ...list,
+      assistantToolMsg("t2", "bash", { cmd: "ls" }),
+      toolResultMsg("t2", "bash", "T2_OUT"),
+    ];
+    await hook(list);
+    list = [...list, assistantTextMsg("A3"), userMsg("Q3")];
+    await hook(list);
+    list = [...list, assistantTextMsg("A4"), userMsg("Q4")];
+    await hook(list);
+    expect(await t.withdrawnCount()).toBe(0);
+    for (const marker of ["A1", "Q2", "T1_OUT", "T2_OUT", "A3", "Q3", "Q4"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    // The first recorded text is kept.
+    expect(await t.count("[request 1]")).toBe(1);
+    expect(await t.count("[request 2]")).toBe(0);
+    expect(await t.count("[cleared]")).toBe(0);
+  });
+});
