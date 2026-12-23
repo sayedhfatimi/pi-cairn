@@ -2,6 +2,20 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.9.1 - 2026-12-23
+
+Sweep of open tracker items. Still on `@sayedhfatimi/cairn` `^0.11.0`; no persisted names change.
+
+### Fixes
+
+- A mid-run `/cairn close` or `abandon` is no longer refused when the run was started after a `terminate: true` tool result or by an extension message. The extension records where Pi starts each run and reads the run's prompt from there; idle `!cmd` output and extension messages stay with the prompt they precede.
+- A close sent after Pi starts a new run but before that run's prompt arrives now goes ahead when the open task began before that run (after a run ending on `terminate: true`, or an aborted one).
+- Unchanged: a close during the run right after a compaction is still refused when only the summary and kept `!cmd` output precede the run, or when the run started without a fresh user prompt (an extension message, or a prompt right after a `terminate: true` result) after an idle close and a `/compact` that kept the closed run.
+
+### CI
+
+- A second job checks the plugin against the newest `@sayedhfatimi/cairn` matching its range.
+
 ## 0.9.0 - 2026-12-23
 
 Review sweep, phase 2: history sync. **Now depends on `@sayedhfatimi/cairn` `^0.11.0`**, and with it brings in cairn 0.10.0's changes (see cairn's changelog). **Downgrade note:** once a session has withdrawn turns, pi-cairn 0.8.0 or earlier can't replay its log and fails open (cairn stops shaping that session).
