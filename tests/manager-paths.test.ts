@@ -137,7 +137,9 @@ describe("PiCairnManager paths", () => {
     expect("nudgedMessage" in afterClose).toBe(false);
 
     await manager.saveCursor({ ...afterClose, ...ANCHOR });
-    await manager.onPiCompacted();
+    await manager.onPiCompacted({
+      id: sm.appendCompaction("Summary", null, 1),
+    });
     const afterCompact = await manager.loadCursor();
     expect("nudgedTaskId" in afterCompact).toBe(false);
     expect("nudgedMsgIndex" in afterCompact).toBe(false);

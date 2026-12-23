@@ -12,17 +12,17 @@ import {
   resolveZone4NudgeThreshold,
   type TextBlock,
 } from "@sayedhfatimi/cairn/core";
+import { type PiHistoryEra, WHOLE_BRANCH_ERA } from "./branch-store.js";
+import { applyPiHistorySync, planPiHistorySync } from "./history-sync.js";
 import {
   appendTrailingContext,
   applyStage1MasksToPiMessages,
   attachAnchoredNudgeToPiMessage,
-  convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   extractContentText,
   extractTextBlocks,
   isNudgeablePiTail,
   prependLeadingContext,
-  recordPiTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import {
@@ -58,10 +58,11 @@ function collectActiveTaskMaskMap(
 function hasAnyCairnFeatures(
   session: ContextSession<RequestProjection>,
   cursor: PiSessionCursor,
+  activeStart: number,
 ): boolean {
   const snapshot = session.inspect();
   return (
-    cursor.activeTaskStartIndex > 0 ||
+    activeStart > 0 ||
     cursor.pendingBoundaryAdvance === true ||
     snapshot.coldCacheMode === "confirm" ||
     snapshot.livingPlan !== null ||
@@ -133,6 +134,13 @@ export interface ProjectPiContextParams {
   readonly onColdCacheAcknowledged?:
     | ((notice: ColdCacheConfirmation) => void)
     | undefined;
+  /**
+   * The current era of Pi's message list (default: the whole list, no compaction). The
+   * manager reads it from the branch.
+   */
+  readonly era?: PiHistoryEra | undefined;
+  /** The running message converter's version (default `PI_CONVERTER_VERSION`). */
+  readonly converterVersion?: number | undefined;
 }
 
 export interface PiProjectionResult {
@@ -172,44 +180,54 @@ export async function projectPiContext(
   const nowMs = params.nowMs ?? Date.now();
   const { session, messages, options } = params;
 
-  const historyShrank = messages.length < params.cursor.syncedMessageCount;
-  let activeTaskStartIndex = historyShrank
-    ? 0
-    : Math.min(params.cursor.activeTaskStartIndex, messages.length);
-  let syncedMessageCount = historyShrank
-    ? 0
-    : Math.min(params.cursor.syncedMessageCount, messages.length);
-
   // Advance pending boundary if /cairn close ran without branch message visibility.
-  if (params.cursor.pendingBoundaryAdvance === true && !historyShrank) {
+  let pendingBoundary: number | undefined;
+  if (params.cursor.pendingBoundaryAdvance === true) {
     const trailingIsUser =
       messages.length > 0 && messages[messages.length - 1]?.role === "user";
     const boundary = trailingIsUser ? messages.length - 1 : messages.length;
-    activeTaskStartIndex = snapToAtomicBoundary(messages, boundary);
-    syncedMessageCount = Math.max(syncedMessageCount, activeTaskStartIndex);
+    pendingBoundary = snapToAtomicBoundary(messages, boundary);
   }
 
-  // Sync newly completed Pi turns into cairn's canonical event stream.
-  const { turns, nextSyncedCount } = convertPiMessagesToTurns(
+  // Sync newly completed Pi turns into cairn's canonical event stream, reconciled with
+  // the turns already recorded (the log is the truth, the cursor a hint).
+  const plan = planPiHistorySync({
+    session,
     messages,
-    syncedMessageCount,
+    cursor: params.cursor,
+    era: params.era ?? WHOLE_BRANCH_ERA,
+    cursorBoundary: pendingBoundary ?? params.cursor.activeTaskStartIndex,
+    ...(pendingBoundary !== undefined ? { skipBefore: pendingBoundary } : {}),
+    converterVersion: params.converterVersion,
+  });
+  const syncedMessageCount = await applyPiHistorySync(
+    session,
+    messages,
+    plan,
     nowMs,
-    session.state.turns.size,
   );
-  await recordPiTurns(session, turns);
-  syncedMessageCount = nextSyncedCount;
+  const divergedAt = plan.divergedMsgIndex;
 
-  const activeStart = snapToAtomicBoundary(messages, activeTaskStartIndex);
+  const activeStart = snapToAtomicBoundary(messages, plan.boundary);
   const activeTaskId = session.state.activeTaskId;
   const autoMaskEnabled = resolveAutoMask(options);
-  const hasActiveFeatures = hasAnyCairnFeatures(session, params.cursor);
+  const hasActiveFeatures = hasAnyCairnFeatures(
+    session,
+    params.cursor,
+    activeStart,
+  );
   const nudgeEnabled =
     session.state.controllerMode !== "human" &&
     resolveZone4NudgeThreshold(session.state.budget) > 0;
 
+  // A nudge anchored at or after a reverted point is dropped (its message is gone).
   const carriedNudgeValid =
     nudgeEnabled &&
-    !historyShrank &&
+    !(
+      divergedAt !== null &&
+      params.cursor.nudgedMsgIndex !== undefined &&
+      params.cursor.nudgedMsgIndex >= divergedAt
+    ) &&
     params.cursor.pendingBoundaryAdvance !== true &&
     activeTaskId !== null &&
     params.cursor.nudgedTaskId === activeTaskId &&
@@ -243,6 +261,9 @@ export async function projectPiContext(
     nudgedMsgIndex !== undefined &&
     nudgedMessage !== undefined
       ? { nudgedTaskId, nudgedMsgIndex, nudgedMessage }
+      : {}),
+    ...(plan.converterVersion !== undefined
+      ? { converterVersion: plan.converterVersion }
       : {}),
   });
 
@@ -339,7 +360,7 @@ export async function projectPiContext(
   ) {
     const tailIdx = messages.length - 1;
     const isFreshTail =
-      historyShrank ||
+      (divergedAt !== null && tailIdx >= divergedAt) ||
       params.cursor.lastObservedMessageCount === 0 ||
       tailIdx >= params.cursor.lastObservedMessageCount;
     if (isFreshTail && isNudgeablePiTail(messages, activeStart)) {
