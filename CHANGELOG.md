@@ -2,6 +2,25 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## 0.8.0 - 2026-12-23
+
+Review sweep, phase 1.
+
+### Fixes
+
+- `coldCacheMode: "confirm"`: the cold request Pi sends anyway now counts as acknowledged and the human is notified (`ui.notify`) instead of the model, so later steps are warm. The blocked request now renders like an acknowledged one.
+- Messages not yet synced are archived before compaction.
+- A `/cairn close` while the agent is busy keeps the run's prompt in view. It is refused while the run that opened the task is still running, and accepted as soon as that run's final reply is in the session, even while Pi is still settling.
+- Summaries count as run prompts.
+
+### Changed
+
+- `/cairn ack` acknowledges the next cold-cache request in advance.
+
+### Changed (model-visible)
+
+- A second model close in the same assistant message is rejected.
+
 ## 0.7.3 - 2026-12-22
 
 ### Fixes
