@@ -314,7 +314,8 @@ export class PiCairnManager {
    * from it finds one past the run's own opening (its prompt, after any preface Pi flushed
    * as the run started): a follow-up Pi delivered inside the run. With nothing found yet
    * (the prompt not appended) it is the run's start too, so a run about to open the task is
-   * refused.
+   * refused. A task that starts at a compaction summary, with kept messages before the
+   * run, is read from the task's start as before run starts were observed.
    */
   private findRunPrompt(
     messages: readonly AgentMessage[],
@@ -327,6 +328,11 @@ export class PiCairnManager {
     let from = runStart;
     while (from > taskStart && isRunPreface(messages[from - 1])) {
       from -= 1;
+    }
+    // After a compaction the task starts at its summary, and the messages it kept do not
+    // tell whether the run opened the task: read the branch from the task's start instead.
+    if (messages[taskStart]?.role === "compactionSummary" && from > taskStart) {
+      return findRunPromptIndex(messages, taskStart);
     }
     let runBody = runStart;
     while (runBody < messages.length && isRunPreface(messages[runBody])) {
