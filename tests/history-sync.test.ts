@@ -975,4 +975,18 @@ describe("history sync: review round 2", () => {
     expect(await t.count("G_UNSYNCED_TAIL")).toBe(0);
     expect(await t.withdrawnCount()).toBe(0);
   });
+
+  test("a stale cursor keeps its synced count when Pi cannot project the compaction", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-stale-blind");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    const synced = (await t.manager.loadCursor()).syncedMessageCount;
+    expect(synced).toBe(2);
+    t.sm.appendCompaction("SUMMARY", null, 1);
+    const cursor = await blindManager(t, () => true).loadCursor();
+    expect(cursor.syncedMessageCount).toBe(synced);
+    expect(cursor.activeTaskStartIndex).toBe(0);
+  });
 });
