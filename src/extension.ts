@@ -12,6 +12,7 @@ import {
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
 import { formatColdCacheAcknowledged, formatStatusBar } from "./format.js";
+import { clearPiRunStart, notePiRunStart } from "./run-start.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
 import { type PiCairnOptions, toModelInfo } from "./types.js";
 
@@ -95,12 +96,14 @@ export function createPiCairnExtension(
     // 1. Session lifecycle hooks (startup, reload, resume, fork, tree navigation, shutdown)
     pi.on("session_start", async (_event, ctx) => {
       activeSystemPrompt = "";
+      clearPiRunStart(manager);
       syncContext(ctx, true);
       await syncControllerTools(ctx);
       await refreshStatus(ctx);
     });
 
     pi.on("session_tree", async (_event, ctx) => {
+      clearPiRunStart(manager);
       syncContext(ctx, false);
       await syncControllerTools(ctx);
       await refreshStatus(ctx);
@@ -112,12 +115,22 @@ export function createPiCairnExtension(
       }
       activeSessionManager = undefined;
       activeSystemPrompt = "";
+      clearPiRunStart(manager);
     });
 
-    // Capture Pi's active Zone 1 system prompt for cairn header budgeting without mutating it.
+    // Capture Pi's active Zone 1 system prompt for cairn header budgeting without mutating it,
+    // and where the run starts: Pi fires this once per run (a prompt, or an idle custom
+    // message with `triggerTurn`), before it appends the run's messages, and reports the
+    // agent busy until `agent_settled`. A mid-run `/cairn close` uses it to tell the run in
+    // progress from the run that opened the task.
     pi.on("before_agent_start", async (event, ctx) => {
       syncContext(ctx, false);
       activeSystemPrompt = event.systemPrompt;
+      notePiRunStart(manager, ctx.sessionManager.getLeafId());
+    });
+
+    pi.on("agent_settled", async () => {
+      clearPiRunStart(manager);
     });
 
     // 2. Context hook: 4-zone KV-cache-aware projection with universal Zone 1 immutability (fail-open)

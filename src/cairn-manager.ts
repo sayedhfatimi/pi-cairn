@@ -52,6 +52,7 @@ import {
   unmodifiedResult,
 } from "./projector.js";
 import { PiProviderAdapter, PiSummarizer } from "./provider-bridge.js";
+import { locateObservedRunStart, observedPiRunStart } from "./run-start.js";
 import {
   APPROX_CHARS_PER_TOKEN,
   cursorNeedsPersist,
@@ -284,6 +285,21 @@ export class PiCairnManager {
     }
   }
 
+  /**
+   * Index in the branch messages where the extension observed the current run start, or
+   * `undefined` when none was observed or it cannot be placed on the branch.
+   */
+  private locateRunStart(messageCount: number): number | undefined {
+    const runStart = observedPiRunStart(this);
+    if (runStart === undefined) return undefined;
+    try {
+      const index = locateObservedRunStart(this.getSessionManager(), runStart);
+      return index !== undefined && index <= messageCount ? index : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
     const info = model ?? this.activeModel;
     const modelId = this.resolveModelId(info);
@@ -428,13 +444,16 @@ export class PiCairnManager {
     }
     // A human or RPC close while the agent runs (`agentIdle: false`): the run's prompt and
     // everything after it start the next task, so the instruction is never dropped while
-    // the model streams, between a tool result and the next reply, or mid-chain. A model
-    // close keeps the in-flight boundary.
+    // the model streams, between a tool result and the next reply, or mid-chain. The run's
+    // start is where the extension saw Pi start it (`before_agent_start`); without that
+    // (a restart mid-run, a compaction since, a direct API call) it is read off the branch.
+    // A model close keeps the in-flight boundary.
     const runPromptIndex =
       params.actor !== "model_autonomous" &&
       params.agentIdle === false &&
       !agentIdle
-        ? findRunPromptIndex(branchMessages, safePrevStart)
+        ? (this.locateRunStart(branchMessages.length) ??
+          findRunPromptIndex(branchMessages, safePrevStart))
         : null;
     // The running prompt opened the active task (or was misread as doing so): closing would
     // archive the run and prune its instruction, or, keeping it in view, archive the same
