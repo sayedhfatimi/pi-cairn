@@ -207,8 +207,9 @@ export function createPiCairnExtension(
             args,
             toModelInfo(ctx),
             {
+              // A host that cannot say whether the agent is idle is treated as running.
               agentIdle:
-                typeof ctx.isIdle === "function" ? ctx.isIdle() : undefined,
+                typeof ctx.isIdle === "function" ? ctx.isIdle() : false,
             },
           );
           await syncControllerTools(ctx);

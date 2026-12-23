@@ -564,21 +564,20 @@ export function computeSyncEndIndex(
 }
 
 /**
- * Index of the user message that prompted the agent's current run, when it lies after
- * `prevStart`, or `null`. Steering messages Pi delivers mid-run follow a `toolResult`, so
- * they are skipped: the prompt is the last user message not preceded by one.
+ * Index of the user message that prompted the agent's current run, when it lies at or
+ * after `prevStart`, or `null`. Steering messages Pi delivers mid-run follow a
+ * `toolResult` (several may arrive together), so they are skipped: the prompt is the last
+ * user message whose nearest earlier non-user message is not a `toolResult`.
  */
 export function findRunPromptIndex(
   messages: readonly AgentMessage[],
   prevStart: number,
 ): number | null {
-  for (let i = messages.length - 1; i > prevStart; i -= 1) {
-    if (
-      messages[i]?.role === "user" &&
-      messages[i - 1]?.role !== "toolResult"
-    ) {
-      return i;
-    }
+  for (let i = messages.length - 1; i >= prevStart; i -= 1) {
+    if (messages[i]?.role !== "user") continue;
+    let j = i - 1;
+    while (j >= 0 && messages[j]?.role === "user") j -= 1;
+    if (messages[j]?.role !== "toolResult") return i;
   }
   return null;
 }

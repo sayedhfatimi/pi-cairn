@@ -93,8 +93,10 @@ export interface CloseAndAdvanceTaskParams {
   readonly model?: PiModelInfo | undefined;
   readonly nowMs?: number;
   /**
-   * `true` when the host reported the agent idle, so no tool call can be in flight (an
-   * unpaired call at the tail was left by a crash). A model close never sets it.
+   * The agent's run state as the host reports it; a model close never sets it. `true`: no
+   * tool call can be in flight (an unpaired call at the tail was left by a crash). `false`:
+   * a run is in progress, so a human close starts the next task at the run's prompt.
+   * Omitted: only an unpaired tool call at the tail counts as in flight.
    */
   readonly agentIdle?: boolean | undefined;
 }
@@ -329,14 +331,21 @@ export class PiCairnManager {
         "This assistant message opened the active task (a close already ran in it), so the task has nothing to close yet. Continue the task and close it once it holds work.",
       );
     }
-    // A human or RPC close while the agent runs (not reported idle): the run's prompt and
+    // A human or RPC close while the agent runs (`agentIdle: false`): the run's prompt and
     // everything after it start the next task, so the instruction is never dropped while
     // the model streams, between a tool result and the next reply, or mid-chain. A model
     // close keeps the in-flight boundary.
     const runPromptIndex =
-      params.actor !== "model_autonomous" && params.agentIdle !== true
+      params.actor !== "model_autonomous" && params.agentIdle === false
         ? findRunPromptIndex(branchMessages, safePrevStart)
         : null;
+    if (runPromptIndex !== null && runPromptIndex <= safePrevStart) {
+      // The active task holds only the running prompt: closing it would archive and prune
+      // the instruction the agent is working on.
+      throw new Error(
+        "The active task holds only the current run, so closing it now would drop its prompt. Close it once the run finishes.",
+      );
+    }
     const syncEndIndex =
       runPromptIndex ??
       computeSyncEndIndex(branchMessages, inFlightCallIndex, safePrevStart);

@@ -480,6 +480,49 @@ describe("PiCairnManager paths", () => {
       assistantToolMsg("s2", "read", { path: "b.ts" }),
     ];
     expect(findRunPromptIndex(run, 0)).toBe(2);
-    expect(findRunPromptIndex(run, 2)).toBeNull();
+    expect(findRunPromptIndex(run, 2)).toBe(2);
+    expect(findRunPromptIndex(run, 3)).toBeNull();
+    // Two steering messages delivered together are both skipped.
+    const twoSteers = [
+      ...run.slice(0, 6),
+      userMsg("second steering note"),
+      assistantToolMsg("s3", "read", { path: "c.ts" }),
+    ];
+    expect(findRunPromptIndex(twoSteers, 0)).toBe(2);
+  });
+
+  test("R5-03: a command close mid-run is refused when the task holds only the running prompt", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-onlyrun" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("ONLY_PROMPT do the thing"));
+    await host.emit("context", { type: "context", messages: branch() });
+    host.setIdle(false);
+    await cairnCmd?.handler("close nothing yet", host.ctx);
+    expect(host.notifications.at(-1)).toEqual({
+      msg: "cairn error: The active task holds only the current run, so closing it now would drop its prompt. Close it once the run finishes.",
+      type: "error",
+    });
+    host.sm.appendMessage(
+      assistantToolMsg("tc_o1", "read", { path: "a.ts" }, { timestamp: 2001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("tc_o1", "read", "O_CONTENTS", 2002));
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    host.setIdle(true);
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("ONLY_PROMPT");
+    expect(sent).not.toContain("nothing yet");
   });
 });
