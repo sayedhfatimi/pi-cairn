@@ -366,7 +366,7 @@ export class PiCairnManager {
   ): Promise<CloseAndAdvanceTaskResult> {
     const nowMs = params.nowMs ?? Date.now();
     const session = await this.getOrOpen(params.model);
-    const { cursor, era } = this.loadHistoryState();
+    const { cursor, era, cursorEventSeq } = this.loadHistoryState();
 
     // Read the exact current branch messages from Pi's SessionManager so the final
     // assistant reply of Task N is included in Task N's archive before closing.
@@ -403,6 +403,7 @@ export class PiCairnManager {
       messages: branchMessages,
       cursor,
       era,
+      cursorEventSeq,
       cursorBoundary: cursor.activeTaskStartIndex,
     });
     const safePrevStart = snapToAtomicBoundary(
@@ -460,6 +461,7 @@ export class PiCairnManager {
             messages: syncSlice,
             cursor,
             era,
+            cursorEventSeq,
             cursorBoundary: safePrevStart,
           });
     const seqBeforeSync = session.state.lastSeq;
@@ -478,6 +480,7 @@ export class PiCairnManager {
             messages: branchMessages,
             cursor,
             era,
+            cursorEventSeq,
             cursorBoundary: safePrevStart,
           });
 
@@ -509,10 +512,11 @@ export class PiCairnManager {
       try {
         await session.withdrawTurns(keptTurnIds);
       } catch (err) {
-        // The close goes ahead; the kept messages are then archived twice.
+        // The close goes ahead; the kept messages stay archived with the closed task and
+        // in view for the next task (the cursor's boundary, written after it started).
         const message = err instanceof Error ? err.message : String(err);
         console.warn(
-          `pi-cairn: close could not withdraw ${keptTurnIds.length} turn(s) kept for the next task; they stay in the closed task's archive too (${message})`,
+          `pi-cairn: close could not withdraw ${keptTurnIds.length} turn(s) kept for the next task; they stay in the closed task's archive (the next task shows them but does not record them again) (${message})`,
         );
       }
     }
@@ -693,7 +697,7 @@ export class PiCairnManager {
     nowMs = Date.now(),
   ): Promise<void> {
     if (!this.hasActiveState()) return;
-    const { cursor, era } = this.loadHistoryState();
+    const { cursor, era, cursorEventSeq } = this.loadHistoryState();
     // A close that could not read the branch left its boundary to the next context hook.
     if (cursor.pendingBoundaryAdvance) return;
     const branchMessages = this.readBranchMessages();
@@ -704,6 +708,7 @@ export class PiCairnManager {
       messages: branchMessages,
       cursor,
       era,
+      cursorEventSeq,
       cursorBoundary: cursor.activeTaskStartIndex,
     });
     const nextSyncedCount = await applyPiHistorySync(

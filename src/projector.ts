@@ -230,6 +230,7 @@ export async function projectPiContext(
     cursorBoundary: pendingBoundary ?? params.cursor.activeTaskStartIndex,
     ...(pendingBoundary !== undefined ? { skipBefore: pendingBoundary } : {}),
     converterVersion: params.converterVersion,
+    cursorEventSeq: params.cursorEventSeq,
   });
   const syncedMessageCount = await applyPiHistorySync(
     session,

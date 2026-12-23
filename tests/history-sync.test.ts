@@ -782,6 +782,59 @@ describe("history sync: a close keeps messages for the next task once (Task 4)",
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("withdraw");
     expect(await t.taskText(closedTaskId)).toContain("KEPT_PROMPT");
+    withdraw.mockRestore();
+    // The kept prompt stays in view for the next task (owner default 5 accepts the
+    // archive copy, not losing it from view), hook after hook.
+    t.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "closed"));
+    for (let hook = 0; hook < 2; hook += 1) {
+      const res = await t.hook();
+      expect(res.prunedCount).toBe(2);
+      expect(JSON.stringify(res.messages)).toContain("KEPT_PROMPT");
+    }
+    expect(await t.count("KEPT_PROMPT")).toBe(1);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a withdrawal that throws during a mid-run human close keeps the run in view", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("RUN_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("t1", "read", { path: "a.ts" }));
+    t.sm.appendMessage(toolResultMsg("t1", "read", "T1_OUT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("t2", "bash", { cmd: "ls" }));
+    const withdraw = spyOn(
+      ContextSession.prototype,
+      "withdrawTurns",
+    ).mockImplementation(async () => {
+      throw new Error("withdraw refused");
+    });
+    restores.push(() => withdraw.mockRestore());
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    restores.push(() => warn.mockRestore());
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: false,
+    });
+    withdraw.mockRestore();
+    t.sm.appendMessage(toolResultMsg("t2", "bash", "T2_OUT"));
+    for (let hook = 0; hook < 2; hook += 1) {
+      const res = await t.hook();
+      expect(res.prunedCount).toBe(2);
+      const view = JSON.stringify(res.messages);
+      for (const marker of ["RUN_PROMPT", "T1_OUT", "T2_OUT"]) {
+        expect(view).toContain(marker);
+      }
+    }
+    for (const marker of ["RUN_PROMPT", "T1_OUT", "T2_OUT"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
   });
 });
 
@@ -988,5 +1041,99 @@ describe("history sync: review round 2", () => {
     const cursor = await blindManager(t, () => true).loadCursor();
     expect(cursor.syncedMessageCount).toBe(synced);
     expect(cursor.activeTaskStartIndex).toBe(0);
+  });
+});
+
+describe("history sync: review round 3", () => {
+  test("repeated short prompts: a null edit on the active task's first prompt does not jump to its repeat", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    const firstContinue = t.sm.appendMessage(userMsg("continue"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2_LEGIT"));
+    t.sm.appendMessage(userMsg("continue"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A3"));
+    t.sm.appendMessage(userMsg("Q4"));
+    await t.hook();
+    t.sm.appendContextEdit(firstContinue, null);
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(2);
+    expect(JSON.stringify(res.messages)).toContain("A2_LEGIT");
+    for (const marker of ["A2_LEGIT", "A3", "Q4", "continue"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    const withdrawn = await t.withdrawnCount();
+    await t.hook();
+    expect(await t.withdrawnCount()).toBe(withdrawn);
+  });
+
+  test("repeated short prompts: an edit on a closed task does not pull its repeat into the active task", async () => {
+    const t = await start();
+    const x = t.sm.appendMessage(userMsg("X"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("ok"));
+    t.sm.appendMessage(userMsg("go"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    t.sm.appendMessage(userMsg("go"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    await t.hook();
+    t.sm.appendContextEdit(x, {
+      content: [{ type: "text", text: "X_EDITED" }],
+    });
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(4);
+    expect(await t.count("A1")).toBe(1);
+    expect(await t.count("A2")).toBe(1);
+    expect(await t.count("Q3")).toBe(1);
+    expect(await t.count('"go"')).toBe(2);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a lost close-cursor write after a compaction does not record the kept messages again", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-r3-compact-close");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    const keptId = t.sm.appendMessage(userMsg("Q2_KEPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2_KEPT"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    await t.manager.onPiCompacted({
+      id: t.sm.appendCompaction("SUMMARY", keptId, 1),
+    });
+    t.loseCursorWrites(true);
+    await expect(
+      t.manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "Task 1",
+        model: MODEL,
+        agentIdle: true,
+      }),
+    ).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(userMsg("Q3"));
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(3);
+    for (const marker of ["Q2_KEPT", "A2_KEPT", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
   });
 });
