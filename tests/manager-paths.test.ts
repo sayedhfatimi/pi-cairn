@@ -1409,6 +1409,139 @@ describe("mid-run close with an observed run start", () => {
     expect(sent).not.toContain("] nothing yet (ref:");
   });
 
+  // Pi appends `!cmd` output and a custom message sent without `triggerTurn` at once while
+  // idle, before the next run's `before_agent_start`: they stay with the prompt they precede.
+  const idleBash = (output: string) =>
+    ({
+      role: "bashExecution",
+      command: "git diff",
+      output,
+      exitCode: 0,
+      cancelled: false,
+      truncated: false,
+      timestamp: 2500,
+    }) as Parameters<SessionManager["appendMessage"]>[0];
+
+  test("idle `!cmd` output before a later run's prompt stays in view with it", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-idle-bash",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    host.sm.appendMessage(idleBash("BASHOUT diff --git a/x"));
+    await startRun({ messageType: "user", prompt: "REVIEW_PROMPT" });
+    host.sm.appendMessage(userMsg("REVIEW_PROMPT review this diff", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "x" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "X_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Written (ref:");
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("REVIEW_PROMPT");
+    expect(sent).not.toContain("FIRST_ANSWER");
+  });
+
+  test("a run opening the task with idle `!cmd` output before its prompt is refused", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-idle-bash-opening",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(idleBash("BASHOUT diff --git a/x"));
+    await startRun({ messageType: "user", prompt: "REVIEW_PROMPT" });
+    // Before the prompt is appended, and after.
+    expect(await cairn("close only the diff")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(userMsg("REVIEW_PROMPT review this diff", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "x" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close only the diff")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "X_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("REVIEW_PROMPT");
+    expect(sent).not.toContain("] only the diff (ref:");
+  });
+
+  test("a run opening the task with an idle custom message before its prompt is refused", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-idle-custom-opening",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    // `pi.sendMessage(...)` without `triggerTurn` while idle is appended at once.
+    host.sm.appendCustomMessageEntry(
+      "context-extension",
+      "CUSTOM_NOTE the CI is red",
+      true,
+    );
+    await startRun({ messageType: "user", prompt: "FIX_PROMPT" });
+    host.sm.appendMessage(userMsg("FIX_PROMPT fix the CI", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "ci.yml" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close only the note")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "CI_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("CUSTOM_NOTE");
+    expect(sent).toContain("FIX_PROMPT");
+    expect(sent).not.toContain("] only the note (ref:");
+  });
+
+  test("idle `!cmd` output after a `terminate: true` tool result stays with the next run", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-terminate-bash",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT deploy it" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "deploy", {}, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "deploy", "DEPLOY_OUTPUT", 1002));
+    await settleRun();
+    host.sm.appendMessage(idleBash("BASHOUT tail of the log"));
+    await startRun({ messageType: "user", prompt: "SECOND_PROMPT" });
+    host.sm.appendMessage(userMsg("SECOND_PROMPT check the logs", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "read", { path: "log" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Deployed")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t2", "read", "LOG_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Deployed (ref:");
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("SECOND_PROMPT");
+    expect(sent).not.toContain("DEPLOY_OUTPUT");
+  });
+
   test("without an observed run start the branch is read as before", async () => {
     // Unobserved (e.g. the extension loaded mid-run): the terminate case is still refused.
     const { host, cairn, context, startRun, settleRun } = await startHost(

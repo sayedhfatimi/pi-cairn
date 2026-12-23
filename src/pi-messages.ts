@@ -634,7 +634,7 @@ export function computeSyncEndIndex(
  * A message that reaches the model as a user turn: those `convertPiMessagesToTurns`
  * records, plus Pi's compaction and branch summaries (which can hold a compacted prompt).
  */
-function isUserLike(message: AgentMessage | undefined): boolean {
+export function isUserLike(message: AgentMessage | undefined): boolean {
   if (message === undefined) return false;
   if (message.role === "bashExecution") return !message.excludeFromContext;
   return (
