@@ -470,6 +470,14 @@ export class PiCairnManager {
       syncSlice,
       slicePlan,
       nowMs,
+      (err) => {
+        // The close goes ahead (owner default 5); its archive keeps the turns as first
+        // recorded.
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `pi-cairn: close sync could not withdraw ${slicePlan.withdraw.length} turn(s) whose messages changed; the closed task's archive keeps them as first recorded (${message})`,
+        );
+      },
     );
     // The branch plan still holds unless the sync withdrew or recorded turns.
     const branchPlanAfterSync =
