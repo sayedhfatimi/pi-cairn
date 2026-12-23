@@ -3,6 +3,7 @@ import {
   type ArchiveRef,
   type BudgetConfig,
   type Clock,
+  type ColdCacheConfirmation,
   ContextSession,
   type ControllerMode,
   DEFAULT_BUDGET_CONFIG,
@@ -106,6 +107,10 @@ export interface ProjectContextParams {
   readonly systemPromptText: string;
   readonly model?: PiModelInfo | undefined;
   readonly nowMs?: number;
+  /** See `ProjectPiContextParams.onColdCacheAcknowledged`. */
+  readonly onColdCacheAcknowledged?:
+    | ((notice: ColdCacheConfirmation) => void)
+    | undefined;
 }
 
 /** `inspect()` result: `snapshot` is `null` while cairn is inactive on the branch. */
@@ -421,6 +426,7 @@ export class PiCairnManager {
       modelKey,
       options: this.options,
       nowMs: params.nowMs,
+      onColdCacheAcknowledged: params.onColdCacheAcknowledged,
     });
 
     if (cursorNeedsPersist(cursor, result.cursor)) {

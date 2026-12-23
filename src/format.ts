@@ -1,4 +1,5 @@
 import {
+  type ColdCacheConfirmation,
   resolveZone4NudgeThreshold,
   type SessionInspection,
   type TaskCloseOutcome,
@@ -251,4 +252,14 @@ export function closeResultDetails(closed: CloseAndAdvanceTaskResult) {
     nextTaskId: closed.nextTaskId,
     prunedMessageCount: closed.prunedMessageCount,
   };
+}
+
+/**
+ * The human notice for a `coldCacheMode: "confirm"` request Pi sent anyway (it counts as
+ * acknowledged).
+ */
+export function formatColdCacheAcknowledged(
+  notice: ColdCacheConfirmation,
+): string {
+  return `cairn: cold cache. The session was idle for ${notice.idleTimeMs}ms (cacheTTL ${notice.cacheTTLMs}ms) with ${notice.staleWorkingTokens} tokens of stale working material. Pi sent this request anyway, so it pays a cold-cache write and counts as acknowledged. Next time, run "/cairn close <stub>" before resuming to trim context first.`;
 }

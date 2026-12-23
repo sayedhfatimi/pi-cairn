@@ -3,6 +3,7 @@ import type {
   ExtensionContext,
   ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
+import type { ColdCacheConfirmation } from "@sayedhfatimi/cairn/core";
 import type { PiSessionManagerLike } from "./branch-store.js";
 import { PiCairnManager } from "./cairn-manager.js";
 import {
@@ -10,7 +11,7 @@ import {
   getCairnArgumentCompletions,
 } from "./commands.js";
 import { loadPiCairnOptions } from "./config.js";
-import { formatStatusBar } from "./format.js";
+import { formatColdCacheAcknowledged, formatStatusBar } from "./format.js";
 import { registerCairnTools, syncActiveControllerTools } from "./tools.js";
 import { type PiCairnOptions, toModelInfo } from "./types.js";
 
@@ -123,13 +124,25 @@ export function createPiCairnExtension(
     pi.on("context", async (event, ctx) => {
       syncContext(ctx, false);
       try {
+        let coldCacheNotice: ColdCacheConfirmation | undefined;
         const result = await manager.runExclusive(() =>
           manager.projectContext({
             messages: event.messages,
             systemPromptText: activeSystemPrompt || ctx.getSystemPrompt(),
             model: toModelInfo(ctx),
+            onColdCacheAcknowledged: (notice) => {
+              coldCacheNotice = notice;
+            },
           }),
         );
+        if (coldCacheNotice !== undefined) {
+          const text = formatColdCacheAcknowledged(coldCacheNotice);
+          if (ctx.hasUI) {
+            ctx.ui.notify(text, "warning");
+          } else {
+            process.stderr.write(`${text}\n`);
+          }
+        }
         await refreshStatus(ctx);
         if (!result.modified || result.messages === undefined) {
           return undefined;
