@@ -304,15 +304,17 @@ export class PiCairnManager {
 
   /**
    * Index of the running run's prompt for a mid-run close (see `closeAndAdvanceTask`), or
-   * `null` when none is found. A run whose observed start lies after the task's start and
-   * has nothing user-like yet (its prompt not appended) starts there.
+   * `null` when none is found. With no observed start, or one before the task's start (a
+   * model close in this run opened the task), the search starts at the task's start. From
+   * an observed start at or after it, a run with nothing user-like yet (its prompt not
+   * appended) starts at its observed start, so a run about to open the task is refused.
    */
   private findRunPrompt(
     messages: readonly AgentMessage[],
     taskStart: number,
   ): number | null {
     const runStart = this.locateRunStart(messages.length);
-    if (runStart === undefined || runStart <= taskStart) {
+    if (runStart === undefined || runStart < taskStart) {
       return findRunPromptIndex(messages, taskStart);
     }
     return findRunPromptIndex(messages, runStart) ?? runStart;
