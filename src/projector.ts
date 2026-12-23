@@ -2,6 +2,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   CAIRN_TOOL_NAMES,
   type CanonicalSessionState,
+  type ColdCacheConfirmation,
   type ContextSession,
   extractLegacyRestoreIds,
   type HarnessHeader,
@@ -124,6 +125,14 @@ export interface ProjectPiContextParams {
   readonly modelKey: string;
   readonly options: PiCairnOptions;
   readonly nowMs?: number | undefined;
+  /**
+   * Called once when `coldCacheMode: "confirm"` blocked this request: Pi sends it anyway,
+   * so it counts as acknowledged (its telemetry is recorded and later steps are warm) and
+   * the host tells the human.
+   */
+  readonly onColdCacheAcknowledged?:
+    | ((notice: ColdCacheConfirmation) => void)
+    | undefined;
 }
 
 export interface PiProjectionResult {
@@ -260,10 +269,28 @@ export async function projectPiContext(
 
   // Run Stage-1 deterministic masking explicitly (never silently committing unprojected
   // Stage-2 compaction inside prepareRequest).
+  let acknowledgeColdCache = params.cursor.acknowledgeNextColdCache === true;
   let prepared = await session.prepareRequest(header, pendingInput, {
     autoCompact: false,
-    acknowledgeColdCache: params.cursor.acknowledgeNextColdCache === true,
+    acknowledgeColdCache,
   });
+
+  // Pi sends the request whatever this hook returns, so a cold-cache confirmation block
+  // cannot hold it: the sent request counts as acknowledged. Preparing it again with the
+  // acknowledgement records its telemetry, so the following steps are warm.
+  let coldCacheNotice: ColdCacheConfirmation | undefined;
+  if (
+    prepared.status === "blocked" &&
+    prepared.reason.kind === "ColdCacheConfirmation"
+  ) {
+    coldCacheNotice = prepared.reason;
+    acknowledgeColdCache = true;
+    prepared = await session.prepareRequest(header, pendingInput, {
+      autoCompact: false,
+      acknowledgeColdCache,
+    });
+    params.onColdCacheAcknowledged?.(coldCacheNotice);
+  }
 
   const zone4TotalTokens =
     prepared.telemetry.zoneTokens.zone4WorkingMaterial +
@@ -289,7 +316,7 @@ export async function projectPiContext(
     if (masked.stage1MaskedCount > 0) {
       prepared = await session.prepareRequest(header, pendingInput, {
         autoCompact: false,
-        acknowledgeColdCache: params.cursor.acknowledgeNextColdCache === true,
+        acknowledgeColdCache,
       });
     }
   }
@@ -354,12 +381,15 @@ export async function projectPiContext(
   }
 
   let projection: RequestProjection | null = null;
-  if (prepared.status === "ready") {
-    projection = prepared.projection;
-  } else if (prepared.reason.kind === "ColdCacheConfirmation") {
+  if (coldCacheNotice !== undefined) {
+    // The acknowledged request keeps the blocked rendering: Zones 2–4 from state plus the
+    // advisory. Being ready now, it also gets Stage-1 masking and nudges like any request.
     advisories.push(
-      `${prepared.reason.message} Run "/cairn ack" or "/cairn close <stub>" to trim context.`,
+      `${coldCacheNotice.message} Run "/cairn ack" or "/cairn close <stub>" to trim context.`,
     );
+  }
+  if (prepared.status === "ready") {
+    if (coldCacheNotice === undefined) projection = prepared.projection;
   } else if (prepared.reason.kind === "BudgetConflict") {
     advisories.push(
       `${prepared.reason.message} Unpin stale pins or run "/cairn close <stub>".`,

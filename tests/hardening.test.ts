@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -680,5 +680,132 @@ describe("pi-cairn hardening", () => {
     })) as { messages?: AgentMessage[] } | undefined;
     // Under 25:1 (net 24x surcharge on ~1k suffix = 24k > ~1k * 4 = 4k), tc-r1 must NOT be masked!
     expect(JSON.stringify(res?.messages)).not.toContain("Masked tool output");
+  });
+});
+
+describe("review 2026-12-22 fixes", () => {
+  test("R5-01: confirm mode counts a sent blocked request as acknowledged, so later steps are warm and masked", async () => {
+    let nowMs = 1_000_000;
+    const sm = SessionManager.inMemory("/tmp/pi-cairn-cold-ack");
+    const manager = new PiCairnManager({
+      getSessionManager: () => sm,
+      appendEntry: (t, d) => {
+        sm.appendCustomEntry(t, d);
+      },
+      clock: { now: () => nowMs },
+      options: {
+        coldCacheMode: "confirm",
+        defaultCacheTTLMs: 60_000,
+        autoMask: true,
+        budget: {
+          compactionThreshold: 900,
+          maskRecencyTurns: 1,
+          minMaskTargetTokens: 200,
+          minReclaimTokens: 200,
+          coldCacheThresholdTokens: 50,
+          zone4NudgeThreshold: 0,
+        },
+      },
+    });
+    const model = { provider: "openai", id: "gpt-5.4-mini" };
+    const session = await manager.getOrOpen(model);
+    await session.updatePlan("Phase 1 -> Phase 2", "Initial");
+    const notices: { idleTimeMs: number }[] = [];
+    const project = (messages: AgentMessage[]) =>
+      manager.projectContext({
+        messages,
+        systemPromptText: "Pi base",
+        model,
+        nowMs,
+        onColdCacheAcknowledged: (notice) => {
+          notices.push(notice);
+        },
+      });
+    const big = (tag: string) => `const ${tag} = 'payload';\n`.repeat(180);
+
+    const u1 = userMsg("Check file");
+    const a1 = assistantToolMsg("tc_ack_1", "read", { path: "a.ts" });
+    const tr1 = toolResultMsg("tc_ack_1", "read", big("a"));
+    const a2 = assistantTextMsg("Done reading.");
+    await project([u1, a1, tr1, a2, userMsg("Continue")]);
+    expect(notices).toHaveLength(0);
+
+    // Idle past the TTL: Pi sends the prompt anyway (nothing holds it).
+    nowMs += 120_000;
+    const coldAt = nowMs;
+    const u2 = userMsg("Back after break", 2000);
+    const history = [u1, a1, tr1, a2, userMsg("Continue"), u2];
+    await project(history);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.idleTimeMs).toBe(120_000);
+    // The sent request counts as acknowledged: its telemetry is recorded.
+    expect((await manager.inspect(model)).snapshot?.lastRequestAt).toBe(coldAt);
+
+    // Later steps are warm: no advisory, u2 stays byte-identical, Stage-1 auto-masking
+    // runs again (tr3 once a later user turn makes it old enough), and the human is not
+    // notified again.
+    nowMs += 3_000;
+    const a3 = assistantToolMsg("tc_ack_3", "read", { path: "b.ts" });
+    const tr3 = toolResultMsg("tc_ack_3", "read", big("b"), 2002);
+    const step2 = await project([...history, a3, tr3]);
+    nowMs += 3_000;
+    const step3 = await project([
+      ...history,
+      a3,
+      tr3,
+      assistantTextMsg("Read b.", { timestamp: 2003 }),
+      userMsg("Next", 2004),
+    ]);
+
+    for (const step of [step2, step3]) {
+      expect(JSON.stringify(step.messages)).not.toContain("exceeds cacheTTL");
+    }
+    const userTurn = (msgs: AgentMessage[] | undefined) =>
+      JSON.stringify(
+        msgs?.find((m) => JSON.stringify(m).includes("Back after break")),
+      );
+    expect(userTurn(step3.messages)).toBe(userTurn(step2.messages));
+    const tr3Sent = step3.messages?.find(
+      (m) => m.role === "toolResult" && m.toolCallId === "tc_ack_3",
+    );
+    expect(JSON.stringify(tr3Sent)).toContain("Masked tool output");
+    expect(notices).toHaveLength(1);
+  });
+
+  test("R5-01: the context hook tells the human with ui.notify when a cold request is acknowledged", async () => {
+    const t0 = new Date("2026-12-23T10:00:00Z").getTime();
+    setSystemTime(t0);
+    try {
+      const host = createMockPiHost({ cwd: "/tmp/pi-cairn-cold-notify" });
+      createPiCairnExtension({
+        coldCacheMode: "confirm",
+        defaultCacheTTLMs: 60_000,
+        budget: { coldCacheThresholdTokens: 1 },
+      })(host.pi);
+      await host.emit("session_start", {
+        type: "session_start",
+        reason: "startup",
+      });
+      await host.commands.get("cairn")?.handler("plan Cold plan", host.ctx);
+      const history: AgentMessage[] = [
+        userMsg("First prompt"),
+        assistantTextMsg("First answer with some working material."),
+      ];
+      await host.emit("context", { type: "context", messages: history });
+      const before = host.notifications.length;
+
+      setSystemTime(t0 + 120_000);
+      await host.emit("context", {
+        type: "context",
+        messages: [...history, userMsg("Back after break")],
+      });
+      const added = host.notifications.slice(before);
+      expect(added).toHaveLength(1);
+      expect(added[0]?.type).toBe("warning");
+      expect(added[0]?.msg).toContain("idle for 120000ms (cacheTTL 60000ms)");
+      expect(added[0]?.msg).toContain("counts as acknowledged");
+    } finally {
+      setSystemTime();
+    }
   });
 });
