@@ -1411,7 +1411,7 @@ describe("mid-run close with an observed run start", () => {
 
   // Pi appends `!cmd` output and a custom message sent without `triggerTurn` at once while
   // idle, before the next run's `before_agent_start`: they stay with the prompt they precede.
-  const idleBash = (output: string) =>
+  const idleBash = (output: string, excludeFromContext = false) =>
     ({
       role: "bashExecution",
       command: "git diff",
@@ -1420,6 +1420,7 @@ describe("mid-run close with an observed run start", () => {
       cancelled: false,
       truncated: false,
       timestamp: 2500,
+      ...(excludeFromContext ? { excludeFromContext } : {}),
     }) as Parameters<SessionManager["appendMessage"]>[0];
 
   test("idle `!cmd` output before a later run's prompt stays in view with it", async () => {
@@ -1540,6 +1541,132 @@ describe("mid-run close with an observed run start", () => {
     expect(sent).toContain("BASHOUT");
     expect(sent).toContain("SECOND_PROMPT");
     expect(sent).not.toContain("DEPLOY_OUTPUT");
+  });
+
+  test("idle `!cmd` output before a `!!cmd` stays with the later run's prompt", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-excluded-bash",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    // `!cmd` output in context, then `!!cmd` output kept out of it.
+    host.sm.appendMessage(idleBash("BASHOUT diff --git a/x"));
+    host.sm.appendMessage(idleBash("EXCLUDED_OUT", true));
+    await startRun({ messageType: "user", prompt: "REVIEW_PROMPT" });
+    host.sm.appendMessage(userMsg("REVIEW_PROMPT review this diff", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "x" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "X_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Written (ref:");
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("REVIEW_PROMPT");
+    expect(sent).not.toContain("FIRST_ANSWER");
+  });
+
+  test("a run opening the task with `!cmd` and `!!cmd` output before its prompt is refused", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-excluded-bash-opening",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(idleBash("BASHOUT diff --git a/x"));
+    host.sm.appendMessage(idleBash("EXCLUDED_OUT", true));
+    await startRun({ messageType: "user", prompt: "REVIEW_PROMPT" });
+    host.sm.appendMessage(userMsg("REVIEW_PROMPT review this diff", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "x" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close only the diff")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "X_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("REVIEW_PROMPT");
+    expect(sent).not.toContain("] only the diff (ref:");
+  });
+
+  test("a later run after a `/compact` that kept only idle `!cmd` output can be closed", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-compact-bash",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    await context();
+    host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await settleRun();
+    const bashId = host.sm.appendMessage(idleBash("BASHOUT huge log"));
+    // `/compact` cuts at the big `!cmd` output: the summary and that output stay.
+    await host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "manual",
+    });
+    host.sm.appendCompaction("SUMMARY_TEXT of the task so far", bashId, 1_000);
+    await host.emit("session_compact", {
+      type: "session_compact",
+      fromExtension: false,
+      reason: "manual",
+      willRetry: false,
+    });
+    await startRun({ messageType: "user", prompt: "NEXT_PROMPT" });
+    host.sm.appendMessage(userMsg("NEXT_PROMPT read the log", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "log" }, { timestamp: 3001 }),
+    );
+    // The task began before this run (its summary is not the run's): the close goes ahead.
+    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "LOG_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Written (ref:");
+    expect(sent).toContain("BASHOUT");
+    expect(sent).toContain("NEXT_PROMPT");
+    expect(sent).not.toContain("SUMMARY_TEXT");
+  });
+
+  test("a user message just before a later run's start is not pulled into it", async () => {
+    // A steer left after the last tool result of a run (not reachable in Pi 1.10, which
+    // delivers steering inside the run) belongs to that run, not to the next one.
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-trailing-steer",
+    );
+    await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    host.sm.appendMessage(userMsg("FIRST_PROMPT deploy it"));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t0", "read", { path: "a" }, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t0", "read", "A_CONTENTS", 1002));
+    host.sm.appendMessage(userMsg("STEER_NOTE also b", 1003));
+    await settleRun();
+    await startRun({ messageType: "user", prompt: "SECOND_PROMPT" });
+    host.sm.appendMessage(userMsg("SECOND_PROMPT next", 3000));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "b" }, { timestamp: 3001 }),
+    );
+    expect(await cairn("close Deployed")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "B_CONTENTS", 3002));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Deployed (ref:");
+    expect(sent).toContain("SECOND_PROMPT");
+    expect(sent).not.toContain("STEER_NOTE");
+    expect(sent).not.toContain("A_CONTENTS");
   });
 
   test("without an observed run start the branch is read as before", async () => {

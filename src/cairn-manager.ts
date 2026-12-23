@@ -44,7 +44,7 @@ import {
   findInFlightToolCallIndex,
   findRunPromptIndex,
   isNudgeablePiTail,
-  isUserLike,
+  isRunPreface,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import {
@@ -307,11 +307,13 @@ export class PiCairnManager {
    * Index of the running run's prompt for a mid-run close (see `closeAndAdvanceTask`), or
    * `null` when none is found. With no observed start, or one before the task's start (a
    * model close in this run opened the task), the search starts at the task's start. From
-   * an observed start at or after it, the search starts at the run's block: the observed
-   * start, moved back over the user-like messages Pi appended while idle just before it
-   * (`!cmd` output, a custom message sent without `triggerTurn`), never before the task's
-   * start, so they stay with the prompt they precede. A run with nothing user-like yet
-   * (its prompt not appended) starts there, so a run about to open the task is refused.
+   * an observed start at or after it, the run begins at the observed start moved back over
+   * what Pi added while idle just before it (`isRunPreface`: `!cmd` and `!!cmd` output,
+   * a custom message sent without `triggerTurn`, a branch summary), never before the
+   * task's start, so that output stays with the prompt it precedes. That is the run's
+   * prompt unless the search from it finds one after the observed start (a follow-up Pi
+   * delivered inside the run); with nothing found yet (the prompt not appended) it is too,
+   * so a run about to open the task is refused.
    */
   private findRunPrompt(
     messages: readonly AgentMessage[],
@@ -322,10 +324,11 @@ export class PiCairnManager {
       return findRunPromptIndex(messages, taskStart);
     }
     let from = runStart;
-    while (from > taskStart && isUserLike(messages[from - 1])) {
+    while (from > taskStart && isRunPreface(messages[from - 1])) {
       from -= 1;
     }
-    return findRunPromptIndex(messages, from) ?? from;
+    const found = findRunPromptIndex(messages, from);
+    return found !== null && found > runStart ? found : from;
   }
 
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
@@ -472,13 +475,14 @@ export class PiCairnManager {
     }
     // A human or RPC close while the agent runs (`agentIdle: false`): the run's prompt and
     // everything after it start the next task, so the instruction is never dropped while
-    // the model streams, between a tool result and the next reply, or mid-chain. The prompt
-    // is read off the branch, from the active task's start and no earlier than where the
-    // extension saw Pi start the run (`before_agent_start`), so a block before the run is
-    // never taken for its prompt, while a follow-up Pi delivers inside the run still counts
-    // as one. Without an observed start (a restart mid-run, a compaction since, a direct
-    // API call) the search starts at the task's start. A model close keeps the in-flight
-    // boundary.
+    // the model streams, between a tool result and the next reply, or mid-chain. The run
+    // begins where the extension saw Pi start it (`before_agent_start`), together with the
+    // `!cmd` output, custom messages and branch summary Pi added while idle just before it,
+    // and never before the active task's start; nothing earlier is taken for its prompt,
+    // while a follow-up Pi delivers inside the run still counts as one (`findRunPrompt`).
+    // Without an observed start (a restart mid-run, a compaction since, a direct API call)
+    // the prompt is read off the branch from the task's start. A model close keeps the
+    // in-flight boundary.
     const runPromptIndex =
       params.actor !== "model_autonomous" &&
       params.agentIdle === false &&
