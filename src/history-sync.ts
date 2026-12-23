@@ -1,7 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   type ContextSession,
-  type ReconcileResult,
   type RequestProjection,
   reconcileRecordedTurns,
   type TaskId,
