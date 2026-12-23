@@ -309,14 +309,18 @@ export class PiCairnManager {
     // belong to the next task. Nothing is in flight while the agent is idle.
     // Pi reports the agent busy from `agent_end` until `agent_settled`, and again from the
     // next `_startRun` before its prompt is appended. When the branch ends on a final
-    // assistant reply (`stop` or `length`), the run is over: the close is an idle one.
+    // assistant reply, the run is over: a human or RPC close is an idle one. Final means
+    // `stop` with no tool calls (Pi runs those whatever the stop reason) and no silent
+    // context overflow (input over the window, which Pi retries after compacting, as it
+    // may a `length` reply).
     const tail = branchMessages[branchMessages.length - 1];
-    // (A reply carrying tool calls is never final: Pi runs them whatever the stop reason.)
     const runFinished =
       params.actor !== "model_autonomous" &&
       tail?.role === "assistant" &&
-      (tail.stopReason === "stop" || tail.stopReason === "length") &&
-      !tail.content.some((block) => block.type === "toolCall");
+      tail.stopReason === "stop" &&
+      !tail.content.some((block) => block.type === "toolCall") &&
+      tail.usage.input + tail.usage.cacheRead <=
+        this.resolveContextWindow(params.model ?? this.activeModel);
     const agentIdle = params.agentIdle === true || runFinished;
     const inFlightCallIndex = agentIdle
       ? null

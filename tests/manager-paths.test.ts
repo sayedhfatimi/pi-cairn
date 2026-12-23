@@ -1002,4 +1002,37 @@ describe("PiCairnManager paths", () => {
     });
     expect(inside.prunedMessageCount).toBe(2);
   });
+
+  test("R5-03: a reply Pi will retry (length, silent overflow) is not a finished run", async () => {
+    const close = async (reply: ReturnType<typeof assistantTextMsg>) => {
+      const { sm, manager } = setup();
+      sm.appendMessage(userMsg("earlier"));
+      sm.appendMessage(assistantTextMsg("earlier answer"));
+      sm.appendMessage(userMsg("RUN_PROMPT", 2000));
+      sm.appendMessage(reply);
+      return manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "earlier",
+        model: { ...MODEL, contextWindow: 1_000 },
+        agentIdle: false,
+      });
+    };
+    // A truncated reply Pi may retry keeps the run's prompt in view.
+    const truncated = await close(
+      assistantTextMsg("partial", { stopReason: "length" }),
+    );
+    expect(truncated.prunedMessageCount).toBe(2);
+    // A `stop` reply whose input exceeded the window (silent overflow) as well.
+    const overflowed = assistantTextMsg("answer", { stopReason: "stop" });
+    const silent = await close({
+      ...overflowed,
+      usage: { ...overflowed.usage, input: 1_200 },
+    });
+    expect(silent.prunedMessageCount).toBe(2);
+    // A plain final reply closes as idle: everything is archived.
+    const done = await close(
+      assistantTextMsg("answer", { stopReason: "stop" }),
+    );
+    expect(done.prunedMessageCount).toBe(4);
+  });
 });
