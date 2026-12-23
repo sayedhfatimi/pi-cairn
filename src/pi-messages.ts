@@ -593,7 +593,9 @@ export function findRunPromptIndex(
     while (blockStart > 0 && isUserLike(messages[blockStart - 1])) {
       blockStart -= 1;
     }
-    // Pi holds `!cmd` output until the next prompt, so a block carrying it is never steering.
+    // Pi holds `!cmd` output while a run streams and adds it only at a run's start or end
+    // (pi-coding-agent 1.10 `_flushPendingBashMessages`; never with a steer), so a block
+    // carrying it is never mid-run steering.
     const steering =
       messages[blockStart - 1]?.role === "toolResult" &&
       !messages
