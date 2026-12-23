@@ -207,19 +207,51 @@ export function planPiHistorySync(
         : Math.max(cursorBoundary, closedEnd),
       length,
     );
-    compared = candidates.slice(closedCount);
-    // Positions below are relative to the active task's part of the comparison.
-    result = {
-      ...result,
-      matched: Math.max(0, result.matched - closedCount),
-      divergedAt:
-        result.divergedAt === null ? null : result.divergedAt - closedCount,
-    };
+    const closedVisible = result.matched >= closedCount;
     resumeBase =
       closedCount > 0
         ? (candidates[Math.min(closedCount, candidates.length) - 1]?.end ??
           baseline)
         : baseline;
+    // Messages after the closed task's turns and before the active task's start that no
+    // task recorded (a pending boundary advance skipped the closed task's tail; the
+    // cursor's count says how far) are compared with nothing, on every later hook too.
+    let activeFrom = closedCount;
+    if (closedCount > 0 && closedVisible) {
+      const skipTo = Math.max(
+        closedEnd,
+        Math.min(params.cursor.syncedMessageCount, boundary),
+      );
+      while (
+        activeFrom < candidates.length &&
+        (candidates[activeFrom]?.msgIndex ?? length) < skipTo
+      ) {
+        activeFrom += 1;
+      }
+      if (activeFrom > closedCount) resumeBase = skipTo;
+    }
+    compared = candidates.slice(activeFrom);
+    let activeResult = reconcileRecordedTurns(activeRecorded, compared);
+    if (
+      activeFrom > closedCount &&
+      activeResult.outcome === "diverged" &&
+      activeResult.divergedAt === 0
+    ) {
+      // The active task recorded the skipped messages after all: compare them too.
+      const unskipped = candidates.slice(closedCount);
+      const plain = reconcileRecordedTurns(activeRecorded, unskipped);
+      if (!(plain.outcome === "diverged" && plain.divergedAt === 0)) {
+        compared = unskipped;
+        activeResult = plain;
+        resumeBase = closedEnd;
+      }
+    }
+    // A list that ends inside the closed tasks' turns shows nothing of the active task.
+    result = closedVisible ? activeResult : result;
+    if (!closedVisible) {
+      compared = [];
+      result = { ...result, matched: 0, divergedAt: null };
+    }
   }
 
   const activeMatches: PiActiveTurnMatch[] = activeRecorded.map((turn, k) => ({

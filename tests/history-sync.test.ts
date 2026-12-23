@@ -167,6 +167,128 @@ async function compactedWithLostCursor() {
   return t;
 }
 
+describe("history sync: more lost writes and compactions", () => {
+  test("a lost cursor write on the pre-compaction sync records nothing twice", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1_FINAL"));
+    t.loseCursorWrites(true);
+    await expect(t.manager.syncUnsyncedBranchMessages(MODEL)).rejects.toThrow(
+      "EIO",
+    );
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(userMsg("Q2"));
+    await t.hook();
+    for (const marker of ["Q1", "A1_FINAL", "Q2"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
+
+  test("two successive Pi compactions record every message once", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-two-compactions");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    const kept1 = t.sm.appendMessage(userMsg("Q2"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    await t.manager.onPiCompacted({
+      id: t.sm.appendCompaction("SUMMARY_1", kept1, 1),
+    });
+    t.sm.appendMessage(userMsg("Q3"));
+    await t.hook();
+    const kept2 = t.sm.appendMessage(assistantTextMsg("A3"));
+    t.sm.appendMessage(userMsg("Q4"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A4"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    await t.manager.onPiCompacted({
+      id: t.sm.appendCompaction("SUMMARY_2", kept2, 1),
+    });
+    t.sm.appendMessage(userMsg("Q5"));
+    await t.hook();
+    for (const marker of [
+      "Q1",
+      "A1",
+      "Q2",
+      "A2",
+      "Q3",
+      "A3",
+      "Q4",
+      "A4",
+      "Q5",
+    ]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a /cairn reset after a compaction records the visible list from its start", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-reset");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    const kept = t.sm.appendMessage(assistantTextMsg("A1_KEPT"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    await t.manager.onPiCompacted({
+      id: t.sm.appendCompaction("SUMMARY", kept, 1),
+    });
+    await t.manager.resetSession();
+    await (await t.session()).updatePlan("Plan after reset", "init");
+    t.sm.appendMessage(userMsg("Q2"));
+    await t.hook();
+    expect(await t.count("A1_KEPT")).toBe(1);
+    expect(await t.count("Q2")).toBe(1);
+    expect(await t.count("Q1")).toBe(0);
+  });
+
+  test("a pending boundary advance skips the closed task's unsynced tail on every later hook", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-pending");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("G_UNSYNCED_TAIL"));
+    // The close cannot read the branch: it leaves the boundary to the next hook.
+    let projectionFails = true;
+    const blind = new PiCairnManager({
+      getSessionManager: () =>
+        new Proxy(t.sm, {
+          get(target, prop, receiver) {
+            if (prop === "buildSessionProjection" && projectionFails) {
+              return () => {
+                throw new Error("projection failed");
+              };
+            }
+            return Reflect.get(target, prop, receiver);
+          },
+        }),
+      appendEntry: (customType, data) => {
+        t.sm.appendCustomEntry(customType, data);
+      },
+    });
+    await blind.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    projectionFails = false;
+    expect((await t.manager.loadCursor()).pendingBoundaryAdvance).toBe(true);
+    t.sm.appendMessage(userMsg("NEXT_PROMPT"));
+    const first = await t.hook();
+    expect(first.prunedCount).toBe(2);
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    const second = await t.hook();
+    expect(second.prunedCount).toBe(2);
+    expect(await t.count("G_UNSYNCED_TAIL")).toBe(0);
+    for (const marker of ["Q1", "NEXT_PROMPT", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+});
+
 describe("history sync: Pi's stale cursor after a compaction", () => {
   test("a shorter list records nothing again", async () => {
     const t = await compactedWithLostCursor();
