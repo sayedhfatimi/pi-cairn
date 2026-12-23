@@ -507,6 +507,14 @@ describe("PiCairnManager paths", () => {
     host.sm.appendMessage(userMsg("ONLY_PROMPT do the thing"));
     await host.emit("context", { type: "context", messages: branch() });
     host.setIdle(false);
+    // Only the synced prompt: nothing to close yet.
+    await cairnCmd?.handler("close too early", host.ctx);
+    expect(host.notifications.at(-1)?.msg).toContain("nothing to close yet");
+    host.sm.appendMessage(
+      assistantToolMsg("tc_o0", "read", { path: "z.ts" }, { timestamp: 2000 }),
+    );
+    host.sm.appendMessage(toolResultMsg("tc_o0", "read", "Z_CONTENTS", 2000));
+    await host.emit("context", { type: "context", messages: branch() });
     await cairnCmd?.handler("close first look", host.ctx);
     expect(host.notifications.at(-1)?.type).toBe("info");
     expect(host.notifications.at(-1)?.msg).toContain(
@@ -523,7 +531,9 @@ describe("PiCairnManager paths", () => {
     host.setIdle(true);
     const sent = JSON.stringify(res?.messages);
     expect(sent).toContain("] first look (ref:");
+    expect(sent).not.toContain("too early");
     expect(sent).toContain("ONLY_PROMPT");
+    expect(sent).toContain("Z_CONTENTS");
     expect(sent).toContain("O_CONTENTS");
   });
 
