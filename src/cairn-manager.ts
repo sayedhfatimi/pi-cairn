@@ -591,12 +591,24 @@ export class PiCairnManager {
     const session = await this.getOrOpen(params.model);
     const { cursor, era, cursorEventSeq } = this.loadHistoryState();
     const modelKey = this.resolveModelId(params.model);
+    // Pi runs extensions' `context` handlers in a chain, so an earlier extension may
+    // rewrite the hook's messages on every request (a timestamp, truncated old output).
+    // History is reconciled and recorded from Pi's persisted branch instead, the list the
+    // close and pre-compaction syncs read, so all three compare the same thing. Its
+    // indices are assumed to line up with the hook's (as the cursor always has); a branch
+    // Pi cannot project, or one of another length, falls back to the hook's messages.
+    const branch = this.readBranchMessages();
+    const historyMessages =
+      branch !== undefined && branch.length === params.messages.length
+        ? branch
+        : params.messages;
 
     const result = await projectPiContext({
       session,
       cursor,
       era,
       messages: params.messages,
+      historyMessages,
       cursorEventSeq,
       systemPromptText: params.systemPromptText,
       modelKey,

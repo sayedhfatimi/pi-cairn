@@ -152,6 +152,12 @@ export interface ProjectPiContextParams {
   /** The running message converter's version (default `PI_CONVERTER_VERSION`). */
   readonly converterVersion?: number | undefined;
   /**
+   * The messages to reconcile and record (default `messages`): Pi's persisted branch,
+   * which an extension's per-request rewrite of `messages` does not change. Its indices
+   * must line up with `messages`, which is still what is projected.
+   */
+  readonly historyMessages?: readonly AgentMessage[] | undefined;
+  /**
    * Seq of the last cairn event before `cursor` was written, when it was read from Pi's
    * branch (see `PiHistoryState.cursorEventSeq`).
    */
@@ -194,7 +200,7 @@ export async function projectPiContext(
 ): Promise<PiProjectionResult> {
   const nowMs = params.nowMs ?? Date.now();
   const { session, messages, options } = params;
-  const history = messages;
+  const history = params.historyMessages ?? messages;
   const era = params.era ?? WHOLE_BRANCH_ERA;
 
   // Advance pending boundary if /cairn close ran without branch message visibility. When

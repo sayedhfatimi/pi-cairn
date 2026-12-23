@@ -868,6 +868,49 @@ describe("history sync: review round 2", () => {
     expect(await t.withdrawnCount()).toBe(0);
   });
 
+  test("an earlier extension that rewrites messages per request causes no withdrawal", async () => {
+    const t = await start();
+    let request = 0;
+    // An extension loaded before cairn stamps every user message on every request.
+    const hookThroughRewriter = () => {
+      request += 1;
+      const rewritten = t.branch().map((m) =>
+        m.role === "user"
+          ? {
+              ...m,
+              content: [
+                ...(typeof m.content === "string"
+                  ? [{ type: "text" as const, text: m.content }]
+                  : m.content),
+                { type: "text" as const, text: `[request ${request}]` },
+              ],
+            }
+          : m,
+      );
+      return t.manager.projectContext({
+        messages: rewritten,
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+    };
+    t.sm.appendMessage(userMsg("Q1"));
+    await hookThroughRewriter();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("Q2"));
+    await hookThroughRewriter();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    await hookThroughRewriter();
+    const last = await hookThroughRewriter();
+    expect(await t.withdrawnCount()).toBe(0);
+    for (const marker of ["Q1", "A1", "Q2", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.count("[request")).toBe(0);
+    // The rendered request is still the rewritten one.
+    expect(JSON.stringify(last.messages ?? [])).toContain("[request 4]");
+  });
+
   test("a closed task that started at a kept message keeps its boundary after a lost close-cursor write", async () => {
     const t = await start("/tmp/pi-cairn-history-sync-kept-closed");
     const keptId = t.sm.appendMessage(userMsg("KEPT_PROMPT"));
