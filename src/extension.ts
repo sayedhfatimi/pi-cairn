@@ -129,6 +129,11 @@ export function createPiCairnExtension(
       notePiRunStart(manager, ctx.sessionManager.getLeafId());
     });
 
+    // Pi settles every run it started, aborted ones included. A run whose preparation fails
+    // after `before_agent_start` settles nothing and leaves its start behind; the next
+    // run's `before_agent_start` replaces it, and until then a close is idle (the start is
+    // unused) or, while Pi compacts before that next prompt, the stale start covers only
+    // what was added since (none, or `!cmd` output), which such a close keeps in view.
     pi.on("agent_settled", async () => {
       clearPiRunStart(manager);
     });

@@ -294,6 +294,8 @@ export class PiCairnManager {
     if (runStart === undefined) return undefined;
     try {
       const index = locateObservedRunStart(this.getSessionManager(), runStart);
+      // Both counts come from the same synchronous read of the branch; the bound only
+      // guards against a session manager whose projections disagree.
       return index !== undefined && index <= messageCount ? index : undefined;
     } catch {
       return undefined;
