@@ -36,7 +36,11 @@ import {
   renderZones23FromSnapshot,
 } from "./zone-render.js";
 
-function collectActiveTaskMaskMap(
+/**
+ * The active task's Stage-1 masks (toolCallId -> placeholder) read from canonical state, for
+ * a blocked request; masks on withdrawn turns are left out. Exported for tests.
+ */
+export function collectActiveTaskMaskMap(
   state: CanonicalSessionState,
 ): Map<string, string> {
   const map = new Map<string, string>();
@@ -44,6 +48,8 @@ function collectActiveTaskMaskMap(
   for (const batch of state.maskBatches) {
     if (batch.taskId !== state.activeTaskId) continue;
     for (const target of batch.targets) {
+      // A withdrawn turn's mask no longer applies (the message it masked was reverted).
+      if (state.turns.get(target.turnId)?.withdrawn === true) continue;
       if (
         target.targetKind !== "user_turn" &&
         target.toolCallId !== undefined

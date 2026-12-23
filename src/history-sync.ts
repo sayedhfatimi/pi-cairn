@@ -120,8 +120,9 @@ export interface PiHistorySyncPlan {
  * - The list diverges from a closed task's turn: Pi cannot revert across a close (moving
  *   the branch back reopens the task), so the closed tasks' turns are left as they are
  *   and the active task is compared from the cursor's boundary.
- * - The active task starts at the cursor's boundary; a cursor boundary past the visible
- *   list is ignored for the log's (just after the newest closed task's matched turn).
+ * - The active task starts at the cursor's boundary or after the newest closed task's
+ *   matched turn, whichever is later (a lost close-cursor write is harmless); a cursor
+ *   boundary past the visible list is ignored.
  * - When Pi cannot say where the era's own messages start, or the cursor was written by
  *   another converter version, the log is adopted: recording continues from the cursor's
  *   count and nothing is withdrawn.
@@ -201,7 +202,9 @@ export function planPiHistorySync(
     }
     // A cursor boundary past the visible list is a stale hint: the log alone decides.
     boundary = Math.min(
-      params.cursorBoundary > length ? closedEnd : cursorBoundary,
+      params.cursorBoundary > length
+        ? closedEnd
+        : Math.max(cursorBoundary, closedEnd),
       length,
     );
     compared = candidates.slice(closedCount);

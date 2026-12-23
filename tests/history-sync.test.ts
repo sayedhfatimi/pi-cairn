@@ -1,7 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import type { TaskId } from "@sayedhfatimi/cairn/core";
+import {
+  type CanonicalSessionState,
+  ContextSession,
+  type TaskId,
+} from "@sayedhfatimi/cairn/core";
 import {
   CAIRN_CURSOR_ENTRY_TYPE,
   createPiCairnExtension,
@@ -10,7 +14,14 @@ import {
   type PiSessionCursor,
   projectPiContext,
 } from "../src/index.js";
-import { assistantTextMsg, createMockPiHost, userMsg } from "./helpers.js";
+import { collectActiveTaskMaskMap } from "../src/projector.js";
+import {
+  assistantTextMsg,
+  assistantToolMsg,
+  createMockPiHost,
+  toolResultMsg,
+  userMsg,
+} from "./helpers.js";
 
 // History sync (vault decision plugin-history-sync, phase-2 Tasks 3, 4 and 6): the log
 // is the truth, the cursor a hint. Lost cursor writes, Pi compactions, context edits and
@@ -82,6 +93,12 @@ async function start(path?: string) {
   return t;
 }
 
+afterEach(() => {
+  // Restores any spy a test installed.
+  for (const restore of restores.splice(0)) restore();
+});
+const restores: (() => void)[] = [];
+
 describe("history sync: lost cursor writes (RX-03)", () => {
   test("a lost cursor write on the context hook records nothing twice", async () => {
     const t = await start();
@@ -98,6 +115,35 @@ describe("history sync: lost cursor writes (RX-03)", () => {
     for (const marker of ["Q1", "A1", "Q2", "A2", "Q3"]) {
       expect(await t.count(marker)).toBe(1);
     }
+  });
+
+  test("a lost cursor write during /cairn close: the log keeps the boundary", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    t.loseCursorWrites(true);
+    await expect(
+      t.manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "Task 1 done",
+        model: MODEL,
+        agentIdle: true,
+      }),
+    ).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(userMsg("Q2"));
+    const res = await t.hook();
+    // The closed task's messages stay pruned and are not recorded into the next task.
+    expect(res.prunedCount).toBe(2);
+    expect(res.cursor.activeTaskStartIndex).toBe(2);
+    for (const marker of ["Q1", "A1", "Q2"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.taskText(closedTaskId)).toContain("A1");
+    const [q2] = await t.liveTurns("Q2");
+    expect(q2?.taskId).not.toBe(closedTaskId);
   });
 });
 
@@ -361,6 +407,29 @@ describe("history sync: edits Pi cannot revert", () => {
     }
     expect(await t.withdrawnCount()).toBe(3);
   });
+
+  test("the blocked-request mask collector skips masks on withdrawn turns", () => {
+    const target = (turnId: string, toolCallId: string) => ({
+      turnId,
+      toolCallId,
+      targetKind: "tool_result",
+      placeholder: `MASK_${toolCallId}`,
+    });
+    const state = {
+      activeTaskId: "task-a",
+      maskBatches: [
+        {
+          taskId: "task-a",
+          targets: [target("pi-t1-m1", "c1"), target("pi-t2-m3", "c2")],
+        },
+      ],
+      turns: new Map([
+        ["pi-t1-m1", { taskId: "task-a", withdrawn: true }],
+        ["pi-t2-m3", { taskId: "task-a" }],
+      ]),
+    } as unknown as CanonicalSessionState;
+    expect([...collectActiveTaskMaskMap(state)]).toEqual([["c2", "MASK_c2"]]);
+  });
 });
 
 describe("history sync: guards (Pi branch moves roll the log back)", () => {
@@ -438,5 +507,158 @@ describe("history sync: converter version", () => {
     await t.manager.saveCursor(second.cursor);
     const loaded: PiSessionCursor = await t.manager.loadCursor();
     expect(loaded.converterVersion).toBe(1);
+  });
+});
+
+describe("history sync: a close keeps messages for the next task once (Task 4)", () => {
+  test("a mid-run human close: the run is archived once, in the next task", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("RUN_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("t1", "read", { path: "a.ts" }));
+    t.sm.appendMessage(toolResultMsg("t1", "read", "T1_OUT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("t2", "bash", { cmd: "ls" }));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: false,
+    });
+    expect(closed.prunedMessageCount).toBe(2);
+    const archive = await t.taskText(closedTaskId);
+    expect(archive).toContain("A1");
+    expect(archive).not.toContain("RUN_PROMPT");
+    expect(archive).not.toContain("T1_OUT");
+
+    t.sm.appendMessage(toolResultMsg("t2", "bash", "T2_OUT"));
+    await t.hook();
+    for (const marker of ["Q1", "A1", "RUN_PROMPT", "T1_OUT", "T2_OUT"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    const next = await t.taskText(closed.nextTaskId);
+    expect(next).toContain("RUN_PROMPT");
+    expect(next).toContain("T1_OUT");
+  });
+
+  test("a model close: the kept prompt is archived once, in the next task", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("KEPT_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(await t.taskText(closedTaskId)).not.toContain("KEPT_PROMPT");
+    t.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "closed"));
+    await t.hook();
+    expect(await t.count("KEPT_PROMPT")).toBe(1);
+    expect(await t.taskText(closed.nextTaskId)).toContain("KEPT_PROMPT");
+  });
+
+  test("a mid-run close after a mid-task Pi compaction matches the run's old-era turns by content", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-midrun-compact");
+    t.sm.appendMessage(userMsg("EARLIER_PROMPT"));
+    await t.hook();
+    const keptId = t.sm.appendMessage(assistantTextMsg("EARLIER_REPLY"));
+    t.sm.appendMessage(userMsg("RUN_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("t1", "read", { path: "a.ts" }));
+    t.sm.appendMessage(toolResultMsg("t1", "read", "T1_OUT"));
+    await t.hook();
+    // Pi compacts mid-run, keeping the earlier reply, the prompt and the first call.
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    const compactionId = t.sm.appendCompaction("SUMMARY", keptId, 1_000);
+    await t.manager.onPiCompacted({ id: compactionId });
+    t.sm.appendMessage(assistantToolMsg("t2", "bash", { cmd: "ls" }));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: false,
+    });
+    const archive = await t.taskText(closedTaskId);
+    expect(archive).toContain("EARLIER_REPLY");
+    expect(archive).not.toContain("RUN_PROMPT");
+    expect(archive).not.toContain("T1_OUT");
+
+    t.sm.appendMessage(toolResultMsg("t2", "bash", "T2_OUT"));
+    await t.hook();
+    for (const marker of [
+      "EARLIER_PROMPT",
+      "EARLIER_REPLY",
+      "RUN_PROMPT",
+      "T1_OUT",
+      "T2_OUT",
+    ]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    const next = await t.taskText(closed.nextTaskId);
+    expect(next).toContain("RUN_PROMPT");
+    expect(next).toContain("T2_OUT");
+  });
+
+  test("a model close right after a mid-task Pi compaction keeps the old-era prompt once", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-model-compact");
+    const keptId = t.sm.appendMessage(userMsg("KEPT_PROMPT"));
+    await t.hook();
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    const compactionId = t.sm.appendCompaction("SUMMARY", keptId, 1_000);
+    await t.manager.onPiCompacted({ id: compactionId });
+    t.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(await t.taskText(closedTaskId)).not.toContain("KEPT_PROMPT");
+    t.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "closed"));
+    await t.hook();
+    expect(await t.count("KEPT_PROMPT")).toBe(1);
+    expect(await t.taskText(closed.nextTaskId)).toContain("KEPT_PROMPT");
+  });
+
+  test("a withdrawal that throws lets the close go ahead and logs the duplicate", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("KEPT_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantToolMsg("c1", "cairn_close_task", {}));
+    const withdraw = spyOn(
+      ContextSession.prototype,
+      "withdrawTurns",
+    ).mockImplementation(async () => {
+      throw new Error("withdraw refused");
+    });
+    restores.push(() => withdraw.mockRestore());
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    restores.push(() => warn.mockRestore());
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(closed.nextTaskId).toBeDefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("withdraw");
+    expect(await t.taskText(closedTaskId)).toContain("KEPT_PROMPT");
   });
 });

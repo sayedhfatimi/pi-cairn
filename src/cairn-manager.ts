@@ -18,20 +18,28 @@ import {
   type StubId,
   type TaskCloseOutcome,
   type TaskId,
+  type TurnId,
+  turnGroupsEquivalent,
 } from "@sayedhfatimi/cairn/core";
 import {
   type AppendCustomEntryFn,
   computeKeptBaseline,
   cursorAfterPiCompaction,
   PiBranchSessionStore,
+  type PiHistoryEra,
   type PiHistoryState,
   type PiSessionManagerLike,
   withoutNudgeAnchor,
 } from "./branch-store.js";
 import { sanitizeBudgetPatch, sanitizePiCairnOptions } from "./config.js";
-import { applyPiHistorySync, planPiHistorySync } from "./history-sync.js";
+import {
+  applyPiHistorySync,
+  type PiHistorySyncPlan,
+  planPiHistorySync,
+} from "./history-sync.js";
 import {
   computeSyncEndIndex,
+  convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   findInFlightToolCallIndex,
   findRunPromptIndex,
@@ -65,6 +73,65 @@ import {
  * the context window (cairn already pruned Zone 4).
  */
 const THRESHOLD_COMPACTION_CANCEL_RATIO = 0.6;
+
+/**
+ * The closing task's turns whose span starts at or after `nextStart` (the messages a close
+ * keeps for the next task), matched by content: this era's turns through the plan's
+ * matches, and turns recorded before a compaction that happened mid-task against the
+ * kept messages from `nextStart` up to the era's baseline (matched from the end).
+ */
+function turnsKeptForNextTask(
+  session: ContextSession<RequestProjection>,
+  branchMessages: readonly AgentMessage[],
+  plan: PiHistorySyncPlan,
+  era: PiHistoryEra,
+  nextStart: number,
+): TurnId[] {
+  const ids: TurnId[] = [];
+  const activeTaskId = session.state.activeTaskId;
+  const baseline = era.baseline;
+  if (activeTaskId !== null && baseline !== undefined && nextStart < baseline) {
+    const keptTurns = convertPiMessagesToTurns(
+      branchMessages.slice(0, baseline),
+      nextStart,
+      0,
+    ).turns;
+    const oldEraTurns = [...session.state.turns.entries()].filter(
+      ([, recorded]) =>
+        recorded.taskId === activeTaskId &&
+        recorded.withdrawn !== true &&
+        recorded.seq <= era.startSeq,
+    );
+    let k = keptTurns.length - 1;
+    let t = oldEraTurns.length - 1;
+    while (k >= 0 && t >= 0) {
+      const kept = keptTurns[k];
+      const old = oldEraTurns[t];
+      if (
+        kept === undefined ||
+        old === undefined ||
+        !turnGroupsEquivalent(old[1].turnGroup, kept)
+      ) {
+        break;
+      }
+      ids.unshift(old[0]);
+      k -= 1;
+      t -= 1;
+    }
+  }
+  let reverted = false;
+  for (const match of plan.activeMatches) {
+    // A turn that matched nothing visible after a divergence is gone from the list; one
+    // left over by a shorter list has no span to place, so it stays with the closing task.
+    if (match.msgIndex === null) {
+      if (plan.divergedMsgIndex !== null) reverted = true;
+      if (reverted) ids.push(match.turnId);
+      continue;
+    }
+    if (match.msgIndex >= nextStart) ids.push(match.turnId);
+  }
+  return ids;
+}
 
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
@@ -320,7 +387,8 @@ export class PiCairnManager {
     const inFlightCallIndex = agentIdle
       ? null
       : findInFlightToolCallIndex(branchMessages);
-    // The active task's start, reconciled with the log.
+    // The active task's start, reconciled with the log (a lost close-cursor write leaves
+    // the cursor's boundary behind the closed task's recorded turns).
     const branchPlan = planPiHistorySync({
       session,
       messages: branchMessages,
@@ -401,6 +469,34 @@ export class PiCairnManager {
           )
         : knownCount;
 
+    // Turns a context hook already recorded from the messages this close keeps for the
+    // next task (a model close's kept prompt, a mid-run close's run) leave the closing
+    // task, so they are archived once, in the next task, when the next hook records them.
+    const keptTurnIds = turnsKeptForNextTask(
+      session,
+      branchMessages,
+      planPiHistorySync({
+        session,
+        messages: branchMessages,
+        cursor,
+        era,
+        cursorBoundary: safePrevStart,
+      }),
+      era,
+      nextStart,
+    );
+    if (keptTurnIds.length > 0) {
+      try {
+        await session.withdrawTurns(keptTurnIds);
+      } catch (err) {
+        // The close goes ahead; the kept messages are then archived twice.
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `pi-cairn: close could not withdraw ${keptTurnIds.length} turn(s) kept for the next task; they stay in the closed task's archive too (${message})`,
+        );
+      }
+    }
+
     // Core closes the task active now and archives it under
     // makeArchiveRef(sessionId, closedTaskId): the fallback ref below.
     const closedTaskId = session.state.activeTaskId;
@@ -421,9 +517,6 @@ export class PiCairnManager {
     await this.saveCursor({
       ...withoutNudgeAnchor(cursor),
       activeTaskStartIndex: nextStart,
-      // Known gap (Task 4, core `withdrawTurns`): messages from `nextStart` on that a
-      // context hook already recorded (a kept prompt, or a mid-run close's whole run) stay
-      // in the closed task's archive and are recorded again into the next task.
       syncedMessageCount: Math.min(syncedCount, nextStart),
       lastObservedMessageCount: knownCount,
       pendingBoundaryAdvance:
