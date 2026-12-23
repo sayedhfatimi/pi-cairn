@@ -642,6 +642,8 @@ export class PiCairnManager {
       messages: params.messages,
       historyMessages,
       recordHistory,
+      // Only the hook's own messages are compared with drift tolerated.
+      drift: historyMessages === params.messages,
       cursorEventSeq,
       systemPromptText: params.systemPromptText,
       modelKey,

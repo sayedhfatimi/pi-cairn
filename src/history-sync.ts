@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   type ContextSession,
+  type ReconcileOptions,
   type RequestProjection,
   reconcileRecordedTurns,
   type TaskId,
@@ -95,6 +96,7 @@ function locateRun(
   from: number,
   run: readonly EraTurn[],
   limit: number,
+  options: ReconcileOptions | undefined,
 ): number {
   if (run.length === 0) return -1;
   for (let p = candidates.length - run.length; p >= Math.max(0, from); p -= 1) {
@@ -106,7 +108,7 @@ function locateRun(
       if (
         candidate === undefined ||
         turn === undefined ||
-        !turnGroupsEquivalent(candidate.turnGroup, turn.turnGroup)
+        !turnGroupsEquivalent(candidate.turnGroup, turn.turnGroup, options)
       ) {
         matches = false;
         break;
@@ -125,6 +127,7 @@ function locateRun(
 function afterKeptMessages(
   session: ContextSession<RequestProjection>,
   messages: readonly AgentMessage[],
+  options: ReconcileOptions | undefined,
 ): number {
   let summary = -1;
   messages.forEach((m, i) => {
@@ -143,7 +146,7 @@ function afterKeptMessages(
         const span = spans[i];
         return (
           span !== undefined &&
-          turnGroupsEquivalent(span.turnGroup, t.turnGroup)
+          turnGroupsEquivalent(span.turnGroup, t.turnGroup, options)
         );
       })
     ) {
@@ -191,6 +194,13 @@ export interface PlanPiHistorySyncParams {
    * gives no boundary for it.
    */
   readonly cursorEventSeq?: number | undefined;
+  /**
+   * Core's comparison options. Only a path that compares against the hook's own
+   * messages (Pi's branch unavailable) passes `{ drift: true }`: there an earlier
+   * extension's in-place rewrite of a prompt or a tool output is not an edit. Pi's branch
+   * is compared strictly (a changed prompt or tool result there is a real edit).
+   */
+  readonly compareOptions?: ReconcileOptions | undefined;
 }
 
 /** A recorded turn of the active task and the visible message it matched, if any. */
@@ -265,7 +275,10 @@ export function planPiHistorySync(
       // is the old era's: never skip past the messages after the summary that the active
       // task did not record before the compaction (matched by content at its tail).
       recordFrom = Math.max(
-        Math.min(recordFrom, afterKeptMessages(session, messages)),
+        Math.min(
+          recordFrom,
+          afterKeptMessages(session, messages, params.compareOptions),
+        ),
         skipBefore,
       );
     }
@@ -315,7 +328,12 @@ export function planPiHistorySync(
     convertPiMessagesToSpans(messages, baseline, 0);
 
   // Closed tasks' turns first: where they end, or where an edit changed one of them.
-  const closedResult = reconcileRecordedTurns(closedRecorded, candidates);
+  const compareOptions = params.compareOptions;
+  const closedResult = reconcileRecordedTurns(
+    closedRecorded,
+    candidates,
+    compareOptions,
+  );
   const closedDiverged = closedResult.outcome === "diverged";
   if (!closedDiverged && closedResult.matched < closedCount) {
     // The list ends inside the closed tasks' turns: nothing of the active task shows.
@@ -375,7 +393,13 @@ export function planPiHistorySync(
 
   // The active task's live turns, located as a run by content: the latest occurrence
   // that starts at or before the limit (repeated short prompts do not mislead it).
-  const located = locateRun(candidates, searchFrom, activeRecorded, limit);
+  const located = locateRun(
+    candidates,
+    searchFrom,
+    activeRecorded,
+    limit,
+    compareOptions,
+  );
   let activeFrom: number;
   let boundary: number;
   let resumeBase: number;
@@ -397,7 +421,9 @@ export function planPiHistorySync(
       // tasks: the active run then starts inside the closed tasks' turns. Compared there,
       // nothing is withdrawn.
       const overlapping =
-        located >= 0 ? -1 : locateRun(candidates, 0, activeRecorded, limit);
+        located >= 0
+          ? -1
+          : locateRun(candidates, 0, activeRecorded, limit, compareOptions);
       // Not located at all: the active task's own messages changed (a revert), compared
       // from just after the closed tasks' turns.
       activeFrom =
@@ -428,7 +454,11 @@ export function planPiHistorySync(
     }
   }
   const compared = candidates.slice(activeFrom);
-  const result = reconcileRecordedTurns(activeRecorded, compared);
+  const result = reconcileRecordedTurns(
+    activeRecorded,
+    compared,
+    compareOptions,
+  );
 
   const activeMatches: PiActiveTurnMatch[] = activeRecorded.map((turn, k) => ({
     turnId: turn.turnId,

@@ -164,6 +164,12 @@ export interface ProjectPiContextParams {
    */
   readonly recordHistory?: boolean | undefined;
   /**
+   * `true` when the history compared is the hook's own messages (Pi's branch is
+   * unavailable): an earlier extension's in-place rewrite of a prompt or a tool output is
+   * tolerated (core's `drift`) instead of withdrawn as an edit.
+   */
+  readonly drift?: boolean | undefined;
+  /**
    * Seq of the last cairn event before `cursor` was written, when it was read from Pi's
    * branch (see `PiHistoryState.cursorEventSeq`).
    */
@@ -237,6 +243,7 @@ export async function projectPiContext(
     ...(pendingBoundary !== undefined ? { skipBefore: pendingBoundary } : {}),
     converterVersion: params.converterVersion,
     cursorEventSeq: params.cursorEventSeq,
+    ...(params.drift === true ? { compareOptions: { drift: true } } : {}),
   });
   const recordHistory = params.recordHistory !== false;
   const syncedMessageCount = recordHistory
