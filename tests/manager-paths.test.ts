@@ -481,7 +481,8 @@ describe("PiCairnManager paths", () => {
     ];
     expect(findRunPromptIndex(run, 0)).toBe(2);
     expect(findRunPromptIndex(run, 2)).toBe(2);
-    expect(findRunPromptIndex(run, 3)).toBeNull();
+    // With the prompt before the task start, a skipped block is kept in view, in doubt.
+    expect(findRunPromptIndex(run, 3)).toBe(5);
     // Two steering messages delivered together are both skipped.
     const twoSteers = [
       ...run.slice(0, 6),
@@ -724,5 +725,49 @@ describe("PiCairnManager paths", () => {
     const sent = JSON.stringify(res?.messages);
     expect(sent).toContain("NEWTASK_INSTR");
     expect(sent).not.toContain("nothing yet");
+  });
+
+  test("R5-03: a prompt after a run that ended on a tool result is not taken for steering", async () => {
+    expect(
+      findRunPromptIndex(
+        [
+          userMsg("old"),
+          assistantToolMsg("t1", "deploy", {}),
+          toolResultMsg("t1", "deploy", "done (terminate)"),
+          userMsg("NEW"),
+        ],
+        3,
+      ),
+    ).toBe(3);
+
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-terminate" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Deploy it"));
+    await host.emit("context", { type: "context", messages: branch() });
+    // A tool returning `terminate: true` ends the run on its tool result.
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "deploy", {}, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "deploy", "deployed", 1002));
+    await cairnCmd?.handler("close Deployed", host.ctx);
+    host.sm.appendMessage(userMsg("NEW_PROMPT check the logs", 3000));
+    host.setIdle(false);
+    await cairnCmd?.handler("close again", host.ctx);
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    host.setIdle(true);
+    expect(JSON.stringify(res?.messages)).toContain("NEW_PROMPT");
   });
 });
