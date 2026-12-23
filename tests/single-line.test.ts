@@ -79,6 +79,7 @@ describe("toSingleLine on model-written text (R4-04)", () => {
     });
     await session.pin({ kind: "distilled", content: "In-place\nhuman" });
     await session.proposeLesson(`Proposal ${FORGED}`);
+    await session.proposePlanUpdate("Plan proposal", `Reason ${FORGED}`);
 
     const prepared = await session.prepareRequest({ systemPrompt: "sys" }, []);
     expect(prepared.status).toBe("ready");
@@ -124,6 +125,8 @@ describe("toSingleLine on model-written text (R4-04)", () => {
     }
     expect(inspection).toContain(`In-place ${FORGED_ONE_LINE}`);
     expect(inspection).toContain(`Proposal ${FORGED_ONE_LINE}`);
+    // A plan proposal's model-written reason too.
+    expect(inspection).toContain(`(reason: Reason ${FORGED_ONE_LINE})`);
     // Human pins and lessons are rendered as written.
     for (const text of [zone23, inspection, preservation]) {
       expect(text).toContain("Human\nmulti-line pin");
