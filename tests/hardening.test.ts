@@ -216,18 +216,25 @@ describe("pi-cairn hardening", () => {
     });
     expect(warm.maskedCount).toBeGreaterThan(0);
 
-    // Advance past cacheTTL -> ColdCacheConfirmation blocked!
+    // Advance past cacheTTL -> ColdCacheConfirmation blocked, and the sent request counts
+    // as acknowledged: the human is told, the model sees no advisory.
     nowMs += 120_000;
+    const notices: string[] = [];
     const cold = await manager.projectContext({
       messages: [u1, a1, tr1, a2, userMsg("Back after break")],
       systemPromptText: "Pi base",
       model,
       nowMs,
+      onColdCacheAcknowledged: (notice) => {
+        notices.push(notice.message);
+      },
     });
     expect(cold.modified).toBe(true);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("exceeds cacheTTL");
     const allColdText = JSON.stringify(cold.messages);
-    expect(allColdText).toContain("exceeds cacheTTL");
-    expect(allColdText).toContain("/cairn ack");
+    expect(allColdText).not.toContain("exceeds cacheTTL");
+    expect(allColdText).not.toContain("/cairn ack");
     expect(allColdText).toContain("Phase 1 -> Phase 2");
     expect(allColdText).toContain("Never break webhook signature format");
     expect(JSON.stringify(cold.messages?.[2])).toContain("cairn://");
@@ -735,7 +742,8 @@ describe("review 2026-12-22 fixes", () => {
     const coldAt = nowMs;
     const u2 = userMsg("Back after break", 2000);
     const history = [u1, a1, tr1, a2, userMsg("Continue"), u2];
-    await project(history);
+    const step1 = await project(history);
+    expect(JSON.stringify(step1.messages)).not.toContain("exceeds cacheTTL");
     expect(notices).toHaveLength(1);
     expect(notices[0]?.idleTimeMs).toBe(120_000);
     // The sent request counts as acknowledged: its telemetry is recorded.
@@ -764,6 +772,7 @@ describe("review 2026-12-22 fixes", () => {
       JSON.stringify(
         msgs?.find((m) => JSON.stringify(m).includes("Back after break")),
       );
+    expect(userTurn(step2.messages)).toBe(userTurn(step1.messages));
     expect(userTurn(step3.messages)).toBe(userTurn(step2.messages));
     const tr3Sent = step3.messages?.find(
       (m) => m.role === "toolResult" && m.toolCallId === "tc_ack_3",

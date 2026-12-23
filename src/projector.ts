@@ -278,12 +278,11 @@ export async function projectPiContext(
   // Pi sends the request whatever this hook returns, so a cold-cache confirmation block
   // cannot hold it: the sent request counts as acknowledged. Preparing it again with the
   // acknowledgement records its telemetry, so the following steps are warm.
-  let coldCacheNotice: ColdCacheConfirmation | undefined;
   if (
     prepared.status === "blocked" &&
     prepared.reason.kind === "ColdCacheConfirmation"
   ) {
-    coldCacheNotice = prepared.reason;
+    const coldCacheNotice = prepared.reason;
     acknowledgeColdCache = true;
     prepared = await session.prepareRequest(header, pendingInput, {
       autoCompact: false,
@@ -380,16 +379,11 @@ export async function projectPiContext(
     advisories.push(adv.message);
   }
 
+  // An acknowledged cold-cache request is rendered like any ready request: core emits no
+  // advisory for it, and the human is told through `onColdCacheAcknowledged` instead.
   let projection: RequestProjection | null = null;
-  if (coldCacheNotice !== undefined) {
-    // The acknowledged request keeps the blocked rendering: Zones 2–4 from state plus the
-    // advisory. Being ready now, it also gets Stage-1 masking and nudges like any request.
-    advisories.push(
-      `${coldCacheNotice.message} Run "/cairn ack" or "/cairn close <stub>" to trim context.`,
-    );
-  }
   if (prepared.status === "ready") {
-    if (coldCacheNotice === undefined) projection = prepared.projection;
+    projection = prepared.projection;
   } else if (prepared.reason.kind === "BudgetConflict") {
     advisories.push(
       `${prepared.reason.message} Unpin stale pins or run "/cairn close <stub>".`,

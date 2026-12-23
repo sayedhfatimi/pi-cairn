@@ -152,7 +152,7 @@ describe("defaultCacheTTLMs: programmatic overrides", () => {
 describe("defaultCacheTTLMs: PiCairnManager options reach the provider", () => {
   /**
    * Two requests `idleMs` apart in `confirm` mode: the cacheTTL core reports when the
-   * second is cold-blocked, else `null` (warm).
+   * second is cold-blocked (and so acknowledged), else `null` (warm).
    */
   async function coldTTLAfter(
     value: unknown,
@@ -183,16 +183,17 @@ describe("defaultCacheTTLMs: PiCairnManager options reach the provider", () => {
       nowMs,
     });
     nowMs += idleMs;
-    const second = await manager.projectContext({
+    let coldTTL: number | null = null;
+    await manager.projectContext({
       messages: [...first, userMsg("Second")],
       systemPromptText: "Pi base",
       model,
       nowMs,
+      onColdCacheAcknowledged: (notice) => {
+        coldTTL = notice.cacheTTLMs;
+      },
     });
-    const match = /exceeds cacheTTL (\d+)ms/.exec(
-      JSON.stringify(second.messages ?? null),
-    );
-    return match === null ? null : Number(match[1]);
+    return coldTTL;
   }
 
   test("an invalid value gives core the 5-minute default", async () => {

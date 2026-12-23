@@ -97,7 +97,7 @@
         },
         {
           "type": "text",
-          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-20, verbatim)]: Human in-place\n[ACTIVE PIN (in-place, pin-22, distilled, MODEL)]: Model in-place\n[RESTORED ARCHIVE cairn://golden/task-1]:\nTask A\n---\ntool_use:read:a1:{\"path\":\"x.ts\"}\ntool_result:a1:contents of x\n---\nDone A.\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\nTask A\n[PROVISIONAL — UNAPPROVED] (prop-24, pin): Pending pin\n[PROVISIONAL — UNAPPROVED] (prop-26, plan): Pending plan\n[PROVISIONAL — UNAPPROVED] (prop-28, lesson): Pending lesson\n[cairn advisory]: Session idle for 600000ms (exceeds cacheTTL 300000ms) with 191 tokens of stale working material. Confirm before paying a cold-cache write, or close/compact the task first. Run \"/cairn ack\" or \"/cairn close <stub>\" to trim context.\n</cairn_working_context>"
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-20, verbatim)]: Human in-place\n[ACTIVE PIN (in-place, pin-22, distilled, MODEL)]: Model in-place\n[PROVISIONAL — UNAPPROVED] (prop-24, pin): Pending pin\n[PROVISIONAL — UNAPPROVED] (prop-26, plan): Pending plan (reason: pending reason)\n[PROVISIONAL — UNAPPROVED] (prop-28, lesson): Pending lesson\n[RESTORED ARCHIVE cairn://golden/task-1]:\nTask A\n---\ntool_use:read:a1:{\"path\":\"x.ts\"}\ntool_result:a1:contents of x\n---\nDone A.\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\nTask A\n</cairn_working_context>"
         }
       ],
       "timestamp": 2004
@@ -114,5 +114,5 @@
   "prunedCount": 4,
   "maskedCount": 1,
   "zone23Injected": true,
-  "prefixFingerprint": null
+  "prefixFingerprint": "db7152ccc8617c30d48397a092220bd0ccfd25fd849af35b88466491967dac9c"
 }
