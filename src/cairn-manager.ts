@@ -44,6 +44,7 @@ import {
   findInFlightToolCallIndex,
   findRunPromptIndex,
   isNudgeablePiTail,
+  isUserLike,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import {
@@ -306,8 +307,11 @@ export class PiCairnManager {
    * Index of the running run's prompt for a mid-run close (see `closeAndAdvanceTask`), or
    * `null` when none is found. With no observed start, or one before the task's start (a
    * model close in this run opened the task), the search starts at the task's start. From
-   * an observed start at or after it, a run with nothing user-like yet (its prompt not
-   * appended) starts at its observed start, so a run about to open the task is refused.
+   * an observed start at or after it, the search starts at the run's block: the observed
+   * start, moved back over the user-like messages Pi appended while idle just before it
+   * (`!cmd` output, a custom message sent without `triggerTurn`), never before the task's
+   * start, so they stay with the prompt they precede. A run with nothing user-like yet
+   * (its prompt not appended) starts there, so a run about to open the task is refused.
    */
   private findRunPrompt(
     messages: readonly AgentMessage[],
@@ -317,7 +321,11 @@ export class PiCairnManager {
     if (runStart === undefined || runStart < taskStart) {
       return findRunPromptIndex(messages, taskStart);
     }
-    return findRunPromptIndex(messages, runStart) ?? runStart;
+    let from = runStart;
+    while (from > taskStart && isUserLike(messages[from - 1])) {
+      from -= 1;
+    }
+    return findRunPromptIndex(messages, from) ?? from;
   }
 
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
