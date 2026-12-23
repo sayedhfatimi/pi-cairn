@@ -133,6 +133,15 @@ function turnsKeptForNextTask(
   return ids;
 }
 
+/** `cursor` recording `version` as the converter that wrote the log (absent: the original). */
+function withConverterVersion(
+  cursor: PiSessionCursor,
+  version: number | undefined,
+): PiSessionCursor {
+  const { converterVersion: _previous, ...rest } = cursor;
+  return version === undefined ? rest : { ...rest, converterVersion: version };
+}
+
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
 
@@ -442,16 +451,17 @@ export class PiCairnManager {
         ? branchMessages.slice(0, syncEndIndex)
         : branchMessages;
 
+    const slicePlan = planPiHistorySync({
+      session,
+      messages: syncSlice,
+      cursor,
+      era,
+      cursorBoundary: safePrevStart,
+    });
     const syncedCount = await applyPiHistorySync(
       session,
       syncSlice,
-      planPiHistorySync({
-        session,
-        messages: syncSlice,
-        cursor,
-        era,
-        cursorBoundary: safePrevStart,
-      }),
+      slicePlan,
       nowMs,
     );
 
@@ -514,16 +524,21 @@ export class PiCairnManager {
       `Task ${session.state.stubs.size + 1}`,
     );
 
-    await this.saveCursor({
-      ...withoutNudgeAnchor(cursor),
-      activeTaskStartIndex: nextStart,
-      syncedMessageCount: Math.min(syncedCount, nextStart),
-      lastObservedMessageCount: knownCount,
-      pendingBoundaryAdvance:
-        inFlightCallIndex === null &&
-        branchMessages.length === 0 &&
-        knownCount > 0,
-    });
+    await this.saveCursor(
+      withConverterVersion(
+        {
+          ...withoutNudgeAnchor(cursor),
+          activeTaskStartIndex: nextStart,
+          syncedMessageCount: Math.min(syncedCount, nextStart),
+          lastObservedMessageCount: knownCount,
+          pendingBoundaryAdvance:
+            inFlightCallIndex === null &&
+            branchMessages.length === 0 &&
+            knownCount > 0,
+        },
+        slicePlan.converterVersion,
+      ),
+    );
 
     const sessionId = this.store.resolveActiveCairnSessionId();
     return {
@@ -661,20 +676,29 @@ export class PiCairnManager {
     const branchMessages = this.readBranchMessages();
     if (branchMessages === undefined) return;
     const session = await this.getOrOpen(model);
+    const plan = planPiHistorySync({
+      session,
+      messages: branchMessages,
+      cursor,
+      era,
+      cursorBoundary: cursor.activeTaskStartIndex,
+    });
     const nextSyncedCount = await applyPiHistorySync(
       session,
       branchMessages,
-      planPiHistorySync({
-        session,
-        messages: branchMessages,
-        cursor,
-        era,
-        cursorBoundary: cursor.activeTaskStartIndex,
-      }),
+      plan,
       nowMs,
     );
-    if (nextSyncedCount !== cursor.syncedMessageCount) {
-      await this.saveCursor({ ...cursor, syncedMessageCount: nextSyncedCount });
+    if (
+      nextSyncedCount !== cursor.syncedMessageCount ||
+      plan.converterVersion !== cursor.converterVersion
+    ) {
+      await this.saveCursor(
+        withConverterVersion(
+          { ...cursor, syncedMessageCount: nextSyncedCount },
+          plan.converterVersion,
+        ),
+      );
     }
   }
 
