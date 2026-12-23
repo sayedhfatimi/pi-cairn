@@ -563,21 +563,35 @@ export function computeSyncEndIndex(
     : (inFlightCallIndex ?? messages.length);
 }
 
+/** A message that reaches the model as a user turn (`convertPiMessagesToTurns`). */
+function isUserLike(message: AgentMessage | undefined): boolean {
+  return message?.role === "user" || message?.role === "custom";
+}
+
 /**
- * Index of the user message that prompted the agent's current run, when it lies at or
- * after `prevStart`, or `null`. Steering messages Pi delivers mid-run follow a
- * `toolResult` (several may arrive together), so they are skipped: the prompt is the last
- * user message whose nearest earlier non-user message is not a `toolResult`.
+ * Index of the message that prompted the agent's current run, when it lies at or after
+ * `prevStart`, or `null`. User-like messages (`user`, `custom`) arrive in blocks: a block
+ * right after a `toolResult` is steering Pi delivered mid-run and is skipped; otherwise the
+ * block's first message (from `prevStart` on) is the prompt.
  */
 export function findRunPromptIndex(
   messages: readonly AgentMessage[],
   prevStart: number,
 ): number | null {
-  for (let i = messages.length - 1; i >= prevStart; i -= 1) {
-    if (messages[i]?.role !== "user") continue;
-    let j = i - 1;
-    while (j >= 0 && messages[j]?.role === "user") j -= 1;
-    if (messages[j]?.role !== "toolResult") return i;
+  let i = messages.length - 1;
+  while (i >= prevStart) {
+    if (!isUserLike(messages[i])) {
+      i -= 1;
+      continue;
+    }
+    let blockStart = i;
+    while (blockStart > 0 && isUserLike(messages[blockStart - 1])) {
+      blockStart -= 1;
+    }
+    if (messages[blockStart - 1]?.role !== "toolResult") {
+      return Math.max(blockStart, prevStart);
+    }
+    i = blockStart - 1;
   }
   return null;
 }
