@@ -14,6 +14,7 @@ import {
   type PiSessionCursor,
   projectPiContext,
 } from "../src/index.js";
+import { convertPiMessagesToTurns, recordPiTurns } from "../src/pi-messages.js";
 import { collectActiveTaskMaskMap } from "../src/projector.js";
 import {
   assistantTextMsg,
@@ -1187,5 +1188,90 @@ describe("history sync: review round 3", () => {
     for (const marker of ["Q2_KEPT", "A2_KEPT", "Q3_NEW"]) {
       expect(await t.count(marker)).toBe(1);
     }
+  });
+});
+
+describe("history sync: review round 4", () => {
+  test("closed tasks around an unsynced tail: a task with no turns yet records from its boundary", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-r4-gap");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("G_UNSYNCED_TAIL"));
+    let projectionFails = true;
+    await blindManager(t, () => projectionFails).closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    projectionFails = false;
+    t.sm.appendMessage(userMsg("NEXT_PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 2",
+      model: MODEL,
+      agentIdle: true,
+    });
+    t.sm.appendMessage(userMsg("Q3"));
+    // The closed tasks' turns skip the unsynced tail: they do not line up with the list.
+    const res = await t.hook();
+    expect(res.prunedCount).toBe(4);
+    t.sm.appendMessage(assistantTextMsg("A3"));
+    t.sm.appendMessage(userMsg("Q4"));
+    const next = await t.hook();
+    expect(next.prunedCount).toBe(4);
+    expect(await t.count("G_UNSYNCED_TAIL")).toBe(0);
+    for (const marker of ["Q1", "NEXT_PROMPT", "A2", "Q3", "A3", "Q4"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a list that ends inside the closed task's turns records nothing until it lines up again", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    const a1 = t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    const u = t.sm.appendMessage(userMsg("U_ACTIVE"));
+    await t.hook();
+    // An extension hides the closed reply and the new prompt from the model.
+    t.sm.appendContextEdit(a1, null);
+    t.sm.appendContextEdit(u, null);
+    const turnsBefore = (await t.session()).state.turns.size;
+    await t.hook();
+    expect((await t.session()).state.turns.size).toBe(turnsBefore);
+    expect(await t.withdrawnCount()).toBe(0);
+    // The prompt shows again: it is matched, not recorded again.
+    t.sm.appendContextEdit(u, {
+      content: [{ type: "text", text: "U_ACTIVE" }],
+    });
+    await t.hook();
+    expect(await t.count("U_ACTIVE")).toBe(1);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a stale cursor while Pi cannot project, after a compaction that kept nothing, records the new message", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-r4-blind-none");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    t.sm.appendCompaction("SUMMARY", null, 1);
+    t.sm.appendMessage(userMsg("Q2_NEW"));
+    await blindManager(t, () => true).projectContext({
+      messages: t.branch(),
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    expect(await t.count("Q2_NEW")).toBe(1);
+    expect(await t.count("A1")).toBe(1);
   });
 });
