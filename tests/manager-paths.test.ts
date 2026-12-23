@@ -598,7 +598,7 @@ describe("PiCairnManager paths", () => {
     await host.emit("context", { type: "context", messages: branch() });
     host.setIdle(false);
     const refusal =
-      "cairn error: This run started the current task; close it after the run finishes.";
+      "cairn error: A run that may have started the current task is still in progress; close or abandon it once the run finishes (Esc, or the RPC `abort` command, stops the run).";
     await cairnCmd?.handler("close too early", host.ctx);
     expect(host.notifications.at(-1)).toEqual({ msg: refusal, type: "error" });
     // Three closes during the same run (after real work) archive nothing.
@@ -733,7 +733,7 @@ describe("PiCairnManager paths", () => {
     await cairnCmd?.handler("close nothing yet", host.ctx);
     expect(host.notifications.at(-1)?.type).toBe("error");
     expect(host.notifications.at(-1)?.msg).toContain(
-      "This run started the current task",
+      "may have started the current task",
     );
     const res = (await host.emit("context", {
       type: "context",
