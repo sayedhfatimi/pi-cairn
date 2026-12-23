@@ -13,6 +13,7 @@ import {
   PiCairnManager,
   type PiSessionCursor,
 } from "../src/index.js";
+import { findRunPromptIndex } from "../src/pi-messages.js";
 import {
   assistantTextMsg,
   assistantToolMsg,
@@ -351,5 +352,134 @@ describe("PiCairnManager paths", () => {
     });
     afterHuman.sm.appendMessage(closeMsg(["c3"]));
     await expect(modelClose(afterHuman.manager, "s3")).resolves.toBeDefined();
+  });
+
+  describe("R5-03: a command close while the agent runs keeps the run's prompt", () => {
+    /**
+     * Earlier task work, then the run's prompt and `during`; `/cairn close` while the agent
+     * runs; then `after`. Returns the next request's text.
+     */
+    type RunMessage =
+      ReturnType<typeof assistantToolMsg> | ReturnType<typeof toolResultMsg>;
+    async function closeMidRun(
+      during: readonly RunMessage[],
+      after: readonly RunMessage[],
+    ): Promise<string> {
+      const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-midrun" });
+      createPiCairnExtension()(host.pi);
+      await host.emit("session_start", {
+        type: "session_start",
+        reason: "startup",
+      });
+      const cairnCmd = host.commands.get("cairn");
+      await cairnCmd?.handler("plan Sprint plan", host.ctx);
+      const branch = () =>
+        host.sm
+          .buildSessionProjection()
+          .messages.filter((m) => m.role !== "system");
+      host.sm.appendMessage(userMsg("Earlier work"));
+      host.sm.appendMessage(assistantTextMsg("Earlier answer"));
+      host.sm.appendMessage(userMsg("RUN_PROMPT fix the build", 2000));
+      await host.emit("context", { type: "context", messages: branch() });
+      for (const m of during) {
+        host.sm.appendMessage(m);
+        if (m.role === "toolResult") {
+          await host.emit("context", { type: "context", messages: branch() });
+        }
+      }
+      host.setIdle(false);
+      await cairnCmd?.handler("close Earlier work done", host.ctx);
+      for (const m of after) host.sm.appendMessage(m);
+      const res = (await host.emit("context", {
+        type: "context",
+        messages: branch(),
+      })) as { messages?: AgentMessage[] } | undefined;
+      host.setIdle(true);
+      const sent = JSON.stringify(res?.messages);
+      expect(sent).toContain("] Earlier work done (ref:");
+      expect(sent).not.toContain("Earlier answer");
+      return sent;
+    }
+
+    test("while the model streams its first reply", async () => {
+      const sent = await closeMidRun(
+        [],
+        [
+          assistantToolMsg(
+            "tc_r1",
+            "read",
+            { path: "a.ts" },
+            { timestamp: 2001 },
+          ),
+          toolResultMsg("tc_r1", "read", "A_CONTENTS", 2002),
+        ],
+      );
+      expect(sent).toContain("RUN_PROMPT");
+      expect(sent).toContain("A_CONTENTS");
+    });
+
+    test("between a tool result and the next reply", async () => {
+      const sent = await closeMidRun(
+        [
+          assistantToolMsg(
+            "tc_r1",
+            "read",
+            { path: "a.ts" },
+            { timestamp: 2001 },
+          ),
+          toolResultMsg("tc_r1", "read", "A_CONTENTS", 2002),
+        ],
+        [
+          assistantToolMsg(
+            "tc_r2",
+            "bash",
+            { cmd: "make" },
+            { timestamp: 2003 },
+          ),
+          toolResultMsg("tc_r2", "bash", "B_CONTENTS", 2004),
+        ],
+      );
+      expect(sent).toContain("RUN_PROMPT");
+      expect(sent).toContain("A_CONTENTS");
+      expect(sent).toContain("B_CONTENTS");
+    });
+
+    test("mid multi-step chain, during a later tool call", async () => {
+      const sent = await closeMidRun(
+        [
+          assistantToolMsg(
+            "tc_r1",
+            "read",
+            { path: "a.ts" },
+            { timestamp: 2001 },
+          ),
+          toolResultMsg("tc_r1", "read", "A_CONTENTS", 2002),
+          assistantToolMsg(
+            "tc_r2",
+            "bash",
+            { cmd: "make" },
+            { timestamp: 2003 },
+          ),
+        ],
+        [toolResultMsg("tc_r2", "bash", "B_CONTENTS", 2004)],
+      );
+      expect(sent).toContain("RUN_PROMPT");
+      expect(sent).toContain("A_CONTENTS");
+      expect(sent).toContain("B_CONTENTS");
+    });
+  });
+
+  test("the run's prompt skips steering messages and stays inside the closing task", () => {
+    const run: AgentMessage[] = [
+      userMsg("old"),
+      assistantTextMsg("old answer"),
+      userMsg("RUN_PROMPT"),
+      assistantToolMsg("s1", "read", { path: "a.ts" }),
+      toolResultMsg("s1", "read", "a"),
+      userMsg("steering note"),
+      assistantToolMsg("s2", "read", { path: "b.ts" }),
+    ];
+    expect(findRunPromptIndex(run, 0)).toBe(2);
+    expect(findRunPromptIndex(run, 2)).toBeNull();
   });
 });

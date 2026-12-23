@@ -30,6 +30,7 @@ import {
   convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   findInFlightToolCallIndex,
+  findRunPromptIndex,
   isNudgeablePiTail,
   recordPiTurns,
   snapToAtomicBoundary,
@@ -328,11 +329,17 @@ export class PiCairnManager {
         "This assistant message opened the active task (a close already ran in it), so the task has nothing to close yet. Continue the task and close it once it holds work.",
       );
     }
-    const syncEndIndex = computeSyncEndIndex(
-      branchMessages,
-      inFlightCallIndex,
-      safePrevStart,
-    );
+    // A human or RPC close while the agent runs (not reported idle): the run's prompt and
+    // everything after it start the next task, so the instruction is never dropped while
+    // the model streams, between a tool result and the next reply, or mid-chain. A model
+    // close keeps the in-flight boundary.
+    const runPromptIndex =
+      params.actor !== "model_autonomous" && params.agentIdle !== true
+        ? findRunPromptIndex(branchMessages, safePrevStart)
+        : null;
+    const syncEndIndex =
+      runPromptIndex ??
+      computeSyncEndIndex(branchMessages, inFlightCallIndex, safePrevStart);
     const syncSlice =
       syncEndIndex < branchMessages.length
         ? branchMessages.slice(0, syncEndIndex)
@@ -375,7 +382,9 @@ export class PiCairnManager {
       branchMessages.length > 0
         ? snapToAtomicBoundary(
             branchMessages,
-            inFlightCallIndex !== null ? syncEndIndex : branchMessages.length,
+            inFlightCallIndex !== null || runPromptIndex !== null
+              ? syncEndIndex
+              : branchMessages.length,
           )
         : knownCount;
 
