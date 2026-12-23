@@ -307,10 +307,20 @@ export class PiCairnManager {
     // `/cairn close|abandon` command (Pi runs commands at once, even while a tool call
     // executes). Either way the in-flight call, its prompting user message and its results
     // belong to the next task. Nothing is in flight while the agent is idle.
-    const inFlightCallIndex =
-      params.agentIdle === true
-        ? null
-        : findInFlightToolCallIndex(branchMessages);
+    // Pi reports the agent busy from `agent_end` until `agent_settled`, and again from the
+    // next `_startRun` before its prompt is appended. When the branch ends on a final
+    // assistant reply (`stop` or `length`), the run is over: the close is an idle one.
+    const tail = branchMessages[branchMessages.length - 1];
+    // (A reply carrying tool calls is never final: Pi runs them whatever the stop reason.)
+    const runFinished =
+      params.actor !== "model_autonomous" &&
+      tail?.role === "assistant" &&
+      (tail.stopReason === "stop" || tail.stopReason === "length") &&
+      !tail.content.some((block) => block.type === "toolCall");
+    const agentIdle = params.agentIdle === true || runFinished;
+    const inFlightCallIndex = agentIdle
+      ? null
+      : findInFlightToolCallIndex(branchMessages);
     const safePrevStart = snapToAtomicBoundary(
       branchMessages,
       Math.min(cursor.activeTaskStartIndex, branchMessages.length),
@@ -336,7 +346,9 @@ export class PiCairnManager {
     // the model streams, between a tool result and the next reply, or mid-chain. A model
     // close keeps the in-flight boundary.
     const runPromptIndex =
-      params.actor !== "model_autonomous" && params.agentIdle === false
+      params.actor !== "model_autonomous" &&
+      params.agentIdle === false &&
+      !agentIdle
         ? findRunPromptIndex(branchMessages, safePrevStart)
         : null;
     // The running prompt opened the active task (or was misread as doing so): closing would

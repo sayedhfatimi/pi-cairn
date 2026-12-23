@@ -131,6 +131,8 @@ While humans usually drive `cairn` casually with `/cairn close` and plain-Englis
 #    approved Task 1 contract in Zone 3, and lossless cairn_restore access to Task 1
 ```
 
+Send `/cairn close` once the worker's run has finished (on `agent_end` or later): a close sent while a run is still in progress is refused if that run may have started the current task, because the prompt it is working on would be archived. A run counts as finished once its final assistant reply is in the session, even while Pi is still settling (post-run compaction check) or starting the next prompt.
+
 If a worker attempt fails verification (tests fail, wrong design, tool loop), send `/cairn abandon <reason>` and retry the subtask cleanly on the same warm session without carrying the failed attempt's stack traces into the retry.
 
 > **Reference implementation:** [`scripts/pi-rpc-harness.ts`](../scripts/pi-rpc-harness.ts) and [`scripts/live-coding-sprint.ts`](../scripts/live-coding-sprint.ts) demonstrate this exact automated RPC pattern end-to-end against a real local `pi` process across Anthropic, OpenAI, and Google Gemini.

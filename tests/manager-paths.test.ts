@@ -928,4 +928,78 @@ describe("PiCairnManager paths", () => {
       ),
     ).toBe(3);
   });
+
+  test("R5-03: a close after the run finished but before Pi settles closes as idle", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-settling" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("SUBTASK_1"));
+    host.setIdle(false);
+    await host.emit("context", { type: "context", messages: branch() });
+    host.sm.appendMessage(
+      assistantTextMsg("Subtask 1 done", { timestamp: 1001 }),
+    );
+    // `agent_end` has fired; Pi stays non-idle until `agent_settled` (and again from the
+    // next `_startRun` before its prompt is appended). An RPC orchestrator closes here.
+    await cairnCmd?.handler("close Task 1", host.ctx);
+    expect(host.notifications.at(-1)?.type).toBe("info");
+    host.setIdle(true);
+    host.sm.appendMessage(userMsg("SUBTASK_2", 2000));
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("] Task 1 (ref:");
+    expect(sent).toContain("SUBTASK_2");
+    expect(sent).not.toContain("SUBTASK_1");
+  });
+
+  test("R5-03: a reply carrying tool calls is never a finished run, whatever its stop reason", async () => {
+    const { sm, manager } = setup();
+    sm.appendMessage(userMsg("earlier"));
+    sm.appendMessage(assistantTextMsg("earlier answer"));
+    sm.appendMessage(userMsg("RUN_PROMPT", 2000));
+    // An OpenAI-compatible server can send `stop` (or Anthropic `length`) with tool calls.
+    sm.appendMessage(
+      assistantToolMsg(
+        "tc_len",
+        "read",
+        { path: "a.ts" },
+        { stopReason: "length" },
+      ),
+    );
+    const closed = await manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "earlier",
+      model: MODEL,
+      agentIdle: false,
+    });
+    // The next task starts at the run's prompt, keeping the call with its coming result.
+    expect(closed.prunedMessageCount).toBe(2);
+
+    const model = setup();
+    model.sm.appendMessage(userMsg("first"));
+    model.sm.appendMessage(assistantTextMsg("ok"));
+    model.sm.appendMessage(userMsg("second"));
+    model.sm.appendMessage(
+      assistantToolMsg("c1", "cairn_close_task", {}, { stopReason: "stop" }),
+    );
+    const inside = await model.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "s",
+      actor: "model_autonomous",
+      model: MODEL,
+    });
+    expect(inside.prunedMessageCount).toBe(2);
+  });
 });
