@@ -3,10 +3,11 @@ import {
   resolveZone4NudgeThreshold,
   type SessionInspection,
   type TaskCloseOutcome,
+  toSingleLine,
 } from "@sayedhfatimi/cairn/core";
 import type { CloseAndAdvanceTaskResult } from "./cairn-manager.js";
 import { DEFAULT_CACHE_TTL_MS, type PiSessionCursor } from "./types.js";
-import { modelTag } from "./zone-render.js";
+import { modelTag, renderedPinContent } from "./zone-render.js";
 
 const MODEL_PIN_HYGIENE_THRESHOLD = 3;
 const MAX_HYGIENE_PIN_LIST = 10;
@@ -101,7 +102,10 @@ export function formatCompactionPreservation(
     sections.push(
       "Authoritative Pins (preserve verbatim):\n" +
         allPins
-          .map((p) => `- [${p.pinId}${modelTag(p.authority)}] ${p.content}`)
+          .map(
+            (p) =>
+              `- [${p.pinId}${modelTag(p.authority)}] ${renderedPinContent(p.content, p.authority)}`,
+          )
           .join("\n"),
     );
   }
@@ -119,7 +123,7 @@ export function formatCompactionPreservation(
         snapshot.activeStubs
           .map(
             (s) =>
-              `- [${s.outcome}${modelTag(s.authority)}] ${s.summaryLine} (${s.archiveRefs.join(", ")})`,
+              `- [${s.outcome}${modelTag(s.authority)}] ${toSingleLine(s.summaryLine)} (${s.archiveRefs.join(", ")})`,
           )
           .join("\n"),
     );
@@ -188,7 +192,9 @@ export function formatInspection(
     lines.push("Consolidated Pins (Zone 3):");
     for (const p of snapshot.consolidatedPins) {
       const tag = modelTag(p.authority, " [MODEL]");
-      lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
+      lines.push(
+        `  - ${p.pinId}${tag}: ${renderedPinContent(p.content, p.authority)}`,
+      );
     }
   }
   if (snapshot.inPlacePins.length > 0) {
@@ -197,7 +203,9 @@ export function formatInspection(
     );
     for (const p of snapshot.inPlacePins) {
       const tag = modelTag(p.authority, " [MODEL]");
-      lines.push(`  - ${p.pinId}${tag}: ${p.content}`);
+      lines.push(
+        `  - ${p.pinId}${tag}: ${renderedPinContent(p.content, p.authority)}`,
+      );
     }
   }
   if (snapshot.activeLessons.length > 0) {
@@ -211,7 +219,7 @@ export function formatInspection(
     for (const stub of snapshot.activeStubs) {
       const tag = modelTag(stub.authority);
       lines.push(
-        `  - [${stub.outcome}${tag}] ${stub.summaryLine} (${stub.archiveRefs.join(", ")})`,
+        `  - [${stub.outcome}${tag}] ${toSingleLine(stub.summaryLine)} (${stub.archiveRefs.join(", ")})`,
       );
     }
   }
@@ -223,7 +231,7 @@ export function formatInspection(
       const suffix =
         prop.payload.kind === "plan" ? ` (reason: ${prop.payload.reason})` : "";
       lines.push(
-        `  - ${prop.proposalId} (${prop.kind}): ${prop.payload.content}${suffix}`,
+        `  - ${prop.proposalId} (${prop.kind}): ${toSingleLine(prop.payload.content)}${suffix}`,
       );
     }
   }
