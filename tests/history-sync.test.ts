@@ -1498,4 +1498,62 @@ describe("history sync: drift on the hook-list fallback", () => {
     expect(await t.count("[request 2]")).toBe(0);
     expect(await t.count("[cleared]")).toBe(0);
   });
+
+  test("Pi's branch unavailable: the newest prompt, rewritten before anything follows it, is withdrawn and recorded again once", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-drift-newest");
+    const blind = blindManager(t, () => true);
+    let request = 0;
+    // An earlier extension stamps the newest prompt on every request.
+    const hook = (list: AgentMessage[]) => {
+      request += 1;
+      let newest = -1;
+      list.forEach((m, i) => {
+        if (m.role === "user") newest = i;
+      });
+      const rewritten = list.map((m, i) =>
+        i === newest && m.role === "user"
+          ? {
+              ...m,
+              content: [
+                ...(typeof m.content === "string"
+                  ? [{ type: "text" as const, text: m.content }]
+                  : m.content),
+                { type: "text" as const, text: `[request ${request}]` },
+              ],
+            }
+          : m,
+      );
+      return blind.projectContext({
+        messages: rewritten,
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+    };
+    let list: AgentMessage[] = [userMsg("Q1_TEXT")];
+    await hook(list);
+    // Q1 is rewritten before any turn follows it: withdrawn and recorded again (1).
+    list = [
+      ...list,
+      assistantToolMsg("t1", "read", { path: "a.ts" }),
+      toolResultMsg("t1", "read", "T1_OUT"),
+    ];
+    await hook(list);
+    // Q1 changes again, but a recorded turn now follows it: drift, nothing withdrawn.
+    list = [...list, assistantTextMsg("A1_TEXT"), userMsg("Q2_TEXT")];
+    await hook(list);
+    // Q2 is rewritten before any turn follows it (2).
+    list = [...list, assistantTextMsg("A2_TEXT"), userMsg("Q3_TEXT")];
+    await hook(list);
+    expect(await t.withdrawnCount()).toBe(2);
+    for (const marker of [
+      "Q1_TEXT",
+      "T1_OUT",
+      "A1_TEXT",
+      "Q2_TEXT",
+      "A2_TEXT",
+      "Q3_TEXT",
+    ]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
 });

@@ -642,7 +642,9 @@ export class PiCairnManager {
       messages: params.messages,
       historyMessages,
       recordHistory,
-      // Only the hook's own messages are compared with drift tolerated.
+      // Only the hook's own messages are compared with drift tolerated. The trade-off
+      // (core's, on this fallback path only): a real retype of a prompt whose next turn
+      // is byte-identical is folded as drift, keeping the first recorded text.
       drift: historyMessages === params.messages,
       cursorEventSeq,
       systemPromptText: params.systemPromptText,
