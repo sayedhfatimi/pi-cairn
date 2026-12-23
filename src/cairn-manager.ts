@@ -346,10 +346,14 @@ export class PiCairnManager {
         : null;
     // When the prompt opened the active task (or the prompt was misread), the next task
     // starts there and nothing is pruned: a close never drops the running instruction.
-    // With nothing but that prompt synced into the task yet, there is nothing to close.
+    // With no work (an assistant or tool-result message) synced after that prompt yet,
+    // there is nothing to close.
     const runKeptInView =
       runPromptIndex !== null && runPromptIndex <= safePrevStart;
-    if (runKeptInView && cursor.syncedMessageCount <= safePrevStart + 1) {
+    const syncedWork = branchMessages
+      .slice(safePrevStart + 1, cursor.syncedMessageCount)
+      .some((m) => m.role === "assistant" || m.role === "toolResult");
+    if (runKeptInView && !syncedWork) {
       throw new Error(
         "The active task has nothing to close yet: its only message is the prompt the agent is working on. Close it once the run has done some work.",
       );

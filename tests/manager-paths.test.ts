@@ -505,6 +505,14 @@ describe("PiCairnManager paths", () => {
         .buildSessionProjection()
         .messages.filter((m) => m.role !== "system");
     host.sm.appendMessage(userMsg("ONLY_PROMPT do the thing"));
+    // A note another extension injects after the prompt is not work.
+    host.sm.appendMessage({
+      role: "custom",
+      customType: "other-extension",
+      content: "INJECTED_NOTE",
+      display: false,
+      timestamp: 1500,
+    });
     await host.emit("context", { type: "context", messages: branch() });
     host.setIdle(false);
     // Only the synced prompt: nothing to close yet.
