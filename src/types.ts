@@ -115,6 +115,7 @@ const CURSOR_KEY_PERSISTS: {
   nudgedTaskId: true,
   nudgedMsgIndex: true,
   nudgedMessage: true,
+  converterVersion: true,
 };
 
 const CURSOR_PERSIST_KEYS = (
