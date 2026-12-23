@@ -108,11 +108,6 @@ export interface CloseAndAdvanceTaskResult {
   readonly pendingProposalCount: number;
   readonly nextTaskId: TaskId;
   readonly prunedMessageCount: number;
-  /**
-   * `true` when a close ran mid-run in a task the running prompt opened: the prompt and the
-   * run's work stay in view (nothing newly pruned) until the next close.
-   */
-  readonly runKeptInView?: boolean;
 }
 
 export interface ProjectContextParams {
@@ -344,18 +339,12 @@ export class PiCairnManager {
       params.actor !== "model_autonomous" && params.agentIdle === false
         ? findRunPromptIndex(branchMessages, safePrevStart)
         : null;
-    // When the prompt opened the active task (or the prompt was misread), the next task
-    // starts there and nothing is pruned: a close never drops the running instruction.
-    // With no work (an assistant or tool-result message) synced after that prompt yet,
-    // there is nothing to close.
-    const runKeptInView =
-      runPromptIndex !== null && runPromptIndex <= safePrevStart;
-    const syncedWork = branchMessages
-      .slice(safePrevStart + 1, cursor.syncedMessageCount)
-      .some((m) => m.role === "assistant" || m.role === "toolResult");
-    if (runKeptInView && !syncedWork) {
+    // The running prompt opened the active task (or was misread as doing so): closing would
+    // archive the run and prune its instruction, or, keeping it in view, archive the same
+    // run again on every close. Refused until the run finishes; nothing changes.
+    if (runPromptIndex !== null && runPromptIndex <= safePrevStart) {
       throw new Error(
-        "The active task has nothing to close yet: its only message is the prompt the agent is working on. Close it once the run has done some work.",
+        "This run started the current task; close it after the run finishes.",
       );
     }
     const syncEndIndex =
@@ -432,7 +421,6 @@ export class PiCairnManager {
       pendingProposalCount: closed.pendingProposals.length,
       nextTaskId,
       prunedMessageCount: nextStart,
-      ...(runKeptInView ? { runKeptInView: true } : {}),
     };
   }
 

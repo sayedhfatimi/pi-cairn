@@ -574,7 +574,7 @@ describe("PiCairnManager paths", () => {
     ).toBe(2);
   });
 
-  test("R5-03: a command close mid-run keeps the prompt that opened the task, pruning nothing", async () => {
+  test("R5-03: while the run that opened the task runs, closes are refused; once idle a close prunes it", async () => {
     const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-onlyrun" });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {
@@ -588,7 +588,6 @@ describe("PiCairnManager paths", () => {
         .buildSessionProjection()
         .messages.filter((m) => m.role !== "system");
     host.sm.appendMessage(userMsg("ONLY_PROMPT do the thing"));
-    // A note another extension injects after the prompt is not work.
     host.sm.appendMessage({
       role: "custom",
       customType: "other-extension",
@@ -598,34 +597,51 @@ describe("PiCairnManager paths", () => {
     });
     await host.emit("context", { type: "context", messages: branch() });
     host.setIdle(false);
-    // Only the synced prompt: nothing to close yet.
+    const refusal =
+      "cairn error: This run started the current task; close it after the run finishes.";
     await cairnCmd?.handler("close too early", host.ctx);
-    expect(host.notifications.at(-1)?.msg).toContain("nothing to close yet");
-    host.sm.appendMessage(
-      assistantToolMsg("tc_o0", "read", { path: "z.ts" }, { timestamp: 2000 }),
-    );
-    host.sm.appendMessage(toolResultMsg("tc_o0", "read", "Z_CONTENTS", 2000));
-    await host.emit("context", { type: "context", messages: branch() });
-    await cairnCmd?.handler("close first look", host.ctx);
-    expect(host.notifications.at(-1)?.type).toBe("info");
-    expect(host.notifications.at(-1)?.msg).toContain(
-      "stay in view until the next close",
-    );
-    host.sm.appendMessage(
-      assistantToolMsg("tc_o1", "read", { path: "a.ts" }, { timestamp: 2001 }),
-    );
-    host.sm.appendMessage(toolResultMsg("tc_o1", "read", "O_CONTENTS", 2002));
-    const res = (await host.emit("context", {
+    expect(host.notifications.at(-1)).toEqual({ msg: refusal, type: "error" });
+    // Three closes during the same run (after real work) archive nothing.
+    for (const n of [1, 2, 3]) {
+      host.sm.appendMessage(
+        assistantToolMsg(
+          `tc_o${n}`,
+          "read",
+          { path: `${n}.ts` },
+          { timestamp: 2000 + n },
+        ),
+      );
+      host.sm.appendMessage(
+        toolResultMsg(`tc_o${n}`, "read", `CONTENTS_${n}`, 2000 + n),
+      );
+      await host.emit("context", { type: "context", messages: branch() });
+      await cairnCmd?.handler(`abandon look ${n}`, host.ctx);
+      expect(host.notifications.at(-1)).toEqual({
+        msg: refusal,
+        type: "error",
+      });
+    }
+    const running = (await host.emit("context", {
       type: "context",
       messages: branch(),
     })) as { messages?: AgentMessage[] } | undefined;
+    const sentRunning = JSON.stringify(running?.messages);
+    expect(sentRunning).not.toContain("(ref:");
+    expect(sentRunning).toContain("ONLY_PROMPT");
+    expect(sentRunning).toContain("CONTENTS_3");
+
+    // The run finishes; an idle close archives and prunes it as before.
+    host.sm.appendMessage(assistantTextMsg("All done", { timestamp: 2100 }));
     host.setIdle(true);
-    const sent = JSON.stringify(res?.messages);
-    expect(sent).toContain("] first look (ref:");
-    expect(sent).not.toContain("too early");
-    expect(sent).toContain("ONLY_PROMPT");
-    expect(sent).toContain("Z_CONTENTS");
-    expect(sent).toContain("O_CONTENTS");
+    await cairnCmd?.handler("close the thing done", host.ctx);
+    host.sm.appendMessage(userMsg("Next", 3000));
+    const after = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    const sentAfter = JSON.stringify(after?.messages);
+    expect(sentAfter).toContain("] the thing done (ref:");
+    expect(sentAfter).not.toContain("ONLY_PROMPT");
   });
 
   test("R5-03: an RPC close pipelined after a new prompt, before its context hook, keeps the prompt", async () => {
@@ -716,7 +732,9 @@ describe("PiCairnManager paths", () => {
     host.setIdle(false);
     await cairnCmd?.handler("close nothing yet", host.ctx);
     expect(host.notifications.at(-1)?.type).toBe("error");
-    expect(host.notifications.at(-1)?.msg).toContain("nothing to close yet");
+    expect(host.notifications.at(-1)?.msg).toContain(
+      "This run started the current task",
+    );
     const res = (await host.emit("context", {
       type: "context",
       messages: branch(),
