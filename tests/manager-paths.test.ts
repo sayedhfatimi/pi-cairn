@@ -770,4 +770,73 @@ describe("PiCairnManager paths", () => {
     host.setIdle(true);
     expect(JSON.stringify(res?.messages)).toContain("NEW_PROMPT");
   });
+
+  test("R5-03: a close during a run whose prompt was compacted away keeps the summary", async () => {
+    const summary = {
+      role: "compactionSummary",
+      summary: "user asked",
+      tokensBefore: 1,
+      timestamp: 1,
+    } as AgentMessage;
+    expect(
+      findRunPromptIndex(
+        [
+          summary,
+          assistantToolMsg("t1", "read", {}),
+          toolResultMsg("t1", "read", "x"),
+        ],
+        0,
+      ),
+    ).toBe(0);
+
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-summary" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Refactor the parser"));
+    await host.emit("context", { type: "context", messages: branch() });
+    const keptId = host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "p.ts" }, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "read", "P_CONTENTS", 1002));
+    await host.emit("context", { type: "context", messages: branch() });
+    // Pi compacts mid-run; the prompt survives only in the summary.
+    await host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "threshold",
+    });
+    host.sm.appendCompaction(
+      "SUMMARY_INSTR refactor the parser",
+      keptId,
+      1_000,
+    );
+    await host.emit("session_compact", {
+      type: "session_compact",
+      fromExtension: false,
+      reason: "threshold",
+      willRetry: false,
+    });
+    host.sm.appendMessage(
+      assistantToolMsg("t2", "bash", { cmd: "bun test" }, { timestamp: 1003 }),
+    );
+    host.setIdle(false);
+    await cairnCmd?.handler("close mid-run", host.ctx);
+    host.sm.appendMessage(toolResultMsg("t2", "bash", "T2_OUT", 1004));
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    host.setIdle(true);
+    expect(JSON.stringify(res?.messages ?? branch())).toContain(
+      "SUMMARY_INSTR",
+    );
+  });
 });

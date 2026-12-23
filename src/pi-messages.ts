@@ -563,20 +563,29 @@ export function computeSyncEndIndex(
     : (inFlightCallIndex ?? messages.length);
 }
 
-/** A message that reaches the model as a user turn (`convertPiMessagesToTurns`). */
+/**
+ * A message that reaches the model as a user turn: those `convertPiMessagesToTurns`
+ * records, plus Pi's compaction and branch summaries (which can hold a compacted prompt).
+ */
 function isUserLike(message: AgentMessage | undefined): boolean {
   if (message === undefined) return false;
   if (message.role === "bashExecution") return !message.excludeFromContext;
-  return message.role === "user" || message.role === "custom";
+  return (
+    message.role === "user" ||
+    message.role === "custom" ||
+    message.role === "compactionSummary" ||
+    message.role === "branchSummary"
+  );
 }
 
 /**
  * Index of the message that prompted the agent's current run, when it lies at or after
- * `prevStart`, or `null`. User-like messages (`user`, `custom`, `bashExecution` in context)
- * arrive in blocks: a block right after a `toolResult` without bash output is steering Pi
- * delivered mid-run and is skipped. Otherwise the block's first message (from `prevStart` on) is the prompt,
- * preferring the latest block with a `user` message: an extension's `custom` block counts
- * only when no such block lies in the task, since it may be a follow-up mid-run.
+ * `prevStart`, or `null`. User-like messages (`user`, `custom`, `bashExecution` in
+ * context, compaction and branch summaries) arrive in blocks: a block right after a
+ * `toolResult` without bash output is steering Pi delivered mid-run and is skipped.
+ * Otherwise the block's first message (from `prevStart` on) is the prompt, preferring the
+ * latest block with a `user` message: an extension's `custom` block counts only when no
+ * such block lies in the task, since it may be a follow-up mid-run.
  */
 export function findRunPromptIndex(
   messages: readonly AgentMessage[],
