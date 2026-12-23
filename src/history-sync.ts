@@ -118,6 +118,42 @@ function locateRun(
   return -1;
 }
 
+/**
+ * Index just past the messages after the list's last compaction summary that the active
+ * task recorded before the compaction: the longest run of leading turns there equivalent
+ * to the active task's last live turns. `messages.length` when there is no summary.
+ */
+function afterKeptMessages(
+  session: ContextSession<RequestProjection>,
+  messages: readonly AgentMessage[],
+): number {
+  let summary = -1;
+  messages.forEach((m, i) => {
+    if (m.role === "compactionSummary") summary = i;
+  });
+  if (summary < 0) return messages.length;
+  const { spans } = convertPiMessagesToSpans(messages, summary + 1, 0);
+  const activeTaskId = session.state.activeTaskId;
+  const live = [...session.state.turns.values()].filter(
+    (t) => t.taskId === activeTaskId && t.withdrawn !== true,
+  );
+  for (let k = Math.min(spans.length, live.length); k > 0; k -= 1) {
+    const tail = live.slice(live.length - k);
+    if (
+      tail.every((t, i) => {
+        const span = spans[i];
+        return (
+          span !== undefined &&
+          turnGroupsEquivalent(span.turnGroup, t.turnGroup)
+        );
+      })
+    ) {
+      return spans[k - 1]?.end ?? summary + 1;
+    }
+  }
+  return summary + 1;
+}
+
 /** Position of the first of `candidates` from `from` on starting at or after `index`. */
 function firstAtOrAfter(
   candidates: readonly PiTurnSpan[],
@@ -220,11 +256,20 @@ export function planPiHistorySync(
     era.baseline === undefined ||
     params.cursor.converterVersion !== running
   ) {
-    const recordFrom = Math.max(
+    let recordFrom = Math.max(
       Math.min(params.cursor.syncedMessageCount, length),
       era.baseline ?? 0,
       skipBefore,
     );
+    if (era.baseline === undefined) {
+      // Pi cannot say how many messages its compaction kept, and a stale cursor's count
+      // is the old era's: never skip past the messages after the summary that the active
+      // task did not record before the compaction (matched by content at its tail).
+      recordFrom = Math.max(
+        Math.min(recordFrom, afterKeptMessages(session, messages)),
+        skipBefore,
+      );
+    }
     return {
       boundary: cursorBoundary,
       withdraw: [],
