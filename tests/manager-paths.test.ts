@@ -1599,7 +1599,7 @@ describe("mid-run close with an observed run start", () => {
     expect(sent).not.toContain("] only the diff (ref:");
   });
 
-  test("a later run after a `/compact` that kept only idle `!cmd` output can be closed", async () => {
+  test("a run after a `/compact` that kept only idle `!cmd` output is taken to open the task, as before", async () => {
     const { host, cairn, context, startRun, settleRun } = await startHost(
       "/tmp/pi-cairn-runstart-compact-bash",
     );
@@ -1627,15 +1627,20 @@ describe("mid-run close with an observed run start", () => {
     host.sm.appendMessage(
       assistantToolMsg("t1", "read", { path: "log" }, { timestamp: 3001 }),
     );
-    // The task began before this run (its summary is not the run's): the close goes ahead.
-    expect(await cairn("close Written")).toMatchObject({ type: "info" });
+    // After the compaction the task starts at its summary, and the branch cannot tell a
+    // task that began before this run from one this run opens (`/cairn close` just before
+    // the `/compact`), so the close is refused, as before run starts were observed.
+    expect(await cairn("close Written")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
     host.sm.appendMessage(toolResultMsg("t1", "read", "LOG_CONTENTS", 3002));
     const sent = await context();
     await settleRun();
-    expect(sent).toContain("] Written (ref:");
+    expect(sent).toContain("SUMMARY_TEXT");
     expect(sent).toContain("BASHOUT");
     expect(sent).toContain("NEXT_PROMPT");
-    expect(sent).not.toContain("SUMMARY_TEXT");
+    expect(sent).not.toContain("] Written (ref:");
   });
 
   test("a user message just before a later run's start is not pulled into it", async () => {
@@ -1668,6 +1673,90 @@ describe("mid-run close with an observed run start", () => {
     expect(sent).not.toContain("STEER_NOTE");
     expect(sent).not.toContain("A_CONTENTS");
   });
+
+  // A `/compact` right after an idle close leaves the task starting at the summary.
+  const idleCloseThenCompact = async (
+    h: Awaited<ReturnType<typeof startHost>>,
+    keepBash: boolean,
+  ) => {
+    await h.startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+    h.host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+    await h.context();
+    h.host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+    await h.settleRun();
+    expect(await h.cairn("close Written")).toMatchObject({ type: "info" });
+    const bashId = keepBash
+      ? h.host.sm.appendMessage(idleBash("BASHOUT build log"))
+      : null;
+    await h.host.emit("session_before_compact", {
+      type: "session_before_compact",
+      reason: "manual",
+    });
+    h.host.sm.appendCompaction("SUMMARY_TEXT", bashId, 1_000);
+    await h.host.emit("session_compact", {
+      type: "session_compact",
+      fromExtension: false,
+      reason: "manual",
+      willRetry: false,
+    });
+  };
+
+  for (const keepBash of [false, true]) {
+    test(`a run opening the task after an idle close and a \`/compact\`${keepBash ? " keeping idle `!cmd` output" : ""} is refused`, async () => {
+      const h = await startHost(
+        `/tmp/pi-cairn-runstart-close-compact-${keepBash}`,
+      );
+      await idleCloseThenCompact(h, keepBash);
+      await h.startRun({ messageType: "user", prompt: "NEXT_PROMPT" });
+      h.host.sm.appendMessage(userMsg("NEXT_PROMPT start over", 3000));
+      await h.context();
+      h.host.sm.appendMessage(
+        assistantToolMsg("t1", "read", { path: "a" }, { timestamp: 3001 }),
+      );
+      expect(await h.cairn("close too early")).toEqual({
+        msg: REFUSAL,
+        type: "error",
+      });
+      h.host.sm.appendMessage(toolResultMsg("t1", "read", "A_CONTENTS", 3002));
+      const sent = await h.context();
+      await h.settleRun();
+      expect(sent).toContain("NEXT_PROMPT");
+      expect(sent).not.toContain("] too early (ref:");
+    });
+  }
+
+  for (const withCustom of [false, true]) {
+    test(`a run opening the task with ${withCustom ? "a custom message and " : ""}\`!!cmd\` output held while it starts is refused`, async () => {
+      const { host, cairn, context, startRun, settleRun } = await startHost(
+        `/tmp/pi-cairn-runstart-held-excluded-${withCustom}`,
+      );
+      await startRun({ messageType: "user", prompt: "FIRST_PROMPT" });
+      host.sm.appendMessage(userMsg("FIRST_PROMPT write it"));
+      host.sm.appendMessage(assistantTextMsg("FIRST_ANSWER"));
+      await settleRun();
+      expect(await cairn("close Written")).toMatchObject({ type: "info" });
+      await startRun({ messageType: "user", prompt: "NEXT_PROMPT" });
+      // Pi flushes what it held while the run started before the prompt.
+      if (withCustom) {
+        host.sm.appendCustomMessageEntry("x", "CUSTOM_NOTE held", true);
+      }
+      host.sm.appendMessage(idleBash("EXCLUDED_OUT", true));
+      host.sm.appendMessage(userMsg("NEXT_PROMPT start over", 3000));
+      await context();
+      host.sm.appendMessage(
+        assistantToolMsg("t1", "read", { path: "a" }, { timestamp: 3001 }),
+      );
+      expect(await cairn("close too early")).toEqual({
+        msg: REFUSAL,
+        type: "error",
+      });
+      host.sm.appendMessage(toolResultMsg("t1", "read", "A_CONTENTS", 3002));
+      const sent = await context();
+      await settleRun();
+      expect(sent).toContain("NEXT_PROMPT");
+      expect(sent).not.toContain("] too early (ref:");
+    });
+  }
 
   test("without an observed run start the branch is read as before", async () => {
     // Unobserved (e.g. the extension loaded mid-run): the terminate case is still refused.

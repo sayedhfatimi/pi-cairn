@@ -308,12 +308,13 @@ export class PiCairnManager {
    * `null` when none is found. With no observed start, or one before the task's start (a
    * model close in this run opened the task), the search starts at the task's start. From
    * an observed start at or after it, the run begins at the observed start moved back over
-   * what Pi added while idle just before it (`isRunPreface`: `!cmd` and `!!cmd` output,
-   * a custom message sent without `triggerTurn`, a branch summary), never before the
-   * task's start, so that output stays with the prompt it precedes. That is the run's
-   * prompt unless the search from it finds one after the observed start (a follow-up Pi
-   * delivered inside the run); with nothing found yet (the prompt not appended) it is too,
-   * so a run about to open the task is refused.
+   * the preface just before it (`isRunPreface`: `!cmd` and `!!cmd` output, a custom
+   * message, a branch or compaction summary), never before the task's start, so that
+   * preface stays with the prompt it precedes. That is the run's prompt unless the search
+   * from it finds one past the run's own opening (its prompt, after any preface Pi flushed
+   * as the run started): a follow-up Pi delivered inside the run. With nothing found yet
+   * (the prompt not appended) it is the run's start too, so a run about to open the task is
+   * refused.
    */
   private findRunPrompt(
     messages: readonly AgentMessage[],
@@ -327,8 +328,12 @@ export class PiCairnManager {
     while (from > taskStart && isRunPreface(messages[from - 1])) {
       from -= 1;
     }
+    let runBody = runStart;
+    while (runBody < messages.length && isRunPreface(messages[runBody])) {
+      runBody += 1;
+    }
     const found = findRunPromptIndex(messages, from);
-    return found !== null && found > runStart ? found : from;
+    return found !== null && found > runBody ? found : from;
   }
 
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
@@ -477,9 +482,9 @@ export class PiCairnManager {
     // everything after it start the next task, so the instruction is never dropped while
     // the model streams, between a tool result and the next reply, or mid-chain. The run
     // begins where the extension saw Pi start it (`before_agent_start`), together with the
-    // `!cmd` output, custom messages and branch summary Pi added while idle just before it,
-    // and never before the active task's start; nothing earlier is taken for its prompt,
-    // while a follow-up Pi delivers inside the run still counts as one (`findRunPrompt`).
+    // `!cmd` output, custom messages and branch or compaction summary just before it, and
+    // never before the active task's start; nothing earlier is taken for its prompt, while
+    // a follow-up Pi delivers inside the run still counts as one (`findRunPrompt`).
     // Without an observed start (a restart mid-run, a compaction since, a direct API call)
     // the prompt is read off the branch from the task's start. A model close keeps the
     // in-flight boundary.
