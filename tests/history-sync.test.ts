@@ -1401,4 +1401,34 @@ describe("history sync: review round 4", () => {
     // The archive keeps what was recorded before the edit.
     expect(await t.taskText(closedTaskId)).toContain("A1_ORIGINAL");
   });
+
+  test("an earlier extension prepending a message: a log boundary the hook cannot align is not applied", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.loseCursorWrites(true);
+    await expect(
+      t.manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine: "Task 1",
+        model: MODEL,
+        agentIdle: true,
+      }),
+    ).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(userMsg("Q2"));
+    const res = await t.manager.projectContext({
+      messages: [userMsg("PREPENDED"), ...t.branch()],
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    // The cursor's boundary (0) is kept for rendering: the view never starts inside the
+    // closed task at a shifted index.
+    expect(res.prunedCount).toBe(0);
+    const view = JSON.stringify(res.messages);
+    for (const marker of ["PREPENDED", "Q1", "A1", "Q2"]) {
+      expect(view).toContain(marker);
+    }
+  });
 });
