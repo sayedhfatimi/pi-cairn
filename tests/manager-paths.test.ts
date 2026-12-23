@@ -19,6 +19,7 @@ import {
   assistantTextMsg,
   assistantToolMsg,
   createMockPiHost,
+  execTool,
   toolResultMsg,
   userMsg,
 } from "./helpers.js";
@@ -1226,6 +1227,99 @@ describe("mid-run close with an observed run start", () => {
     const after = await context();
     expect(after).toContain("] Opening done (ref:");
     expect(after).not.toContain("OPENING_PROMPT");
+  });
+
+  test("a follow-up delivered in the run that opened the task can be closed into the next task", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-followup",
+    );
+    await startRun({ messageType: "user", prompt: "EARLIER" });
+    host.sm.appendMessage(userMsg("EARLIER"));
+    host.sm.appendMessage(assistantTextMsg("EARLIER_ANSWER"));
+    await settleRun();
+    expect(await cairn("close Earlier done")).toMatchObject({ type: "info" });
+
+    // The run's prompt opens the active task; its reply ends a turn, and Pi then delivers
+    // a queued follow-up inside the same run (no new `before_agent_start`).
+    await startRun({ messageType: "user", prompt: "RUN_PROMPT" });
+    host.sm.appendMessage(userMsg("RUN_PROMPT write the parser", 3000));
+    await context();
+    host.sm.appendMessage(assistantTextMsg("FIRST_REPLY", { timestamp: 3001 }));
+    host.sm.appendMessage(userMsg("FOLLOW_UP also update the docs", 3002));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "docs.md" }, { timestamp: 3003 }),
+    );
+    expect(await cairn("close Parser written")).toMatchObject({
+      type: "info",
+    });
+    // The follow-up now opened the active task: closing again in this run is refused.
+    expect(await cairn("close again")).toEqual({
+      msg: REFUSAL,
+      type: "error",
+    });
+    host.sm.appendMessage(toolResultMsg("t1", "read", "DOCS_CONTENTS", 3004));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Parser written (ref:");
+    expect(sent).toContain("FOLLOW_UP");
+    expect(sent).toContain("DOCS_CONTENTS");
+    expect(sent).not.toContain("RUN_PROMPT");
+    expect(sent).not.toContain("FIRST_REPLY");
+  });
+
+  test("a human close after a model close in the same run reads the run as before", async () => {
+    const { host, cairn, context, startRun, settleRun } = await startHost(
+      "/tmp/pi-cairn-runstart-model-close",
+    );
+    await startRun({ messageType: "user", prompt: "RUN_PROMPT" });
+    host.sm.appendMessage(userMsg("RUN_PROMPT fix the bug"));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg("t1", "read", { path: "a.ts" }, { timestamp: 1001 }),
+    );
+    host.sm.appendMessage(toolResultMsg("t1", "read", "A_CONTENTS", 1002));
+    await context();
+    // The model closes the task mid-run; the next task starts at its in-flight call.
+    host.sm.appendMessage(
+      assistantToolMsg(
+        "tc-1",
+        "cairn_close_task",
+        { stubLine: "Bug found" },
+        { timestamp: 1003 },
+      ),
+    );
+    await execTool(
+      host.tools,
+      "cairn_close_task",
+      { stubLine: "Bug found" },
+      host.ctx,
+    );
+    host.sm.appendMessage(
+      toolResultMsg("tc-1", "cairn_close_task", "closed", 1004),
+    );
+    host.sm.appendMessage(
+      assistantTextMsg("MODEL_CLOSED_REPLY", { timestamp: 1005 }),
+    );
+    host.sm.appendMessage(userMsg("FOLLOW_UP now add a test", 1006));
+    await context();
+    host.sm.appendMessage(
+      assistantToolMsg(
+        "t2",
+        "edit",
+        { path: "a.test.ts" },
+        { timestamp: 1007 },
+      ),
+    );
+    expect(await cairn("close Bug fixed")).toMatchObject({ type: "info" });
+    host.sm.appendMessage(toolResultMsg("t2", "edit", "EDITED", 1008));
+    const sent = await context();
+    await settleRun();
+    expect(sent).toContain("] Bug found (ref:");
+    expect(sent).toContain("] Bug fixed (ref:");
+    expect(sent).toContain("FOLLOW_UP");
+    expect(sent).not.toContain("MODEL_CLOSED_REPLY");
+    expect(sent).not.toContain("A_CONTENTS");
   });
 
   test("without an observed run start the branch is read as before", async () => {

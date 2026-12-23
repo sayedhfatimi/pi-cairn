@@ -302,6 +302,22 @@ export class PiCairnManager {
     }
   }
 
+  /**
+   * Index of the running run's prompt for a mid-run close (see `closeAndAdvanceTask`), or
+   * `null` when none is found. A run whose observed start lies after the task's start and
+   * has nothing user-like yet (its prompt not appended) starts there.
+   */
+  private findRunPrompt(
+    messages: readonly AgentMessage[],
+    taskStart: number,
+  ): number | null {
+    const runStart = this.locateRunStart(messages.length);
+    if (runStart === undefined || runStart <= taskStart) {
+      return findRunPromptIndex(messages, taskStart);
+    }
+    return findRunPromptIndex(messages, runStart) ?? runStart;
+  }
+
   private buildProvider(model?: PiModelInfo): PiProviderAdapter {
     const info = model ?? this.activeModel;
     const modelId = this.resolveModelId(info);
@@ -446,16 +462,18 @@ export class PiCairnManager {
     }
     // A human or RPC close while the agent runs (`agentIdle: false`): the run's prompt and
     // everything after it start the next task, so the instruction is never dropped while
-    // the model streams, between a tool result and the next reply, or mid-chain. The run's
-    // start is where the extension saw Pi start it (`before_agent_start`); without that
-    // (a restart mid-run, a compaction since, a direct API call) it is read off the branch.
-    // A model close keeps the in-flight boundary.
+    // the model streams, between a tool result and the next reply, or mid-chain. The prompt
+    // is read off the branch, from the active task's start and no earlier than where the
+    // extension saw Pi start the run (`before_agent_start`), so a block before the run is
+    // never taken for its prompt, while a follow-up Pi delivers inside the run still counts
+    // as one. Without an observed start (a restart mid-run, a compaction since, a direct
+    // API call) the search starts at the task's start. A model close keeps the in-flight
+    // boundary.
     const runPromptIndex =
       params.actor !== "model_autonomous" &&
       params.agentIdle === false &&
       !agentIdle
-        ? (this.locateRunStart(branchMessages.length) ??
-          findRunPromptIndex(branchMessages, safePrevStart))
+        ? this.findRunPrompt(branchMessages, safePrevStart)
         : null;
     // The running prompt opened the active task (or was misread as doing so): closing would
     // archive the run and prune its instruction, or, keeping it in view, archive the same
