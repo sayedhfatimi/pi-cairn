@@ -606,16 +606,26 @@ export class PiCairnManager {
     const { cursor, era, cursorEventSeq } = this.loadHistoryState();
     const modelKey = this.resolveModelId(params.model);
     // Pi runs extensions' `context` handlers in a chain, so an earlier extension may
-    // rewrite the hook's messages on every request (a timestamp, truncated old output).
-    // History is reconciled and recorded from Pi's persisted branch instead, the list the
-    // close and pre-compaction syncs read, so all three compare the same thing. Its
-    // indices are assumed to line up with the hook's (as the cursor always has); a branch
-    // Pi cannot project, or one of another length, falls back to the hook's messages.
+    // rewrite the hook's messages on every request (a timestamp, truncated old output, an
+    // appended reminder). History is reconciled and recorded from Pi's persisted branch
+    // instead, the list the close and pre-compaction syncs read, so all three compare the
+    // same thing. Its indices are assumed to line up with the hook's (as the cursor
+    // always has): a branch of another length is used only when the hook's messages start
+    // with it (extra appended messages are never recorded); otherwise this hook records
+    // nothing. A branch Pi cannot project, or an empty one (a host that does not keep
+    // the hook's messages on the branch), falls back to the hook's messages.
     const branch = this.readBranchMessages();
-    const historyMessages =
-      branch !== undefined && branch.length === params.messages.length
-        ? branch
-        : params.messages;
+    let historyMessages: readonly AgentMessage[] = params.messages;
+    let recordHistory = true;
+    if (branch !== undefined && branch.length > 0) {
+      historyMessages = branch;
+      recordHistory =
+        branch.length === params.messages.length ||
+        (branch.length < params.messages.length &&
+          branch.every(
+            (m, i) => JSON.stringify(m) === JSON.stringify(params.messages[i]),
+          ));
+    }
 
     const result = await projectPiContext({
       session,
@@ -623,6 +633,7 @@ export class PiCairnManager {
       era,
       messages: params.messages,
       historyMessages,
+      recordHistory,
       cursorEventSeq,
       systemPromptText: params.systemPromptText,
       modelKey,

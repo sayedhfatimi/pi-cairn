@@ -158,6 +158,11 @@ export interface ProjectPiContextParams {
    */
   readonly historyMessages?: readonly AgentMessage[] | undefined;
   /**
+   * `false`: reconcile for the boundary but record and withdraw nothing on this hook (the
+   * hook's messages do not line up with Pi's branch; the next hook or the close will).
+   */
+  readonly recordHistory?: boolean | undefined;
+  /**
    * Seq of the last cairn event before `cursor` was written, when it was read from Pi's
    * branch (see `PiHistoryState.cursorEventSeq`).
    */
@@ -232,13 +237,11 @@ export async function projectPiContext(
     converterVersion: params.converterVersion,
     cursorEventSeq: params.cursorEventSeq,
   });
-  const syncedMessageCount = await applyPiHistorySync(
-    session,
-    history,
-    plan,
-    nowMs,
-  );
-  const divergedAt = plan.divergedMsgIndex;
+  const recordHistory = params.recordHistory !== false;
+  const syncedMessageCount = recordHistory
+    ? await applyPiHistorySync(session, history, plan, nowMs)
+    : Math.min(params.cursor.syncedMessageCount, history.length);
+  const divergedAt = recordHistory ? plan.divergedMsgIndex : null;
 
   const activeStart = snapToAtomicBoundary(messages, plan.boundary);
   const activeTaskId = session.state.activeTaskId;

@@ -1136,4 +1136,32 @@ describe("history sync: review round 3", () => {
       expect(await t.count(marker)).toBe(1);
     }
   });
+
+  test("an earlier extension appending a message per request records nothing it appended", async () => {
+    const t = await start();
+    let request = 0;
+    const hookThroughAppender = () => {
+      request += 1;
+      return t.manager.projectContext({
+        messages: [...t.branch(), userMsg(`[reminder ${request}]`)],
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+    };
+    t.sm.appendMessage(userMsg("Q1"));
+    await hookThroughAppender();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    t.sm.appendMessage(userMsg("Q2"));
+    await hookThroughAppender();
+    await hookThroughAppender();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("Q3"));
+    await hookThroughAppender();
+    await hookThroughAppender();
+    expect(await t.withdrawnCount()).toBe(0);
+    expect(await t.count("[reminder")).toBe(0);
+    for (const marker of ["Q1", "A1", "Q2", "A2", "Q3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
 });
