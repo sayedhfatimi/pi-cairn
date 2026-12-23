@@ -412,6 +412,9 @@ export class PiCairnManager {
     await this.saveCursor({
       ...withoutNudgeAnchor(cursor),
       activeTaskStartIndex: nextStart,
+      // Known gap (phase 2, core `withdrawTurns`): messages from `nextStart` on that a
+      // context hook already recorded (a kept prompt, or a mid-run close's whole run) stay
+      // in the closed task's archive and are recorded again into the next task.
       syncedMessageCount: Math.min(syncedCount, nextStart),
       lastObservedMessageCount: knownCount,
       pendingBoundaryAdvance:
