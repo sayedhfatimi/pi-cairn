@@ -18,3 +18,17 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/sayedhfatimi/opencode-cairn/main/scripts/quality-suite.ts -o "$RUNNER_TEMP/quality-suite.twin.ts"
           diff <(tail -n +2 scripts/quality-suite.ts) <(tail -n +2 "$RUNNER_TEMP/quality-suite.twin.ts")
+
+  check-latest-cairn:
+    name: check against newest matching cairn
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # `--no-save`: install the newest cairn within package.json's range without
+      # rewriting the range or the lockfile (a plain `bun update` raises the range's floor).
+      - run: bun update @sayedhfatimi/cairn --no-save
+      # The lockfile is unchanged, so read the version actually installed.
+      - run: jq -r '.name + "@" + .version' node_modules/@sayedhfatimi/cairn/package.json
+      - run: bun run check
