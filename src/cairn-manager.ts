@@ -483,6 +483,40 @@ export class PiCairnManager {
     });
   }
 
+  /**
+   * Records the branch messages no context hook has synced yet, such as a turn's final reply
+   * when Pi compacts right after it, so compaction (which resets the cursor to the kept
+   * messages) never drops them from cairn's archive. Runs while the agent is idle (Pi's
+   * `session_before_compact`); an unfinished tool exchange at the tail stays unsynced.
+   */
+  async syncUnsyncedBranchMessages(
+    model?: PiModelInfo,
+    nowMs = Date.now(),
+  ): Promise<void> {
+    if (!this.hasActiveState()) return;
+    const cursor = await this.loadCursor();
+    // A close that could not read the branch left its boundary to the next context hook.
+    if (cursor.pendingBoundaryAdvance) return;
+    const branchMessages = this.readBranchMessages();
+    if (
+      branchMessages === undefined ||
+      branchMessages.length <= cursor.syncedMessageCount
+    ) {
+      return;
+    }
+    const session = await this.getOrOpen(model);
+    const { turns, nextSyncedCount } = convertPiMessagesToTurns(
+      branchMessages,
+      cursor.syncedMessageCount,
+      nowMs,
+      session.state.turns.size,
+    );
+    await recordPiTurns(session, turns);
+    if (nextSyncedCount !== cursor.syncedMessageCount) {
+      await this.saveCursor({ ...cursor, syncedMessageCount: nextSyncedCount });
+    }
+  }
+
   async onPiCompacted(): Promise<void> {
     if (!this.hasActiveState()) return;
     const cursor = await this.loadCursor();

@@ -160,6 +160,16 @@ export function createPiCairnExtension(
       syncContext(ctx, false);
       if (!manager.hasActiveState()) return undefined;
       return manager.runExclusive(async () => {
+        // Archive what no context hook synced (the turn's final reply) before Pi drops it
+        // from the branch; never block the compaction over it.
+        try {
+          await manager.syncUnsyncedBranchMessages(toModelInfo(ctx));
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn(
+            `pi-cairn: pre-compaction sync failed open (${message})`,
+          );
+        }
         if (event.reason === "threshold") {
           const shouldCancel = await manager.shouldCancelThresholdCompaction(
             toModelInfo(ctx),
