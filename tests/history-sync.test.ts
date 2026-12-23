@@ -1164,4 +1164,28 @@ describe("history sync: review round 3", () => {
       expect(await t.count(marker)).toBe(1);
     }
   });
+
+  test("a stale cursor while Pi cannot project still records new messages after the compaction", async () => {
+    const t = await start("/tmp/pi-cairn-history-sync-r3-blind");
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    const keptId = t.sm.appendMessage(userMsg("Q2_KEPT"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2_KEPT"));
+    await t.manager.syncUnsyncedBranchMessages(MODEL);
+    // Pi compacts; the post-compaction cursor write is lost, and Pi cannot project.
+    t.sm.appendCompaction("SUMMARY", keptId, 1);
+    t.sm.appendMessage(userMsg("Q3_NEW"));
+    const visible = t.branch();
+    const blind = blindManager(t, () => true);
+    await blind.projectContext({
+      messages: visible,
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    for (const marker of ["Q2_KEPT", "A2_KEPT", "Q3_NEW"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
 });
