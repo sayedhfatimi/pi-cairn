@@ -64,6 +64,59 @@ export interface PiTurnConversion {
   readonly nextSyncedCount: number;
 }
 
+/** A converted turn with its span in the Pi message list: `[msgIndex, end)`. */
+export interface PiTurnSpan {
+  readonly turnGroup: AtomicTurnGroup;
+  /** Index of the message the turn starts at (the assistant message of a tool exchange). */
+  readonly msgIndex: number;
+  /** Index just past the turn's span (past a tool exchange's tool results). */
+  readonly end: number;
+}
+
+/** `convertPiMessagesToSpans` result: each turn with its span, and where conversion stopped. */
+export interface PiSpanConversion {
+  readonly spans: readonly PiTurnSpan[];
+  readonly nextSyncedCount: number;
+}
+
+/**
+ * `convertPiMessagesToTurns` with each turn's span in `messages` (the same turns, ids and
+ * timestamps). Recording resumes after a matched turn at its span's `end`.
+ */
+export function convertPiMessagesToSpans(
+  messages: readonly AgentMessage[],
+  startOffset: number,
+  nowMs: number,
+  nextTurnSeq = 0,
+): PiSpanConversion {
+  const ends: number[] = [];
+  const { turns, nextSyncedCount } = convertWithSpanEnds(
+    messages,
+    startOffset,
+    nowMs,
+    nextTurnSeq,
+    ends,
+  );
+  return {
+    spans: turns.map((turnGroup, k) => ({
+      turnGroup,
+      msgIndex: parsePiTurnMsgIndex(turnGroup.turnId) ?? 0,
+      end: ends[k] ?? nextSyncedCount,
+    })),
+    nextSyncedCount,
+  };
+}
+
+const PI_TURN_ID_PATTERN = /^pi-t\d+-m(\d+)$/;
+
+/** The host message index in a Pi turn id (`pi-t<seq>-m<msgIndex>`), or `undefined`. */
+export function parsePiTurnMsgIndex(turnId: string): number | undefined {
+  const match = PI_TURN_ID_PATTERN.exec(turnId);
+  if (match === null) return undefined;
+  const index = Number(match[1]);
+  return Number.isSafeInteger(index) ? index : undefined;
+}
+
 /** Records converted turns in order: assistant turns as responses, the rest as turns. */
 export async function recordPiTurns(
   session: ContextSession<RequestProjection>,
@@ -147,6 +200,17 @@ export function convertPiMessagesToTurns(
   nowMs: number,
   nextTurnSeq = 0,
 ): PiTurnConversion {
+  return convertWithSpanEnds(messages, startOffset, nowMs, nextTurnSeq, []);
+}
+
+/** The converter; pushes each turn's span end onto `ends` (one per turn, in order). */
+function convertWithSpanEnds(
+  messages: readonly AgentMessage[],
+  startOffset: number,
+  nowMs: number,
+  nextTurnSeq: number,
+  ends: number[],
+): PiTurnConversion {
   const turns: AtomicTurnGroup[] = [];
   let i = Math.max(0, startOffset);
   let ts = nowMs;
@@ -175,6 +239,8 @@ export function convertPiMessagesToTurns(
   };
 
   while (i < messages.length) {
+    // Each iteration adds at most one turn and the next starts where its span ends.
+    if (turns.length > ends.length) ends.push(i);
     const msg = messages[i];
     if (msg === undefined) break;
 
@@ -289,6 +355,7 @@ export function convertPiMessagesToTurns(
     // Stray toolResult or summary messages advance safely.
     i += 1;
   }
+  if (turns.length > ends.length) ends.push(i);
 
   return { turns, nextSyncedCount: i };
 }

@@ -188,9 +188,11 @@ export function createPiCairnExtension(
       });
     });
 
-    pi.on("session_compact", async (_event, ctx) => {
+    pi.on("session_compact", async (event, ctx) => {
       syncContext(ctx, false);
-      await manager.runExclusive(() => manager.onPiCompacted());
+      await manager.runExclusive(() =>
+        manager.onPiCompacted(event.compactionEntry),
+      );
       await refreshStatus(ctx);
     });
 

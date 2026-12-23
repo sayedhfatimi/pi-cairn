@@ -8,6 +8,7 @@ import {
   ConcurrencyConflictError,
   type HarnessCursorBase,
   hasValidNudgeAnchor,
+  isNonNegativeInt,
   isValidStateSnapshot,
   type LoadEventsOptions,
   readNonNegativeInt,
@@ -38,6 +39,101 @@ interface BranchFoldResult {
   readonly cairnSessionId?: SessionId | undefined;
   readonly events: CanonicalEvent[];
   readonly cursor: PiSessionCursor;
+  /**
+   * The latest Pi `compaction` entry after the latest `cairn:reset` (`undefined`: none),
+   * and the seq of the last cairn event before it: turns recorded after it (a higher seq)
+   * belong to the current era, whose message indices restart at the compaction summary.
+   */
+  readonly compaction?: { readonly entryId: string; readonly eventSeq: number };
+  /** A Pi `compaction` entry follows the newest `cairn:cursor` entry (the cursor is stale). */
+  readonly cursorPredatesCompaction: boolean;
+}
+
+/**
+ * The current era of Pi's message list (see `BranchFoldResult.compaction`): turns with an
+ * event seq above `startSeq` were recorded in it, and its own messages start at `baseline`
+ * (after the compaction summary and the messages the compaction kept, which were recorded
+ * in the earlier era). `baseline` is `undefined` when Pi cannot build the projection.
+ */
+export interface PiHistoryEra {
+  readonly startSeq: number;
+  readonly baseline: number | undefined;
+}
+
+/** No compaction on the branch: one era from the first message. */
+export const WHOLE_BRANCH_ERA: PiHistoryEra = { startSeq: 0, baseline: 0 };
+
+/** `loadHistoryState` result: the cursor (corrected when stale) and the current era. */
+export interface PiHistoryState {
+  readonly cursor: PiSessionCursor;
+  readonly era: PiHistoryEra;
+}
+
+/** The cursor without its Zone 4 nudge anchor (a closed or compacted task drops it). */
+export function withoutNudgeAnchor(
+  cursor: PiSessionCursor,
+): Omit<PiSessionCursor, "nudgedTaskId" | "nudgedMsgIndex" | "nudgedMessage"> {
+  const {
+    nudgedTaskId: _nt,
+    nudgedMsgIndex: _ni,
+    nudgedMessage: _nm,
+    ...cursorBase
+  } = cursor;
+  return cursorBase;
+}
+
+/**
+ * The cursor `onPiCompacted` saves after a Pi compaction that kept `keptCount` messages
+ * (the summary included): the active task's view starts at the summary and the kept
+ * messages count as synced.
+ */
+export function cursorAfterPiCompaction(
+  cursor: PiSessionCursor,
+  keptCount: number,
+): PiSessionCursor {
+  return {
+    ...withoutNudgeAnchor(cursor),
+    activeTaskStartIndex: 0,
+    syncedMessageCount: keptCount,
+    lastObservedMessageCount: keptCount,
+    pendingBoundaryAdvance: false,
+  };
+}
+
+/**
+ * Messages of Pi's current model context that the compaction entry `compactionEntryId`
+ * accounts for: its summary plus the kept messages (projected entries that sit before the
+ * compaction entry on the branch), system messages left out as the context hook does.
+ * `undefined` when the entry is not the projection's compaction or Pi cannot project.
+ */
+export function computeKeptBaseline(
+  sessionManager: PiSessionManagerLike,
+  compactionEntryId: string,
+): number | undefined {
+  try {
+    const branchOrder = new Map<string, number>();
+    sessionManager.getBranch().forEach((entry, position) => {
+      branchOrder.set(entry.id, position);
+    });
+    const compactionPosition = branchOrder.get(compactionEntryId);
+    if (compactionPosition === undefined) return undefined;
+    const { entries } = sessionManager.buildSessionProjection();
+    if (entries[0]?.sourceEntry.id !== compactionEntryId) return undefined;
+    let kept = 0;
+    for (const projected of entries) {
+      const position = branchOrder.get(projected.sourceEntry.id);
+      const isSummary = projected.sourceEntry.id === compactionEntryId;
+      if (
+        !isSummary &&
+        (position === undefined || position > compactionPosition)
+      )
+        continue;
+      kept += projected.messages.filter((m) => m.role !== "system").length;
+    }
+    return kept;
+  } catch {
+    return undefined;
+  }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -74,6 +170,9 @@ function sanitizeCursor(raw: unknown): PiSessionCursor {
           nudgedMessage: raw.nudgedMessage as string,
         }
       : {}),
+    ...(isNonNegativeInt(raw.converterVersion)
+      ? { converterVersion: raw.converterVersion }
+      : {}),
   };
 }
 
@@ -94,13 +193,26 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
   let cairnSessionId: SessionId | undefined;
   let events: CanonicalEvent[] = [];
   let cursor: PiSessionCursor = { ...DEFAULT_PI_CURSOR };
+  let compaction: BranchFoldResult["compaction"];
+  let cursorPredatesCompaction = false;
 
   for (const entry of entries) {
+    if (entry.type === "compaction") {
+      compaction = {
+        entryId: entry.id,
+        eventSeq: events[events.length - 1]?.seq ?? 0,
+      };
+      cursorPredatesCompaction = true;
+      continue;
+    }
     if (!isCustomEntry(entry)) continue;
     if (entry.customType === CAIRN_RESET_ENTRY_TYPE) {
       cairnSessionId = undefined;
       events = [];
       cursor = { ...DEFAULT_PI_CURSOR };
+      // A reset session records the visible list from its first message again.
+      compaction = undefined;
+      cursorPredatesCompaction = false;
       continue;
     }
     if (entry.customType === CAIRN_EVENT_ENTRY_TYPE) {
@@ -129,11 +241,18 @@ function foldBranchEntries(entries: readonly SessionEntry[]): BranchFoldResult {
       const data = entry.data as Partial<CairnCursorEntryData>;
       if (data.cursor !== undefined) {
         cursor = sanitizeCursor(data.cursor);
+        cursorPredatesCompaction = false;
       }
     }
   }
 
-  return { cairnSessionId, events, cursor };
+  return {
+    cairnSessionId,
+    events,
+    cursor,
+    ...(compaction !== undefined ? { compaction } : {}),
+    cursorPredatesCompaction,
+  };
 }
 
 const MAX_IN_MEMORY_SNAPSHOTS = 32;
@@ -288,8 +407,34 @@ export class PiBranchSessionStore implements SessionStore {
     }
   }
 
+  /**
+   * The branch's cursor. When a Pi compaction follows the newest cursor (the cursor
+   * `onPiCompacted` saves was lost), the cursor it would have saved instead.
+   */
   async loadCursor(): Promise<PiSessionCursor> {
-    return this.foldCurrentBranch().cursor;
+    return this.loadHistoryState().cursor;
+  }
+
+  /** The cursor (as `loadCursor`) and the current era of Pi's message list. */
+  loadHistoryState(): PiHistoryState {
+    const folded = this.foldCurrentBranch();
+    if (folded.compaction === undefined) {
+      return { cursor: folded.cursor, era: WHOLE_BRANCH_ERA };
+    }
+    const baseline = computeKeptBaseline(
+      this.getSessionManager(),
+      folded.compaction.entryId,
+    );
+    const era: PiHistoryEra = {
+      startSeq: folded.compaction.eventSeq,
+      baseline,
+    };
+    return {
+      cursor: folded.cursorPredatesCompaction
+        ? cursorAfterPiCompaction(folded.cursor, baseline ?? 0)
+        : folded.cursor,
+      era,
+    };
   }
 
   async saveCursor(

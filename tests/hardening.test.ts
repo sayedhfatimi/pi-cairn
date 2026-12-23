@@ -504,8 +504,10 @@ describe("pi-cairn hardening", () => {
     );
 
     // After Pi compacts, onPiCompacted reconciles syncedMessageCount to kept branch messages
+    const compactionId = host.sm.appendCompaction("Summary", null, 1_000);
     await host.emit("session_compact", {
       type: "session_compact",
+      compactionEntry: host.sm.getEntry(compactionId),
       fromExtension: false,
       reason: "overflow",
       willRetry: false,

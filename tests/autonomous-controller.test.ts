@@ -943,16 +943,21 @@ describe("pi-cairn v0.4.0 controllerMode tiers & autonomous window management", 
     await autoCmd?.handler("controller autonomous", autoHost.ctx);
 
     // Host compaction clears anchored nudge and does NOT re-nudge a small post-compaction window
-    await autoHost.emit("session_compact", { type: "session_compact" });
+    const compactionId = autoHost.sm.appendCompaction("Summary", null, 1);
+    await autoHost.emit("session_compact", {
+      type: "session_compact",
+      compactionEntry: autoHost.sm.getEntry(compactionId),
+    });
+    autoHost.sm.appendMessage({
+      role: "user",
+      content: "Short post-compaction follow-up",
+      timestamp: 2006,
+    });
     const postCompact = (await autoHost.emit("context", {
       type: "context",
-      messages: [
-        {
-          role: "user",
-          content: "Short post-compaction follow-up",
-          timestamp: 2006,
-        },
-      ],
+      messages: autoHost.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system"),
     })) as { messages: AgentMessage[] } | undefined;
     expect(JSON.stringify(postCompact?.messages ?? [])).not.toContain(
       "<cairn_advisory>",

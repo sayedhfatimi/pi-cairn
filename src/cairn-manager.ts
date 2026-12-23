@@ -21,18 +21,21 @@ import {
 } from "@sayedhfatimi/cairn/core";
 import {
   type AppendCustomEntryFn,
+  computeKeptBaseline,
+  cursorAfterPiCompaction,
   PiBranchSessionStore,
+  type PiHistoryState,
   type PiSessionManagerLike,
+  withoutNudgeAnchor,
 } from "./branch-store.js";
 import { sanitizeBudgetPatch, sanitizePiCairnOptions } from "./config.js";
+import { applyPiHistorySync, planPiHistorySync } from "./history-sync.js";
 import {
   computeSyncEndIndex,
-  convertPiMessagesToTurns,
   estimatePiMessagesTokens,
   findInFlightToolCallIndex,
   findRunPromptIndex,
   isNudgeablePiTail,
-  recordPiTurns,
   snapToAtomicBoundary,
 } from "./pi-messages.js";
 import {
@@ -62,19 +65,6 @@ import {
  * the context window (cairn already pruned Zone 4).
  */
 const THRESHOLD_COMPACTION_CANCEL_RATIO = 0.6;
-
-/** The cursor without its Zone 4 nudge anchor (a closed or compacted task drops it). */
-function withoutNudgeAnchor(
-  cursor: PiSessionCursor,
-): Omit<PiSessionCursor, "nudgedTaskId" | "nudgedMsgIndex" | "nudgedMessage"> {
-  const {
-    nudgedTaskId: _nt,
-    nudgedMsgIndex: _ni,
-    nudgedMessage: _nm,
-    ...cursorBase
-  } = cursor;
-  return cursorBase;
-}
 
 /** The manager serialises everything on one queue: one Pi process, one active branch. */
 const EXCLUSIVE_KEY = "pi-cairn";
@@ -280,6 +270,11 @@ export class PiCairnManager {
     return this.store.loadCursor();
   }
 
+  /** The cursor (corrected after a lost post-compaction write) and the current era. */
+  loadHistoryState(): PiHistoryState {
+    return this.store.loadHistoryState();
+  }
+
   async saveCursor(cursor: PiSessionCursor): Promise<void> {
     const sessionId = this.store.resolveActiveCairnSessionId();
     await this.store.saveCursor(sessionId, cursor);
@@ -295,7 +290,7 @@ export class PiCairnManager {
   ): Promise<CloseAndAdvanceTaskResult> {
     const nowMs = params.nowMs ?? Date.now();
     const session = await this.getOrOpen(params.model);
-    const cursor = await this.loadCursor();
+    const { cursor, era } = this.loadHistoryState();
 
     // Read the exact current branch messages from Pi's SessionManager so the final
     // assistant reply of Task N is included in Task N's archive before closing.
@@ -325,9 +320,17 @@ export class PiCairnManager {
     const inFlightCallIndex = agentIdle
       ? null
       : findInFlightToolCallIndex(branchMessages);
+    // The active task's start, reconciled with the log.
+    const branchPlan = planPiHistorySync({
+      session,
+      messages: branchMessages,
+      cursor,
+      era,
+      cursorBoundary: cursor.activeTaskStartIndex,
+    });
     const safePrevStart = snapToAtomicBoundary(
       branchMessages,
-      Math.min(cursor.activeTaskStartIndex, branchMessages.length),
+      branchPlan.boundary,
     );
     // Two closes in one assistant message (parallel tool calls): the first opened the active
     // task at this message (or at the user message preserved just before it) and nothing
@@ -371,17 +374,32 @@ export class PiCairnManager {
         ? branchMessages.slice(0, syncEndIndex)
         : branchMessages;
 
-    let syncedCount = Math.min(cursor.syncedMessageCount, syncSlice.length);
-    if (syncSlice.length > syncedCount) {
-      const { turns, nextSyncedCount } = convertPiMessagesToTurns(
-        syncSlice,
-        syncedCount,
-        nowMs,
-        session.state.turns.size,
-      );
-      await recordPiTurns(session, turns);
-      syncedCount = nextSyncedCount;
-    }
+    const syncedCount = await applyPiHistorySync(
+      session,
+      syncSlice,
+      planPiHistorySync({
+        session,
+        messages: syncSlice,
+        cursor,
+        era,
+        cursorBoundary: safePrevStart,
+      }),
+      nowMs,
+    );
+
+    const knownCount = Math.max(
+      branchMessages.length,
+      cursor.lastObservedMessageCount,
+    );
+    const nextStart =
+      branchMessages.length > 0
+        ? snapToAtomicBoundary(
+            branchMessages,
+            inFlightCallIndex !== null || runPromptIndex !== null
+              ? syncEndIndex
+              : branchMessages.length,
+          )
+        : knownCount;
 
     // Core closes the task active now and archives it under
     // makeArchiveRef(sessionId, closedTaskId): the fallback ref below.
@@ -400,24 +418,10 @@ export class PiCairnManager {
       `Task ${session.state.stubs.size + 1}`,
     );
 
-    const knownCount = Math.max(
-      branchMessages.length,
-      cursor.lastObservedMessageCount,
-    );
-    const nextStart =
-      branchMessages.length > 0
-        ? snapToAtomicBoundary(
-            branchMessages,
-            inFlightCallIndex !== null || runPromptIndex !== null
-              ? syncEndIndex
-              : branchMessages.length,
-          )
-        : knownCount;
-
     await this.saveCursor({
       ...withoutNudgeAnchor(cursor),
       activeTaskStartIndex: nextStart,
-      // Known gap (phase 2, core `withdrawTurns`): messages from `nextStart` on that a
+      // Known gap (Task 4, core `withdrawTurns`): messages from `nextStart` on that a
       // context hook already recorded (a kept prompt, or a mid-run close's whole run) stay
       // in the closed task's archive and are recorded again into the next task.
       syncedMessageCount: Math.min(syncedCount, nextStart),
@@ -477,12 +481,13 @@ export class PiCairnManager {
     }
 
     const session = await this.getOrOpen(params.model);
-    const cursor = await this.loadCursor();
+    const { cursor, era } = this.loadHistoryState();
     const modelKey = this.resolveModelId(params.model);
 
     const result = await projectPiContext({
       session,
       cursor,
+      era,
       messages: params.messages,
       systemPromptText: params.systemPromptText,
       modelKey,
@@ -557,42 +562,63 @@ export class PiCairnManager {
     nowMs = Date.now(),
   ): Promise<void> {
     if (!this.hasActiveState()) return;
-    const cursor = await this.loadCursor();
+    const { cursor, era } = this.loadHistoryState();
     // A close that could not read the branch left its boundary to the next context hook.
     if (cursor.pendingBoundaryAdvance) return;
     const branchMessages = this.readBranchMessages();
-    if (
-      branchMessages === undefined ||
-      branchMessages.length <= cursor.syncedMessageCount
-    ) {
-      return;
-    }
+    if (branchMessages === undefined) return;
     const session = await this.getOrOpen(model);
-    const { turns, nextSyncedCount } = convertPiMessagesToTurns(
+    const nextSyncedCount = await applyPiHistorySync(
+      session,
       branchMessages,
-      cursor.syncedMessageCount,
+      planPiHistorySync({
+        session,
+        messages: branchMessages,
+        cursor,
+        era,
+        cursorBoundary: cursor.activeTaskStartIndex,
+      }),
       nowMs,
-      session.state.turns.size,
     );
-    await recordPiTurns(session, turns);
     if (nextSyncedCount !== cursor.syncedMessageCount) {
       await this.saveCursor({ ...cursor, syncedMessageCount: nextSyncedCount });
     }
   }
 
-  async onPiCompacted(): Promise<void> {
+  /**
+   * After a Pi compaction: the active task's view starts at the summary, and the summary
+   * and kept messages (recorded before the compaction) count as synced, so they are not
+   * recorded again. `compactionEntry` is the event's entry (default: the branch's latest).
+   * When Pi cannot project the branch nothing is saved: the next load detects the cursor
+   * older than the compaction and derives the same values.
+   */
+  async onPiCompacted(compactionEntry?: {
+    readonly id: string;
+  }): Promise<void> {
     if (!this.hasActiveState()) return;
+    const sm = this.getSessionManager();
+    let entryId = compactionEntry?.id;
+    if (entryId === undefined) {
+      try {
+        const compactions = sm
+          .getBranch()
+          .filter((entry) => entry.type === "compaction");
+        entryId = compactions[compactions.length - 1]?.id;
+      } catch {
+        return;
+      }
+    }
+    let keptCount: number | undefined;
+    if (entryId !== undefined) {
+      keptCount = computeKeptBaseline(sm, entryId);
+    } else {
+      // No compaction entry on the branch (a host that reports one it did not append):
+      // the visible list is what was kept.
+      keptCount = this.readBranchMessages()?.length;
+    }
+    if (keptCount === undefined) return;
     const cursor = await this.loadCursor();
-    // Reconcile syncedMessageCount against Pi's post-compaction kept messages so kept turns
-    // are NOT re-archived as duplicate turns on the next context hook.
-    const keptCount = this.readBranchMessages()?.length ?? 0;
-    await this.saveCursor({
-      ...withoutNudgeAnchor(cursor),
-      activeTaskStartIndex: 0,
-      syncedMessageCount: keptCount,
-      lastObservedMessageCount: keptCount,
-      pendingBoundaryAdvance: false,
-    });
+    await this.saveCursor(cursorAfterPiCompaction(cursor, keptCount));
   }
 
   async resetSession(nowMs = Date.now()): Promise<void> {

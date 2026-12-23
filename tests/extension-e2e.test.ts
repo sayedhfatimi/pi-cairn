@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { PiCairnManager } from "../src/cairn-manager.js";
 import { getCairnArgumentCompletions } from "../src/commands.js";
 import { createPiCairnExtension } from "../src/extension.js";
 import { createMockPiHost } from "./helpers.js";
@@ -163,8 +164,10 @@ describe("pi-cairn end-to-end extension host", () => {
     expect(restoreText).toContain("V_EXPIRED_401");
 
     // Pi compaction resets cursor gracefully while keeping cairn Zone 2–3 state intact
+    const compactionId = host.sm.appendCompaction("Summary of Task 2", null, 1);
     await host.emit("session_compact", {
       type: "session_compact",
+      compactionEntry: host.sm.getEntry(compactionId),
       fromExtension: false,
       reason: "threshold",
       willRetry: false,
@@ -179,14 +182,33 @@ describe("pi-cairn end-to-end extension host", () => {
       content: [{ type: "text", text: "Post-compaction prompt" }],
       timestamp: 3000,
     };
+    // Pi's list after the compaction: its summary, then the new prompt.
+    host.sm.appendMessage(u3);
+    const postCompactMessages = host.sm
+      .buildSessionProjection()
+      .messages.filter((m) => m.role !== "system");
+    expect(postCompactMessages.map((m) => m.role)).toEqual([
+      "compactionSummary",
+      "user",
+    ]);
     const postCompactCtx = (await host.emit("context", {
       type: "context",
-      messages: [u3],
+      messages: postCompactMessages,
     })) as { messages: AgentMessage[] } | undefined;
-    expect(postCompactCtx?.messages).toHaveLength(1);
-    expect(JSON.stringify(postCompactCtx?.messages[0])).toContain(
+    expect(JSON.stringify(postCompactCtx?.messages.at(-1))).toContain(
       "Post-compaction prompt",
     );
+    const postCompactSession = await new PiCairnManager({
+      getSessionManager: () => host.sm,
+      appendEntry: (t, d) => {
+        host.sm.appendCustomEntry(t, d);
+      },
+    }).getOrOpen();
+    expect(
+      JSON.stringify([...postCompactSession.state.turns.values()]).split(
+        "Post-compaction prompt",
+      ),
+    ).toHaveLength(2);
 
     // /cairn reset clears state and footer status
     await cairnCmd?.handler("reset", host.ctx);
