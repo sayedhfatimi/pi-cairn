@@ -839,4 +839,75 @@ describe("PiCairnManager paths", () => {
       "SUMMARY_INSTR",
     );
   });
+
+  test("R5-03: a misread run prompt falls back to the earliest candidate block", () => {
+    const custom = (content: string) =>
+      ({
+        role: "custom",
+        customType: "x",
+        content,
+        display: false,
+        timestamp: 1,
+      }) as AgentMessage;
+    const summary = (role: "compactionSummary" | "branchSummary") =>
+      ({
+        role,
+        summary: "SUMMARY",
+        ...(role === "compactionSummary"
+          ? { tokensBefore: 1 }
+          : { fromId: "x" }),
+        timestamp: 1,
+      }) as AgentMessage;
+    const a = (id: string) => assistantToolMsg(id, "read", {});
+    const tr = (id: string) => toolResultMsg(id, "read", "x");
+    // A prompt after a terminated run, then a custom follow-up: the prompt wins.
+    expect(
+      findRunPromptIndex(
+        [
+          userMsg("old"),
+          a("t0"),
+          tr("t0"),
+          userMsg("P"),
+          a("t1"),
+          assistantTextMsg("partial"),
+          custom("C"),
+          a("t2"),
+        ],
+        3,
+      ),
+    ).toBe(3);
+    // A compacted prompt's summary, then steering, then a custom follow-up: the summary.
+    expect(
+      findRunPromptIndex(
+        [
+          summary("compactionSummary"),
+          a("t1"),
+          tr("t1"),
+          userMsg("steer"),
+          a("t2"),
+          assistantTextMsg("partial"),
+          custom("C"),
+          a("t3"),
+        ],
+        0,
+      ),
+    ).toBe(0);
+    // A branch summary after a tool result, then the prompt: not steering.
+    expect(
+      findRunPromptIndex(
+        [
+          userMsg("old"),
+          a("t0"),
+          tr("t0"),
+          summary("branchSummary"),
+          userMsg("P"),
+          a("t1"),
+          assistantTextMsg("partial"),
+          custom("C"),
+          a("t2"),
+        ],
+        3,
+      ),
+    ).toBe(3);
+  });
 });
