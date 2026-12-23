@@ -871,7 +871,7 @@ describe("review 2026-12-22 fixes", () => {
     expect(text).toContain("Question 3");
   });
 
-  test("R5-02: a cancelled threshold compaction keeps the pre-compaction sync without duplicates", async () => {
+  test("R5-02 guard (passes without the fix too): a cancelled threshold compaction records the reply once", async () => {
     const host = createMockPiHost({ cwd: "/tmp/pi-cairn-compact-cancel" });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {

@@ -339,13 +339,8 @@ export class PiCairnManager {
       params.actor !== "model_autonomous" && params.agentIdle === false
         ? findRunPromptIndex(branchMessages, safePrevStart)
         : null;
-    if (runPromptIndex !== null && runPromptIndex <= safePrevStart) {
-      // The active task holds only the running prompt: closing it would archive and prune
-      // the instruction the agent is working on.
-      throw new Error(
-        "The active task holds only the current run, so closing it now would drop its prompt. Close it once the run finishes.",
-      );
-    }
+    // When the prompt opened the active task (or the prompt was misread), the next task
+    // starts there and nothing is pruned: a close never drops the running instruction.
     const syncEndIndex =
       runPromptIndex ??
       computeSyncEndIndex(branchMessages, inFlightCallIndex, safePrevStart);
@@ -528,8 +523,9 @@ export class PiCairnManager {
   /**
    * Records the branch messages no context hook has synced yet, such as a turn's final reply
    * when Pi compacts right after it, so compaction (which resets the cursor to the kept
-   * messages) never drops them from cairn's archive. Runs while the agent is idle (Pi's
-   * `session_before_compact`); an unfinished tool exchange at the tail stays unsynced.
+   * messages) never drops them from cairn's archive. Runs in Pi's `session_before_compact`,
+   * which also fires mid-run (Pi compacts before the next assistant response); an
+   * unfinished tool exchange at the tail stays unsynced.
    */
   async syncUnsyncedBranchMessages(
     model?: PiModelInfo,

@@ -491,7 +491,7 @@ describe("PiCairnManager paths", () => {
     expect(findRunPromptIndex(twoSteers, 0)).toBe(2);
   });
 
-  test("R5-03: a command close mid-run is refused when the task holds only the running prompt", async () => {
+  test("R5-03: a command close mid-run keeps the prompt that opened the task, pruning nothing", async () => {
     const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-onlyrun" });
     createPiCairnExtension()(host.pi);
     await host.emit("session_start", {
@@ -507,11 +507,8 @@ describe("PiCairnManager paths", () => {
     host.sm.appendMessage(userMsg("ONLY_PROMPT do the thing"));
     await host.emit("context", { type: "context", messages: branch() });
     host.setIdle(false);
-    await cairnCmd?.handler("close nothing yet", host.ctx);
-    expect(host.notifications.at(-1)).toEqual({
-      msg: "cairn error: The active task holds only the current run, so closing it now would drop its prompt. Close it once the run finishes.",
-      type: "error",
-    });
+    await cairnCmd?.handler("close first look", host.ctx);
+    expect(host.notifications.at(-1)?.type).toBe("info");
     host.sm.appendMessage(
       assistantToolMsg("tc_o1", "read", { path: "a.ts" }, { timestamp: 2001 }),
     );
@@ -522,7 +519,76 @@ describe("PiCairnManager paths", () => {
     })) as { messages?: AgentMessage[] } | undefined;
     host.setIdle(true);
     const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("] first look (ref:");
     expect(sent).toContain("ONLY_PROMPT");
-    expect(sent).not.toContain("nothing yet");
+    expect(sent).toContain("O_CONTENTS");
+  });
+
+  test("R5-03: an RPC close pipelined after a new prompt, before its context hook, keeps the prompt", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-pipelined" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Earlier work"));
+    host.sm.appendMessage(assistantTextMsg("Earlier answer"));
+    await host.emit("context", { type: "context", messages: branch() });
+    host.sm.appendMessage(userMsg("New task NEWTASK_INSTR", 3000));
+    host.setIdle(false);
+    await cairnCmd?.handler("close Earlier work done", host.ctx);
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    host.setIdle(true);
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("] Earlier work done (ref:");
+    expect(sent).toContain("NEWTASK_INSTR");
+    expect(sent).not.toContain("Earlier answer");
+  });
+
+  test("R5-03: the extension passes ctx.isIdle(), so an idle close prunes a crash-orphaned tool call", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-idle" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Earlier work"));
+    host.sm.appendMessage(assistantTextMsg("Earlier answer"));
+    host.sm.appendMessage(userMsg("CRASHED_PROMPT", 2000));
+    await host.emit("context", { type: "context", messages: branch() });
+    // Pi was killed during this call; after resume the agent is idle.
+    host.sm.appendMessage(
+      assistantToolMsg(
+        "tc_orphan",
+        "bash",
+        { cmd: "sleep" },
+        { timestamp: 2001 },
+      ),
+    );
+    await cairnCmd?.handler("close crashed run", host.ctx);
+    host.sm.appendMessage(userMsg("Fresh prompt", 3000));
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("Fresh prompt");
+    expect(sent).not.toContain("CRASHED_PROMPT");
+    expect(sent).not.toContain("tc_orphan");
   });
 });
