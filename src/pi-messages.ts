@@ -583,6 +583,10 @@ export function findRunPromptIndex(
   prevStart: number,
 ): number | null {
   let fallback: number | null = null;
+  // A run can also end on a tool result (a tool returning `terminate: true`), so a block
+  // after one may be a new prompt: when nothing else is found, the earliest such block in
+  // the task is kept in view rather than archived.
+  let earliestSkipped: number | null = null;
   let i = messages.length - 1;
   while (i >= prevStart) {
     if (!isUserLike(messages[i])) {
@@ -608,8 +612,10 @@ export function findRunPromptIndex(
         .some((m) => m.role === "user");
       if (hasUser) return start;
       fallback ??= start;
+    } else {
+      earliestSkipped = Math.max(blockStart, prevStart);
     }
     i = blockStart - 1;
   }
-  return fallback;
+  return fallback ?? earliestSkipped;
 }
