@@ -158,8 +158,9 @@ export interface ProjectPiContextParams {
    */
   readonly historyMessages?: readonly AgentMessage[] | undefined;
   /**
-   * `false`: reconcile for the boundary but record and withdraw nothing on this hook (the
-   * hook's messages do not line up with Pi's branch; the next hook or the close will).
+   * `false`: the hook's messages do not line up with `historyMessages`. Nothing is
+   * recorded or withdrawn on this hook (the next hook or the close will), and the
+   * cursor's boundary is rendered.
    */
   readonly recordHistory?: boolean | undefined;
   /**
@@ -243,7 +244,15 @@ export async function projectPiContext(
     : Math.min(params.cursor.syncedMessageCount, history.length);
   const divergedAt = recordHistory ? plan.divergedMsgIndex : null;
 
-  const activeStart = snapToAtomicBoundary(messages, plan.boundary);
+  // The plan's boundary indexes the history list. It applies to the hook's messages only
+  // when the two line up; otherwise (an earlier extension prepended or removed messages)
+  // the cursor's boundary is rendered, as before history sync.
+  const activeStart = snapToAtomicBoundary(
+    messages,
+    recordHistory
+      ? plan.boundary
+      : Math.min(params.cursor.activeTaskStartIndex, messages.length),
+  );
   const activeTaskId = session.state.activeTaskId;
   const autoMaskEnabled = resolveAutoMask(options);
   const hasActiveFeatures = hasAnyCairnFeatures(
