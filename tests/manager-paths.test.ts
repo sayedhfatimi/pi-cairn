@@ -509,6 +509,9 @@ describe("PiCairnManager paths", () => {
     host.setIdle(false);
     await cairnCmd?.handler("close first look", host.ctx);
     expect(host.notifications.at(-1)?.type).toBe("info");
+    expect(host.notifications.at(-1)?.msg).toContain(
+      "stay in view until the next close",
+    );
     host.sm.appendMessage(
       assistantToolMsg("tc_o1", "read", { path: "a.ts" }, { timestamp: 2001 }),
     );
@@ -590,5 +593,36 @@ describe("PiCairnManager paths", () => {
     expect(sent).toContain("Fresh prompt");
     expect(sent).not.toContain("CRASHED_PROMPT");
     expect(sent).not.toContain("tc_orphan");
+  });
+
+  test("R5-03: a mid-run close of a task holding only an unsynced prompt is refused", async () => {
+    const host = createMockPiHost({ cwd: "/tmp/pi-cairn-command-empty" });
+    createPiCairnExtension()(host.pi);
+    await host.emit("session_start", {
+      type: "session_start",
+      reason: "startup",
+    });
+    const cairnCmd = host.commands.get("cairn");
+    await cairnCmd?.handler("plan Sprint plan", host.ctx);
+    const branch = () =>
+      host.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system");
+    host.sm.appendMessage(userMsg("Earlier work"));
+    host.sm.appendMessage(assistantTextMsg("Earlier answer"));
+    await cairnCmd?.handler("close Earlier work done", host.ctx);
+    host.sm.appendMessage(userMsg("New task NEWTASK_INSTR", 3000));
+    host.setIdle(false);
+    await cairnCmd?.handler("close nothing yet", host.ctx);
+    expect(host.notifications.at(-1)?.type).toBe("error");
+    expect(host.notifications.at(-1)?.msg).toContain("nothing to close yet");
+    const res = (await host.emit("context", {
+      type: "context",
+      messages: branch(),
+    })) as { messages?: AgentMessage[] } | undefined;
+    host.setIdle(true);
+    const sent = JSON.stringify(res?.messages);
+    expect(sent).toContain("NEWTASK_INSTR");
+    expect(sent).not.toContain("nothing yet");
   });
 });

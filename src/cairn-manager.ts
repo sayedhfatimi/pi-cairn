@@ -108,6 +108,11 @@ export interface CloseAndAdvanceTaskResult {
   readonly pendingProposalCount: number;
   readonly nextTaskId: TaskId;
   readonly prunedMessageCount: number;
+  /**
+   * `true` when a close ran mid-run in a task the running prompt opened: the prompt and the
+   * run's work stay in view (nothing newly pruned) until the next close.
+   */
+  readonly runKeptInView?: boolean;
 }
 
 export interface ProjectContextParams {
@@ -341,6 +346,14 @@ export class PiCairnManager {
         : null;
     // When the prompt opened the active task (or the prompt was misread), the next task
     // starts there and nothing is pruned: a close never drops the running instruction.
+    // With nothing synced into that task yet, there is nothing to close at all.
+    const runKeptInView =
+      runPromptIndex !== null && runPromptIndex <= safePrevStart;
+    if (runKeptInView && cursor.syncedMessageCount <= safePrevStart) {
+      throw new Error(
+        "The active task has nothing to close yet: its only message is the prompt the agent is working on. Close it once the run has done some work.",
+      );
+    }
     const syncEndIndex =
       runPromptIndex ??
       computeSyncEndIndex(branchMessages, inFlightCallIndex, safePrevStart);
@@ -412,6 +425,7 @@ export class PiCairnManager {
       pendingProposalCount: closed.pendingProposals.length,
       nextTaskId,
       prunedMessageCount: nextStart,
+      ...(runKeptInView ? { runKeptInView: true } : {}),
     };
   }
 
