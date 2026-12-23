@@ -284,7 +284,7 @@ describe("golden: projectPiContext", () => {
     expectGolden("project-nudge-carried", stableJson(r3));
   });
 
-  test("blocked path: cold-cache confirmation renders Zones 2–4 from state, then acknowledges", async () => {
+  test("cold-cache confirmation: the sent blocked request counts as acknowledged, then a pre-acknowledged one", async () => {
     const { session, clock } = await openGoldenSession({
       approvalMode: "provisional",
       coldCacheMode: "confirm",
