@@ -489,6 +489,34 @@ describe("PiCairnManager paths", () => {
       assistantToolMsg("s3", "read", { path: "c.ts" }),
     ];
     expect(findRunPromptIndex(twoSteers, 0)).toBe(2);
+    const custom = (content: string) =>
+      ({
+        role: "custom",
+        customType: "x",
+        content,
+        display: false,
+        timestamp: 1,
+      }) as AgentMessage;
+    // A note injected after the prompt belongs to the prompt's block.
+    expect(findRunPromptIndex([...run.slice(0, 3), custom("note")], 0)).toBe(2);
+    // A custom message can start a run, and can be part of a steering block.
+    expect(
+      findRunPromptIndex(
+        [...run.slice(0, 2), custom("RUN"), run[3] as AgentMessage],
+        0,
+      ),
+    ).toBe(2);
+    expect(
+      findRunPromptIndex(
+        [
+          ...run.slice(0, 5),
+          custom("steer"),
+          userMsg("steer 2"),
+          run[6] as AgentMessage,
+        ],
+        0,
+      ),
+    ).toBe(2);
   });
 
   test("R5-03: a command close mid-run keeps the prompt that opened the task, pruning nothing", async () => {
