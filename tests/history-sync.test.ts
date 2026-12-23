@@ -1367,4 +1367,38 @@ describe("history sync: review round 4", () => {
     expect(await t.count("Q2_NEW")).toBe(1);
     expect(await t.count("A1")).toBe(1);
   });
+
+  test("a withdrawal that throws inside the close sync lets the close go ahead", async () => {
+    const t = await start();
+    t.sm.appendMessage(userMsg("Q1"));
+    await t.hook();
+    const a1 = t.sm.appendMessage(assistantTextMsg("A1_ORIGINAL"));
+    t.sm.appendMessage(userMsg("Q2"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendContextEdit(a1, {
+      content: [{ type: "text", text: "A1_EDITED" }],
+    });
+    const withdraw = spyOn(
+      ContextSession.prototype,
+      "withdrawTurns",
+    ).mockImplementation(async () => {
+      throw new Error("withdraw refused");
+    });
+    restores.push(() => withdraw.mockRestore());
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    restores.push(() => warn.mockRestore());
+    const closedTaskId = (await t.session()).state.activeTaskId as TaskId;
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    expect(closed.nextTaskId).toBeDefined();
+    expect(warn).toHaveBeenCalled();
+    expect(String(warn.mock.calls[0]?.[0])).toContain("withdraw");
+    // The archive keeps what was recorded before the edit.
+    expect(await t.taskText(closedTaskId)).toContain("A1_ORIGINAL");
+  });
 });

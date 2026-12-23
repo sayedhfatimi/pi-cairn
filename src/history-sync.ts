@@ -467,16 +467,27 @@ export function planPiHistorySync(
 
 /**
  * Applies a plan: withdraws its turns, then records the turns converted from
- * `recordFrom`. Returns the synced message count the cursor carries (a hint).
+ * `recordFrom`. Returns the synced message count the cursor carries (a hint). With
+ * `onWithdrawError`, a withdrawal that throws is reported to it and nothing is recorded
+ * (otherwise it throws).
  */
 export async function applyPiHistorySync(
   session: ContextSession<RequestProjection>,
   messages: readonly AgentMessage[],
   plan: PiHistorySyncPlan,
   nowMs: number,
+  onWithdrawError?: (err: unknown) => void,
 ): Promise<number> {
   if (plan.withdraw.length > 0) {
-    await session.withdrawTurns(plan.withdraw);
+    try {
+      await session.withdrawTurns(plan.withdraw);
+    } catch (err) {
+      if (onWithdrawError === undefined) throw err;
+      // The turns stay as first recorded; recording the changed messages too would keep
+      // both versions, so nothing is recorded.
+      onWithdrawError(err);
+      return plan.recordFrom ?? plan.stopIndex;
+    }
   }
   if (plan.recordFrom === null) {
     return plan.stopIndex;
