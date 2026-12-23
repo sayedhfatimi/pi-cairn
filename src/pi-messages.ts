@@ -646,16 +646,18 @@ function isUserLike(message: AgentMessage | undefined): boolean {
 }
 
 /**
- * A message Pi can add while idle just before a run's prompt, which belongs with it: `!cmd`
- * output (`!!cmd` output too, which the model never sees), a custom message sent without
- * `triggerTurn`, and a branch summary from tree navigation. Not a user message (a prompt of
- * its own) or a compaction summary (the compacted history before it).
+ * A message that can come just before a run's prompt and is kept with it: `!cmd` output
+ * (`!!cmd` output too, which the model never sees), a custom message sent without
+ * `triggerTurn`, a branch summary from tree navigation, and a compaction summary (a task
+ * that starts at one cannot be told from one the run opens, so the run is taken to open
+ * it, as `findRunPromptIndex` does). Not a user message, which is a prompt of its own.
  */
 export function isRunPreface(message: AgentMessage | undefined): boolean {
   return (
     message?.role === "bashExecution" ||
     message?.role === "custom" ||
-    message?.role === "branchSummary"
+    message?.role === "branchSummary" ||
+    message?.role === "compactionSummary"
   );
 }
 
