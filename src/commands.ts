@@ -69,11 +69,7 @@ async function closeOrAbandon({
     closed.pendingProposalCount > 0
       ? ` (${closed.pendingProposalCount} pending proposal(s) remain unapproved — run "/cairn inspect")`
       : "";
-  const keptWarning =
-    closed.runKeptInView === true
-      ? " The running prompt opened this task, so it and the run's work stay in view until the next close."
-      : "";
-  return formatCloseResult(outcome, closed, `${pendingWarning}${keptWarning}`);
+  return formatCloseResult(outcome, closed, pendingWarning);
 }
 
 /** The `/cairn` subcommands, in completion and help order. */
