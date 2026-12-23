@@ -297,4 +297,59 @@ describe("PiCairnManager paths", () => {
     });
     expect(closed.prunedMessageCount).toBe(2);
   });
+
+  test("R5-05: a model close is rejected only when its own message opened the active task", async () => {
+    const modelClose = (manager: PiCairnManager, stubLine: string) =>
+      manager.closeAndAdvanceTask({
+        outcome: "completed",
+        stubLine,
+        actor: "model_autonomous",
+        model: MODEL,
+      });
+    const closeMsg = (ids: readonly string[]) => {
+      const base = assistantToolMsg(ids[0] ?? "c", "cairn_close_task", {});
+      return {
+        ...base,
+        content: ids.map((id) => ({
+          type: "toolCall" as const,
+          id,
+          name: "cairn_close_task",
+          arguments: {},
+        })),
+      };
+    };
+
+    // The closing message's prompt is the task start, so the first close starts the next
+    // task at the message itself; a second close in it is rejected.
+    const atMessage = setup();
+    atMessage.sm.appendMessage(userMsg("first"));
+    atMessage.sm.appendMessage(closeMsg(["c1", "c2"]));
+    await modelClose(atMessage.manager, "s1");
+    atMessage.sm.appendMessage(toolResultMsg("c1", "cairn_close_task", "ok"));
+    await expect(modelClose(atMessage.manager, "s2")).rejects.toThrow(
+      "opened the active task",
+    );
+
+    // A task opened by an idle human close and synced by a context hook is not "opened by"
+    // the model's first message in it.
+    const afterHuman = setup();
+    afterHuman.sm.appendMessage(userMsg("first"));
+    afterHuman.sm.appendMessage(assistantTextMsg("ok"));
+    await afterHuman.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "human",
+      model: MODEL,
+      agentIdle: true,
+    });
+    afterHuman.sm.appendMessage(userMsg("second", 2000));
+    await afterHuman.manager.projectContext({
+      messages: afterHuman.sm
+        .buildSessionProjection()
+        .messages.filter((m) => m.role !== "system"),
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    afterHuman.sm.appendMessage(closeMsg(["c3"]));
+    await expect(modelClose(afterHuman.manager, "s3")).resolves.toBeDefined();
+  });
 });
