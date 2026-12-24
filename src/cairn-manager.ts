@@ -685,7 +685,9 @@ export class PiCairnManager {
     // pre-compaction syncs read, so all three compare the same thing; the branch is
     // located in the hook's list (`alignHookMessages`) to show the active task there.
     // Messages an extension added are never recorded. A list that can't be aligned
-    // records nothing on this hook and is shown unpruned. A branch Pi cannot project, or
+    // records nothing on this hook; it is pruned at the cursor's boundary when its
+    // messages below it are the branch's, index for index, and otherwise shown unpruned
+    // (`projectPiContext`). A branch Pi cannot project, or
     // an empty one (a host that does not keep the hook's messages on the branch), falls
     // back to the hook's messages.
     const branch = this.readBranchMessages();
