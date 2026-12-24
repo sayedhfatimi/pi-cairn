@@ -21,11 +21,19 @@ const stamped = (m: AgentMessage): AgentMessage =>
     : m;
 
 describe("alignHookMessages", () => {
-  test("equal lengths: identity first, so a prepend that drops as many aligns by identity", () => {
+  test("a front exactly where the branch's missing messages were reads as rewritten in place", () => {
+    // Owner decision (2026-12-24, review F1): equal length, one message replaced at
+    // index 0 (a prepend that drops as many reads the same way).
     const a = alignHookMessages(branch, [ext, ...branch.slice(1)]);
-    expect(a?.positional).toBe(false);
-    expect(a?.hookIndexOf).toEqual([-1, 1, 2, 3, 4]);
-    expect(a?.firstFound).toBe(1);
+    expect(a?.positional).toBe(true);
+    expect(a?.hookIndexOf).toEqual([0, 1, 2, 3, 4]);
+    // Longer list: the same front plus an appended message.
+    const b = alignHookMessages(branch, [ext, ...branch.slice(1), ext]);
+    expect(b?.positional).toBe(true);
+    // A front of another size than the missing messages is still a dropped front.
+    const c = alignHookMessages(branch, [ext, ...branch.slice(2)]);
+    expect(c?.positional).toBe(false);
+    expect(c?.firstFound).toBe(2);
   });
 
   test("equal lengths: unchanged or rewritten in place (identity kept) is index for index", () => {
