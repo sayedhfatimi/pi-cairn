@@ -1404,7 +1404,7 @@ describe("history sync: review round 4", () => {
     expect(await t.taskText(closedTaskId)).toContain("A1_ORIGINAL");
   });
 
-  test("an earlier extension prepending a message: the log's boundary is applied where the branch sits in the hook's list", async () => {
+  test("an earlier extension prepending a message: the view starts where the branch's active task sits in the hook's list", async () => {
     const t = await start();
     t.sm.appendMessage(userMsg("Q1"));
     await t.hook();
@@ -1425,15 +1425,15 @@ describe("history sync: review round 4", () => {
       systemPromptText: "Pi",
       model: MODEL,
     });
-    // The log's boundary (after Q1 A1, the cursor's write was lost) is translated into
-    // the hook's list: the closed task is pruned, never at an index shifted by the
-    // prepended message, and the extension's message stays (R5-06).
-    expect(res.prunedCount).toBe(2);
+    // The log's boundary (after Q1 A1, the cursor's write was lost) is located in the
+    // hook's list: the closed task is pruned, never at an index shifted by the prepended
+    // message (R5-06).
+    // Owner decision (2026-12-24, one view rule): the hook's messages before the active
+    // task's first message, an extension's included, are pruned.
+    expect(res.prunedCount).toBe(3);
     const view = JSON.stringify(res.messages);
-    for (const marker of ["PREPENDED", "Q2"]) {
-      expect(view).toContain(marker);
-    }
-    for (const marker of ['"Q1"', '"A1"']) {
+    expect(view).toContain("Q2");
+    for (const marker of ["PREPENDED", '"Q1"', '"A1"']) {
       expect(view).not.toContain(marker);
     }
     expect(await t.count("Q2")).toBe(1);
@@ -1684,7 +1684,7 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.withdrawnCount()).toBe(0);
   });
 
-  test("a prepended reminder and a close: the reminder and the new prompt are kept, no closed reply leaks", async () => {
+  test("a prepended reminder and a close: the new prompt is kept, the reminder pruned before it, no closed reply leaks", async () => {
     const t = await start("/tmp/pi-cairn-align-prepend-close");
     const hook = through(t, prepend);
     for (let i = 1; i <= 2; i += 1) {
@@ -1696,17 +1696,19 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     t.sm.appendMessage(U("NEW_TASK_PROMPT"));
     const res = await hook();
     const view = JSON.stringify(res.messages);
-    expect(view).toContain("EXT-REMINDER");
+    // Owner decision (2026-12-24, one view rule): the hook's messages before the active
+    // task's first message, an extension's included, are pruned.
+    expect(view).not.toContain("EXT-REMINDER");
     expect(view).toContain("NEW_TASK_PROMPT");
     for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
       expect(view).not.toContain(marker);
     }
-    expect(res.prunedCount).toBe(4);
+    expect(res.prunedCount).toBe(5);
     expect(res.cursor.activeTaskStartIndex).toBe(4);
     expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
   });
 
-  test("an extension that prepends one message and drops the two oldest still aligns", async () => {
+  test("an extension that prepends one message and drops the two oldest still aligns; its message is pruned after a close", async () => {
     const t = await start("/tmp/pi-cairn-align-prepend-drop");
     const hook = through(t, (messages, request) =>
       prepend(dropOldest(2)(messages, request), request),
@@ -1720,7 +1722,9 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     t.sm.appendMessage(U("NEW_TASK_PROMPT"));
     const res = await hook();
     const view = JSON.stringify(res.messages);
-    expect(view).toContain("EXT-REMINDER");
+    // Owner decision (2026-12-24, one view rule): the hook's messages before the active
+    // task's first message, an extension's included, are pruned.
+    expect(view).not.toContain("EXT-REMINDER");
     expect(view).toContain("NEW_TASK_PROMPT");
     expect(view).not.toContain("REPLY-2");
     for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
@@ -1956,10 +1960,20 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
       systemPromptText: "Pi",
       model: MODEL,
     });
-    expect(JSON.stringify(unaligned.messages)).toContain(nudge as string);
     expect(unaligned.cursor.nudgedMsgIndex).toBe(cursor?.nudgedMsgIndex);
     const aligned = await t.hook();
-    expect(JSON.stringify(aligned.messages)).toContain(nudge as string);
+    // On the same message, exactly once, in both requests (S5).
+    const carrying = (messages: AgentMessage[] | undefined) =>
+      (messages ?? [])
+        .map((m) => JSON.stringify(m))
+        .filter((m) => m.includes(JSON.stringify(nudge).slice(1, -1)));
+    const inUnaligned = carrying(unaligned.messages);
+    const inAligned = carrying(aligned.messages);
+    expect(inUnaligned.length).toBe(1);
+    expect(inUnaligned).toEqual(inAligned);
+    expect(
+      inUnaligned[0]?.split(JSON.stringify(nudge).slice(1, -1)).length,
+    ).toBe(2);
   });
 
   test("unalignable, the hook's list a prefix of the branch: the cursor's boundary is applied", async () => {
@@ -1980,7 +1994,7 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.count("FOLLOW")).toBe(0);
   });
 
-  test("unalignable, a closed task's message changed before the boundary: shown unpruned", async () => {
+  test("unalignable, a closed task's message changed before the boundary: pruned before the active task's first message", async () => {
     const t = await start("/tmp/pi-cairn-align-closed-changed");
     t.sm.appendMessage(U("CLOSED-Q1"));
     await t.hook();
@@ -1996,14 +2010,147 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
       ),
       reminder(request),
     ])();
-    expect(res.prunedCount).toBe(0);
+    // Owner decision (2026-12-24, one view rule): the hook's messages before the active
+    // task's first message, an extension's included, are pruned.
+    expect(res.prunedCount).toBe(2);
     const view = JSON.stringify(res.messages);
-    expect(view).toContain("CLOSED-Q1");
+    expect(view).not.toContain("CLOSED-");
     expect(view).toContain("NEW-PROMPT");
+    expect(view).toContain("EXT-REMINDER");
     expect(await t.count("NEW-PROMPT")).toBe(0);
   });
 
-  test("a list that cannot be aligned is shown unpruned and records nothing", async () => {
+  const shiftCustom = (m: AgentMessage): AgentMessage =>
+    m.role === "custom" ? { ...m, timestamp: m.timestamp - 3 } : m;
+
+  test("one view rule (S1): Pi's custom message at 0 and a prepended reminder; nothing closed leaks", async () => {
+    const t = await start("/tmp/pi-cairn-view-s1");
+    const hook = through(t, (m, r) => [reminder(r), ...m.map(shiftCustom)]);
+    t.sm.appendCustomMessageEntry(
+      "kickoff",
+      "CLOSED-CUSTOM-KICKOFF",
+      true,
+      undefined,
+    );
+    t.sm.appendMessage(A("CLOSED-REPLY-0"));
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+  });
+
+  test("one view rule (S2): the first message rebuilt and the newest missing (unalignable); nothing closed leaks", async () => {
+    const t = await start("/tmp/pi-cairn-view-s2");
+    const rebuild: Reshape = (m, r) => {
+      const [first, ...rest] = m;
+      return first?.role === "user"
+        ? [
+            userMsg(
+              `[hdr ${r}] ${JSON.stringify(first.content)}`,
+              9_000_000 + r,
+            ),
+            ...rest,
+          ]
+        : m;
+    };
+    const hook = through(t, rebuild);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    await hook();
+    t.sm.appendMessage(A("NEW-REPLY"));
+    t.sm.appendMessage(U("NEWEST"));
+    const res = await t.manager.projectContext({
+      messages: rebuild(t.branch(), 99).slice(0, -1),
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+  });
+
+  test("one view rule (S3): Pi's custom message inside the closed task and an appending extension, pruned as 0.9.1 did", async () => {
+    const t = await start("/tmp/pi-cairn-view-s3");
+    const hook = through(t, (m, r) => [...m.map(shiftCustom), reminder(r)]);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendCustomMessageEntry("plan", "CLOSED-CUSTOM-MID", true, undefined);
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(res.prunedCount).toBe(3);
+  });
+
+  test("one view rule: the active task opening on Pi's custom message under a run timestamp is found by content", async () => {
+    const t = await start("/tmp/pi-cairn-view-custom-start");
+    const hook = through(t, (m, r) => [...m.map(shiftCustom), reminder(r)]);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendCustomMessageEntry("plan", "ACTIVE-CUSTOM", true, undefined);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("ACTIVE-CUSTOM");
+    expect(view).toContain("NEW-PROMPT");
+    expect(res.prunedCount).toBe(2);
+  });
+
+  test("one view rule: an extension message appended after the active task's start stays in view", async () => {
+    const t = await start("/tmp/pi-cairn-view-appended");
+    const hook = through(t, (m, r) => [...m, reminder(r)]);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(view).toContain("EXT-REMINDER");
+    expect(res.prunedCount).toBe(2);
+  });
+
+  test("one view rule: a boundary at the branch's end shows only what follows the closed task's last message", async () => {
+    const t = await start("/tmp/pi-cairn-view-boundary-end");
+    // Unalignable (Pi's custom message under a run timestamp) and an appended reminder.
+    const hook = through(t, (m, r) => [...m.map(shiftCustom), reminder(r)]);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendCustomMessageEntry(
+      "plan",
+      "CLOSED-CUSTOM-LAST",
+      true,
+      undefined,
+    );
+    await idleClose(t);
+    const branchLength = t.branch().length;
+    expect((await t.manager.loadCursor()).activeTaskStartIndex).toBe(
+      branchLength,
+    );
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("EXT-REMINDER");
+    expect(res.prunedCount).toBe(branchLength);
+  });
+
+  test("a list that cannot be aligned records nothing and is pruned before the active task's first message", async () => {
     const t = await start("/tmp/pi-cairn-align-unalignable");
     t.sm.appendMessage(U("PROMPT-1"));
     await t.hook();
@@ -2015,9 +2162,10 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     const res = await through(t, (messages) =>
       messages.filter((m) => !JSON.stringify(m).includes("REPLY-1")),
     )();
-    expect(res.prunedCount).toBe(0);
+    // Owner decision (2026-12-24, one view rule): pruned at PROMPT-2 even unaligned.
+    expect(res.prunedCount).toBe(1);
     const view = JSON.stringify(res.messages);
-    expect(view).toContain("PROMPT-1");
+    expect(view).not.toContain("PROMPT-1");
     expect(view).toContain("PROMPT-2");
     expect(await t.count("PROMPT-2")).toBe(0);
     // The boundary the cursor holds is kept for the next hook that aligns.
