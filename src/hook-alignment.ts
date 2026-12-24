@@ -313,7 +313,8 @@ export function searchFinder(
  * included, are pruned (owner, 2026-12-24).
  *
  * - The active task's messages are found by identity wherever they are; content matches
- *   are bounded by the closed tasks' last message found (the closed anchor).
+ *   are bounded by the closed tasks' last message found (the closed anchor) and never
+ *   pass the first active message found by identity.
  * - The closed anchor is the last closed message found by identity before the first
  *   active message found by identity, extended over the closed messages after it that
  *   follow by content; with none found by identity, the latest content match of the last
@@ -361,18 +362,14 @@ export function activeStartInHook(
   if (boundary < branchLength) {
     const atIdentity = find.identity(boundary);
     if (atIdentity >= 0) return atIdentity;
-    const atContent = find.content(
-      boundary,
-      Math.max(afterClosed, 0),
-      hookLength,
-    );
+    const atContent = find.content(boundary, Math.max(afterClosed, 0), bound);
     if (atContent >= 0) return atContent;
   }
   if (afterClosed >= 0) return afterClosed;
   for (let i = boundary + 1; i < branchLength; i += 1) {
     const q = find.identity(i);
     if (q >= 0) return q;
-    const byContent = find.content(i, 0, hookLength);
+    const byContent = find.content(i, 0, bound);
     if (byContent >= 0) return byContent;
   }
   return Math.min(boundary, hookLength);
