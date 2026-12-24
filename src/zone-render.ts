@@ -1,6 +1,7 @@
 import {
   type CanonicalSessionState,
   type EpistemicAuthority,
+  fenceLines,
   type Lesson,
   type LivingPlan,
   type Pin,
@@ -139,8 +140,13 @@ function inPlacePinLine(
   return `[ACTIVE PIN (in-place, ${pinId}, ${kind}${modelTag(authority)})]: ${renderedPinContent(content, authority)}`;
 }
 
+/**
+ * A restored span: its header, then the archived text fenced by core's `fenceLines`
+ * (every line written as `"| " + line`), so a line in a tool output or reply can't pass
+ * for a cairn line such as a pin or the envelope's closing tag (R6-02).
+ */
 function restoredArchiveLines(archiveRef: string, content: string): string[] {
-  return [`[RESTORED ARCHIVE ${archiveRef}]:`, content];
+  return [`[RESTORED ARCHIVE ${archiveRef}]:`, fenceLines(content)];
 }
 
 function provisionalLine(

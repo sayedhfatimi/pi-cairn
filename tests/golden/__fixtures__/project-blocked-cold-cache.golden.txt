@@ -97,7 +97,7 @@
         },
         {
           "type": "text",
-          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-20, verbatim)]: Human in-place\n[ACTIVE PIN (in-place, pin-22, distilled, MODEL)]: Model in-place\n[PROVISIONAL — UNAPPROVED] (prop-24, pin): Pending pin\n[PROVISIONAL — UNAPPROVED] (prop-26, plan): Pending plan (reason: pending reason)\n[PROVISIONAL — UNAPPROVED] (prop-28, lesson): Pending lesson\n[RESTORED ARCHIVE cairn://golden/task-1]:\nTask A\n---\ntool_use:read:a1:{\"path\":\"x.ts\"}\ntool_result:a1:contents of x\n---\nDone A.\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\nTask A\n</cairn_working_context>"
+          "text": "<cairn_working_context>\n[ACTIVE PIN (in-place, pin-20, verbatim)]: Human in-place\n[ACTIVE PIN (in-place, pin-22, distilled, MODEL)]: Model in-place\n[PROVISIONAL — UNAPPROVED] (prop-24, pin): Pending pin\n[PROVISIONAL — UNAPPROVED] (prop-26, plan): Pending plan (reason: pending reason)\n[PROVISIONAL — UNAPPROVED] (prop-28, lesson): Pending lesson\n[RESTORED ARCHIVE cairn://golden/task-1]:\n| Task A\n| ---\n| tool_use:read:a1:{\"path\":\"x.ts\"}\n| tool_result:a1:contents of x\n| ---\n| Done A.\n[RESTORED ARCHIVE cairn://golden/task-1/pi-t0-m0]:\n| Task A\n</cairn_working_context>"
         }
       ],
       "timestamp": 2004
