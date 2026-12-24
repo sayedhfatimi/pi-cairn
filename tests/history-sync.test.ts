@@ -1897,6 +1897,54 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.withdrawnCount()).toBe(0);
   });
 
+  test("fourth review N1: an appending extension; the nudge anchors on a branch message and is sent there once on each request", async () => {
+    const t = await start("/tmp/pi-cairn-r4-n1", {
+      budget: { compactionThreshold: 60_000, zone4NudgeThreshold: 4_000 },
+    });
+    const hook = through(t, (m, r) => [...m, reminder(r)]);
+    const big = Array.from({ length: 1_000 }, (_, i) => `w${i}`).join(" ");
+    let anchored: { index: number; message: string } | undefined;
+    let carrier: string | undefined;
+    for (let i = 1; i <= 6; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      for (const step of [0, 1]) {
+        const branchLength = t.branch().length;
+        const res = await hook();
+        const nudge = res.cursor.nudgedMessage;
+        if (anchored === undefined && res.cursor.nudgedMsgIndex !== undefined) {
+          anchored = { index: res.cursor.nudgedMsgIndex, message: nudge ?? "" };
+          expect(anchored.index).toBeLessThan(branchLength);
+        }
+        if (anchored !== undefined) {
+          expect(res.cursor.nudgedMsgIndex).toBe(anchored.index);
+          const needle = JSON.stringify(anchored.message).slice(1, -1);
+          const carriers = (res.messages ?? [])
+            .map((m) => JSON.stringify(m))
+            .filter((m) => m.includes(needle));
+          expect(carriers.length).toBe(1);
+          expect(carriers[0]).not.toContain("EXT-REMINDER");
+          carrier ??= carriers[0];
+          expect(carriers[0]).toBe(carrier);
+        }
+        if (step === 0) {
+          t.sm.appendMessage(
+            assistantToolMsg(
+              `c${i}`,
+              "read",
+              { path: "f" },
+              { timestamp: tick() },
+            ),
+          );
+          t.sm.appendMessage(
+            toolResultMsg(`c${i}`, "read", `OUT ${big}`, tick()),
+          );
+        }
+      }
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    expect(anchored).toBeDefined();
+  });
+
   test("unalignable, but the closed task's messages in place: the cursor's boundary is applied, nothing recorded", async () => {
     const t = await start("/tmp/pi-cairn-align-custom-shift");
     // Pi's custom message on the branch and in the run carry different timestamps, and
@@ -2148,6 +2196,183 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(view).not.toContain("CLOSED-");
     expect(view).toContain("EXT-REMINDER");
     expect(res.prunedCount).toBe(branchLength);
+  });
+
+  test("fourth review F1: the active prompt rebuilt under a new timestamp stays in view on the task's next request", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f1");
+    // A prompt-expanding extension rebuilds the prompt and appends a reminder.
+    const hook = through(t, (m, r) => [
+      ...m.map((x) =>
+        x.role === "user" && JSON.stringify(x).includes("NEW-PROMPT")
+          ? userMsg("NEW-PROMPT (expanded with @file contents)", 9_000_000 + r)
+          : x,
+      ),
+      reminder(r),
+    ]);
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    expect(JSON.stringify((await hook()).messages)).toContain("NEW-PROMPT");
+    t.sm.appendMessage(
+      assistantToolMsg("c1", "read", { path: "x" }, { timestamp: tick() }),
+    );
+    t.sm.appendMessage(toolResultMsg("c1", "read", "OUT", tick()));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+  });
+
+  test("fourth review F2: a lost close-cursor write and an unalignable list prune at the log's boundary", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f2");
+    // Unalignable: a message the extension re-creates in the closed task, and a reminder.
+    const hook = through(t, (m, r) => [
+      ...m.map((x) =>
+        JSON.stringify(x).includes("CLOSED-REBUILT")
+          ? userMsg("CLOSED-REBUILT (expanded)", 9_100_000 + r)
+          : x,
+      ),
+      reminder(r),
+    ]);
+    t.sm.appendMessage(U("CLOSED-Q"));
+    t.sm.appendMessage(U("CLOSED-REBUILT"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A"));
+    t.loseCursorWrites(true);
+    await expect(idleClose(t)).rejects.toThrow("EIO");
+    t.loseCursorWrites(false);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+  });
+
+  test("fourth review F3: an empty active task after a closed task ending on a repeated status message", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f3");
+    const hook = through(t, (m, r) => [...m.map(shiftCustom), reminder(r)]);
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    t.sm.appendMessage(A("CLOSED-A"));
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    await idleClose(t);
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).not.toContain("tests: green");
+    expect(view).toContain("EXT-REMINDER");
+  });
+
+  test("fourth review F4: a rebuilt prompt after a closed task ending on a repeated status message", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f4");
+    const hook = through(t, (m, r) => [
+      ...m.map((x) =>
+        x.role === "custom"
+          ? shiftCustom(x)
+          : x.role === "user" && JSON.stringify(x).includes("NEW-PROMPT")
+            ? userMsg("NEW-PROMPT expanded", 9_000_000 + r)
+            : x,
+      ),
+      reminder(r),
+    ]);
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    t.sm.appendMessage(A("CLOSED-A"));
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("NEW-PROMPT");
+    expect(view).not.toContain("CLOSED-");
+    expect(view).not.toContain("tests: green");
+  });
+
+  test("fourth review F5: a window that dropped the closed task, whose last status message repeats in the active task", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f5");
+    const hook = through(t, (m) =>
+      (m.length > 6 ? m.slice(m.length - 6) : m).map(shiftCustom),
+    );
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A"));
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    await idleClose(t);
+    t.sm.appendMessage(U("ACTIVE-PROMPT"));
+    await hook();
+    t.sm.appendMessage(
+      assistantToolMsg(
+        "c1",
+        "bash",
+        { cmd: "bun test" },
+        { timestamp: tick() },
+      ),
+    );
+    t.sm.appendMessage(toolResultMsg("c1", "bash", "ok", tick()));
+    await hook();
+    t.sm.appendMessage(A("ACTIVE-REPLY"));
+    t.sm.appendCustomMessageEntry("status", "tests: green", true, undefined);
+    t.sm.appendMessage(U("ACTIVE-FOLLOW-UP"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("ACTIVE-PROMPT");
+    expect(view).toContain("ACTIVE-REPLY");
+  });
+
+  test("fourth review F6: a window that dropped the closed task, whose repeated short prompt recurs in the active task", async () => {
+    const t = await start("/tmp/pi-cairn-r4-f6");
+    const hook = through(t, (m) =>
+      (m.length > 6 ? m.slice(m.length - 6) : m).map(shiftCustom),
+    );
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A1"));
+    t.sm.appendMessage(U("yes"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A2"));
+    await idleClose(t);
+    t.sm.appendMessage(U("ACTIVE-PROMPT"));
+    t.sm.appendCustomMessageEntry("memory", "project rules", true, undefined);
+    await hook();
+    t.sm.appendMessage(A("ACTIVE-REPLY Shall I proceed?"));
+    t.sm.appendMessage(U("yes"));
+    await hook();
+    t.sm.appendMessage(A("ACTIVE-REPLY-2"));
+    t.sm.appendMessage(U("ACTIVE-FOLLOW-UP"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("ACTIVE-PROMPT");
+    expect(view).toContain("ACTIVE-REPLY Shall");
+  });
+
+  test("fourth review E1: an equal-length list that only the index fallback aligns is pruned by the search", async () => {
+    const t = await start("/tmp/pi-cairn-r4-e1");
+    // A window of 3 plus an appended reminder: the list happens to match the branch's length.
+    const hook = through(t, (m, r) => [
+      ...(m.length > 3 ? m.slice(m.length - 3) : m).map((x) =>
+        JSON.stringify(x).includes("CLOSED-REBUILT")
+          ? userMsg("CLOSED-REBUILT (expanded)", 9_200_000 + r)
+          : x,
+      ),
+      reminder(r),
+    ]);
+    t.sm.appendMessage(U("CLOSED-Q"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A"));
+    t.sm.appendMessage(U("CLOSED-REBUILT"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    expect(t.branch().length).toBe(4);
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
   });
 
   test("a list that cannot be aligned records nothing and is pruned before the active task's first message", async () => {
