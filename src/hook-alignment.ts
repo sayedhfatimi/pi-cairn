@@ -20,6 +20,11 @@ export interface PiHookAlignment {
   readonly hookIndexOf: readonly number[];
   /** Branch index of each hook message; -1 for one an earlier extension added. */
   readonly branchIndexOf: readonly number[];
+  /**
+   * `true`: index for index only because the identity alignment failed on an equal-length
+   * list (0.9.1's alignment, used for recording); the view still searches the list.
+   */
+  readonly indexFallback: boolean;
 }
 
 /** A message's identity: its role and `timestamp`, and a tool result's `toolCallId`. */
@@ -93,11 +98,13 @@ class HookIndex {
 function positionalAlignment(
   branchLength: number,
   hookLength: number,
+  indexFallback = false,
 ): PiHookAlignment {
   return {
     positional: true,
     hookIndexOf: Array.from({ length: branchLength }, (_, i) => i),
     branchIndexOf: Array.from({ length: hookLength }, (_, q) => q),
+    indexFallback,
   };
 }
 
@@ -127,7 +134,7 @@ export function alignHookMessages(
   }
   const byIdentity = alignByIdentity(branch, hook);
   if (branch.length === hook.length) {
-    return byIdentity ?? positionalAlignment(branch.length, hook.length);
+    return byIdentity ?? positionalAlignment(branch.length, hook.length, true);
   }
   return byIdentity;
 }
@@ -170,7 +177,7 @@ function alignByIdentity(
   }
   if (firstFound < 0) return undefined;
   const positional = firstFound === 0 && hookIndexOf.every((q, i) => q === i);
-  return { positional, hookIndexOf, branchIndexOf };
+  return { positional, hookIndexOf, branchIndexOf, indexFallback: false };
 }
 
 /** Branch index of hook index `q`: past the branch's last message, one for one; -1 when it has none. */
@@ -187,29 +194,42 @@ export function hookToBranchIndex(
 }
 
 /**
- * Hook index of the branch message at `branchIndex`, at or after hook index `from`, or -1.
+ * Finds the branch's messages in the hook's list, for what the model sees.
  */
-export type HookLocator = (branchIndex: number, from: number) => number;
-
-/** Index for index (the hook's list is the history, or lines up with it). */
-export function positionalLocator(hookLength: number): HookLocator {
-  return (i, from) => (i >= from && i < hookLength ? i : -1);
+export interface HookFinder {
+  /** Hook index of branch message `i` by identity, wherever it is; -1 when not found. */
+  identity(i: number): number;
+  /**
+   * Hook index of branch message `i` by role and content (its `timestamp` ignored) in
+   * `[from, before)`: the earliest, or with `latest` the last; -1 when not found.
+   */
+  content(i: number, from: number, before: number, latest?: boolean): number;
 }
 
-/** Positions an alignment found; past the branch's last message, one for one. */
-export function alignedLocator(
+/** Index for index: identities in place (the hook's list is the history, or lines up). */
+export function positionalFinder(hookLength: number): HookFinder {
+  return {
+    identity: (i) => (i >= 0 && i < hookLength ? i : -1),
+    content: () => -1,
+  };
+}
+
+/** Positions an identity alignment found; past the branch's last message, one for one. */
+export function alignedFinder(
   alignment: PiHookAlignment,
   branchLength: number,
   hookLength: number,
-): HookLocator {
-  if (alignment.positional) return positionalLocator(hookLength);
+): HookFinder {
   const last = alignment.hookIndexOf[branchLength - 1] ?? -1;
-  return (i, from) => {
-    const q =
-      i < branchLength
-        ? (alignment.hookIndexOf[i] ?? -1)
-        : last + 1 + (i - branchLength);
-    return q >= from && q < hookLength ? q : -1;
+  return {
+    identity: (i) => {
+      const q =
+        i < branchLength
+          ? (alignment.hookIndexOf[i] ?? -1)
+          : last + 1 + (i - branchLength);
+      return q >= 0 && q < hookLength ? q : -1;
+    },
+    content: () => -1,
   };
 }
 
@@ -218,22 +238,13 @@ function contentKey(message: AgentMessage): string {
   return JSON.stringify({ ...message, timestamp: undefined });
 }
 
-/** Positions of `key` in `index` at or after `from`: the earliest, or -1. */
-function earliestFrom(
-  index: ReadonlyMap<string, readonly number[]>,
-  key: string | undefined,
-  from: number,
-): number {
-  if (key === undefined) return -1;
-  const positions = index.get(key) ?? [];
-  let lo = 0;
-  let hi = positions.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if ((positions[mid] ?? 0) < from) lo = mid + 1;
-    else hi = mid;
-  }
-  return positions[lo] ?? -1;
+/** The message's role, `timestamp` and a tool result's `toolCallId`, for every role. */
+function strictIdentityKey(message: AgentMessage): string | undefined {
+  const timestamp = (message as { readonly timestamp?: unknown }).timestamp;
+  if (typeof timestamp !== "number") return undefined;
+  const toolCallId =
+    message.role === "toolResult" ? `:${message.toolCallId}` : "";
+  return `${message.role}:${timestamp}${toolCallId}`;
 }
 
 function indexBy(
@@ -252,52 +263,117 @@ function indexBy(
 }
 
 /**
- * For lists that can't be aligned: a branch message is found by identity, else by role
- * and content with its timestamp ignored (Pi's custom messages carry another timestamp in
- * the run than on the branch); among several, the earliest at or after `from`.
+ * For lists no identity alignment holds: by identity (role, `timestamp`, a tool result's
+ * `toolCallId`), the earliest match anywhere; by role and content with the timestamp
+ * ignored (Pi's custom messages carry another timestamp in the run, an extension may
+ * rebuild a message) only within the range asked for.
  */
-export function searchLocator(
+export function searchFinder(
   branch: readonly AgentMessage[],
   hook: readonly AgentMessage[],
-): HookLocator {
-  const byIdentity = indexBy(hook, identityKey);
+): HookFinder {
+  const byIdentity = indexBy(hook, strictIdentityKey);
   let byContent: Map<string, number[]> | undefined;
-  return (i, from) => {
-    const message = branch[i];
-    if (message === undefined) return -1;
-    const q = earliestFrom(byIdentity, identityKey(message), from);
-    if (q >= 0) return q;
-    byContent ??= indexBy(hook, contentKey);
-    return earliestFrom(byContent, contentKey(message), from);
+  return {
+    identity: (i) => {
+      const message = branch[i];
+      const key =
+        message === undefined ? undefined : strictIdentityKey(message);
+      return key === undefined ? -1 : (byIdentity.get(key)?.[0] ?? -1);
+    },
+    content: (i, from, before, latest = false) => {
+      const message = branch[i];
+      if (message === undefined) return -1;
+      byContent ??= indexBy(hook, contentKey);
+      const inRange = (byContent.get(contentKey(message)) ?? []).filter(
+        (q) => q >= from && q < before,
+      );
+      return (latest ? inRange.at(-1) : inRange[0]) ?? -1;
+    },
   };
 }
 
 /**
  * Hook index the active task starts at: the hook's messages before it, an extension's
- * included, are pruned (owner, 2026-12-24). It is where the active task's first branch
- * message (at `boundary`) is found, else its next one found, searching after the closed
- * tasks' last message found; with none of the active task's messages found (the boundary
- * at the branch's end), just after that closed message. With neither found, the boundary
- * as an index, as 0.9.1 applied it.
+ * included, are pruned (owner, 2026-12-24).
+ *
+ * - The active task's messages are found by identity wherever they are; content matches
+ *   are bounded by the closed tasks' last message found (the closed anchor).
+ * - The closed anchor is the last closed message found by identity before the first
+ *   active message found by identity, extended over the closed messages after it that
+ *   follow by content; with none found by identity, the latest content match of the last
+ *   closed message that has one, before that first active message.
+ * - The view starts at the active task's first message; not found, just after the closed
+ *   anchor (a rebuilt prompt stays in view); with no closed anchor either (a window that
+ *   dropped the closed tasks), at the next active message found; with nothing found, at
+ *   the boundary as an index, as 0.9.1 applied it.
  */
 export function activeStartInHook(
-  locate: HookLocator,
+  find: HookFinder,
   branchLength: number,
   hookLength: number,
   boundary: number,
 ): number {
   if (boundary <= 0) return 0;
-  let afterClosed = -1;
-  for (let i = Math.min(boundary, branchLength) - 1; i >= 0; i -= 1) {
-    const q = locate(i, 0);
-    if (q >= 0) {
-      afterClosed = q + 1;
-      break;
+  const closedEnd = Math.min(boundary, branchLength);
+  let firstActive = -1;
+  for (let i = boundary; i < branchLength && firstActive < 0; i += 1) {
+    firstActive = find.identity(i);
+  }
+  const bound = firstActive >= 0 ? firstActive : hookLength;
+
+  let anchor = -1;
+  let anchorIndex = -1;
+  for (let i = closedEnd - 1; i >= 0 && anchor < 0; i -= 1) {
+    const q = find.identity(i);
+    if (q >= 0 && q < bound) {
+      anchor = q;
+      anchorIndex = i;
     }
   }
-  for (let i = boundary; i < branchLength; i += 1) {
-    const q = locate(i, Math.max(afterClosed, 0));
-    if (q >= 0) return q;
+  if (anchor >= 0) {
+    for (let i = anchorIndex + 1; i < closedEnd; i += 1) {
+      const q = find.content(i, anchor + 1, bound);
+      if (q >= 0) anchor = q;
+    }
+  } else {
+    for (let i = closedEnd - 1; i >= 0 && anchor < 0; i -= 1) {
+      anchor = find.content(i, 0, bound, true);
+    }
   }
-  return afterClosed >= 0 ? afterClosed : Math.min(boundary, hookLength);
+  const afterClosed = anchor >= 0 ? anchor + 1 : -1;
+
+  if (boundary < branchLength) {
+    const atIdentity = find.identity(boundary);
+    if (atIdentity >= 0) return atIdentity;
+    const atContent = find.content(
+      boundary,
+      Math.max(afterClosed, 0),
+      hookLength,
+    );
+    if (atContent >= 0) return atContent;
+  }
+  if (afterClosed >= 0) return afterClosed;
+  for (let i = boundary + 1; i < branchLength; i += 1) {
+    const q = find.identity(i);
+    if (q >= 0) return q;
+    const byContent = find.content(i, 0, hookLength);
+    if (byContent >= 0) return byContent;
+  }
+  return Math.min(boundary, hookLength);
+}
+
+/**
+ * Hook index of branch message `i` at or after `from` (a carried nudge's message): by
+ * identity, else by content; -1 when not found there.
+ */
+export function findFrom(
+  find: HookFinder,
+  i: number,
+  from: number,
+  hookLength: number,
+): number {
+  const q = find.identity(i);
+  if (q >= from) return q;
+  return find.content(i, from, hookLength);
 }
