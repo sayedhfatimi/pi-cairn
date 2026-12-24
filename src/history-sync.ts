@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   type ContextSession,
+  compactedTurnIds,
   type ReconcileOptions,
   type RequestProjection,
   reconcileRecordedTurns,
@@ -330,7 +331,14 @@ export function planPiHistorySync(
     convertPiMessagesToSpans(messages, baseline, 0);
 
   // Closed tasks' turns first: where they end, or where an edit changed one of them.
-  const compareOptions = params.compareOptions;
+  // Turns a Stage-2 compaction replaced (a log from pi-cairn 0.1.0) are never withdrawn,
+  // which core refuses, and once an edit at or before one takes it out of the list it is
+  // left out of the comparison, so later hooks do not diverge there again (RX-01).
+  const compacted = compactedTurnIds(session.state);
+  const compareOptions: ReconcileOptions | undefined =
+    compacted.size > 0
+      ? { ...params.compareOptions, compacted }
+      : params.compareOptions;
   const closedResult = reconcileRecordedTurns(
     closedRecorded,
     candidates,
