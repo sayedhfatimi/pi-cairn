@@ -32,38 +32,57 @@ function identityKey(message: AgentMessage): string | undefined {
   return `${message.role}:${timestamp}${toolCallId}`;
 }
 
-function serialized(message: AgentMessage | undefined): string {
-  return JSON.stringify(message);
-}
+/** The hook's list indexed by identity, so each lookup costs a search, not a scan. */
+class HookIndex {
+  private readonly byKey = new Map<string, number[]>();
+  private readonly serializedCache = new Map<number, string>();
 
-/**
- * Position of `message` in `hook` at or after `from`, or -1: the only message there with
- * the same identity (an extension may have rewritten its content), or among several, the
- * first that is serialized-equal (none equal: -1, it can't be told apart). A message with
- * no timestamp is found by serialized equality alone.
- */
-function findInHook(
-  message: AgentMessage,
-  hook: readonly AgentMessage[],
-  from: number,
-): number {
-  const key = identityKey(message);
-  const text = serialized(message);
-  if (key === undefined) {
-    for (let q = from; q < hook.length; q += 1) {
-      if (serialized(hook[q]) === text) return q;
-    }
-    return -1;
+  constructor(private readonly hook: readonly AgentMessage[]) {
+    hook.forEach((message, q) => {
+      const key = identityKey(message);
+      if (key === undefined) return;
+      const positions = this.byKey.get(key);
+      if (positions === undefined) this.byKey.set(key, [q]);
+      else positions.push(q);
+    });
   }
-  const candidates: number[] = [];
-  for (let q = from; q < hook.length; q += 1) {
-    const candidate = hook[q];
-    if (candidate !== undefined && identityKey(candidate) === key) {
-      candidates.push(q);
+
+  private serializedAt(q: number): string {
+    let text = this.serializedCache.get(q);
+    if (text === undefined) {
+      text = JSON.stringify(this.hook[q]);
+      this.serializedCache.set(q, text);
     }
+    return text;
   }
-  if (candidates.length === 1) return candidates[0] ?? -1;
-  return candidates.find((q) => serialized(hook[q]) === text) ?? -1;
+
+  /**
+   * Position of `message` at or after `from`, or -1: the only hook message there with the
+   * same identity (an extension may have rewritten its content), or among several, the
+   * first serialized-equal one (none equal: -1, they can't be told apart). A message with
+   * no timestamp is found by serialized equality alone.
+   */
+  find(message: AgentMessage, from: number): number {
+    const text = JSON.stringify(message);
+    const key = identityKey(message);
+    if (key === undefined) {
+      for (let q = from; q < this.hook.length; q += 1) {
+        if (this.serializedAt(q) === text) return q;
+      }
+      return -1;
+    }
+    const positions = this.byKey.get(key) ?? [];
+    let lo = 0;
+    let hi = positions.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((positions[mid] ?? 0) < from) lo = mid + 1;
+      else hi = mid;
+    }
+    const candidates = positions.slice(lo);
+    if (candidates.length === 1) return candidates[0] ?? -1;
+    return candidates.find((q) => this.serializedAt(q) === text) ?? -1;
+  }
 }
 
 function positionalAlignment(
@@ -98,11 +117,12 @@ export function alignHookMessages(
   }
   const hookIndexOf: number[] = [];
   const branchIndexOf: number[] = hook.map(() => -1);
+  const index = new HookIndex(hook);
   let firstFound = -1;
   let from = 0;
   for (let i = 0; i < branch.length; i += 1) {
     const message = branch[i];
-    const q = message === undefined ? -1 : findInHook(message, hook, from);
+    const q = message === undefined ? -1 : index.find(message, from);
     if (q < 0) {
       if (firstFound >= 0) return undefined;
       hookIndexOf.push(-1);
