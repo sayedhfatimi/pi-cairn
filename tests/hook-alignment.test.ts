@@ -25,9 +25,33 @@ const stamped = (m: AgentMessage): AgentMessage =>
     : m;
 
 describe("alignHookMessages", () => {
-  test("equal lengths align index for index, whatever the contents", () => {
+  test("equal lengths: identity first, so a prepend that drops as many aligns by identity", () => {
     const a = alignHookMessages(branch, [ext, ...branch.slice(1)]);
-    expect(a?.positional).toBe(true);
+    expect(a?.positional).toBe(false);
+    expect(a?.hookIndexOf).toEqual([-1, 1, 2, 3, 4]);
+    expect(a?.firstFound).toBe(1);
+  });
+
+  test("equal lengths: unchanged or rewritten in place (identity kept) is index for index", () => {
+    expect(alignHookMessages(branch, branch)?.positional).toBe(true);
+    expect(alignHookMessages(branch, branch.map(stamped))?.positional).toBe(
+      true,
+    );
+  });
+
+  test("equal lengths fall back to index for index when identity can't align them", () => {
+    // A reply re-created under a new timestamp: missing after the first message found.
+    const rewritten = branch.map((m, i) =>
+      i === 3 ? assistantTextMsg("R2 again", { timestamp: 999 }) : m,
+    );
+    expect(alignHookMessages(branch, rewritten)?.positional).toBe(true);
+    // Rewritten messages sharing one identity (ties, none equal): can't tell, so index
+    // for index rather than reading the first as dropped.
+    const same = [userMsg("A", 7), userMsg("B", 7), userMsg("C", 7)];
+    expect(alignHookMessages(same, same.map(stamped))?.positional).toBe(true);
+    expect(
+      alignHookMessages(same, [ext, ...same.map(stamped)]),
+    ).toBeUndefined();
   });
 
   test("the branch found in order at the start of a longer list is positional", () => {
