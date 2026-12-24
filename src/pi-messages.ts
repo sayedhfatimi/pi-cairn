@@ -7,6 +7,7 @@ import type {
   UserMessage,
 } from "@earendil-works/pi-ai";
 import {
+  ABORTED_TOOL_RESULT_TEXT,
   type AtomicTurnGroup,
   asToolCallId,
   asTurnId,
@@ -322,7 +323,7 @@ function convertWithSpanEnds(
           ({
             kind: "tool_result",
             toolCallId: sanitizedId,
-            content: "Tool execution was aborted or skipped.",
+            content: ABORTED_TOOL_RESULT_TEXT,
             isError: true,
           } satisfies ToolResultBlock);
         toolUses.push({
