@@ -19,9 +19,13 @@ import {
   planPiHistorySync,
 } from "./history-sync.js";
 import {
+  activeStartInHook,
+  alignedLocator,
+  type HookLocator,
   hookToBranchIndex,
-  identitiesInPlaceCount,
   type PiHookAlignment,
+  positionalLocator,
+  searchLocator,
 } from "./hook-alignment.js";
 import {
   appendTrailingContext,
@@ -172,8 +176,8 @@ export interface ProjectPiContextParams {
    * `false`: the hook's messages could not be aligned with `historyMessages` (an earlier
    * extension reordered or removed messages). Nothing is recorded or withdrawn on this
    * hook (the next hook that aligns, or the close, will), and the cursor is kept as it
-   * was. The cursor's boundary is applied when the hook's messages below it have the
-   * history's identities index for index; otherwise the list is shown unpruned.
+   * was. The view is pruned by the same rule as an aligned list's, from the cursor's
+   * boundary.
    */
   readonly recordHistory?: boolean | undefined;
   /**
@@ -266,56 +270,39 @@ export async function projectPiContext(
     : Math.min(params.cursor.syncedMessageCount, history.length);
   const divergedAt = aligned ? plan.divergedMsgIndex : null;
 
-  // The plan's boundary indexes the history list; the hook's messages are shown from the
-  // same point through the alignment. Messages an earlier extension put before the first
-  // history message the hook kept (a prepended reminder) stay in view; a boundary inside
-  // a front the extension dropped prunes nothing. A list that can't be aligned is shown
-  // unpruned, unless it holds the history's messages in place up to the cursor's boundary:
-  // that boundary is then applied, as 0.9.1 did (owner, 2026-12-24), and a carried nudge
-  // on a message in place is sent there.
+  // What the model sees (owner, 2026-12-24, one rule whether or not the lists align):
+  // the hook's messages from where the active task's first history message is found on;
+  // everything before it, an earlier extension's messages included, is pruned. The plan's
+  // boundary (the cursor's, when nothing is recorded) indexes the history list.
   const alignment = params.alignment;
-  /** Unaligned lists: leading messages whose history identity sits at the same index. */
-  const inPlaceCount = aligned ? 0 : identitiesInPlaceCount(history, messages);
+  const positional =
+    aligned && (alignment === undefined || alignment.positional);
+  const locate: HookLocator = !aligned
+    ? searchLocator(history, messages)
+    : alignment === undefined
+      ? positionalLocator(messages.length)
+      : alignedLocator(alignment, history.length, messages.length);
   /** The active task's start in history indices (what the cursor keeps). */
-  let activeStart: number;
-  /** Hook index the shown active slice starts at, after `frontLength` kept messages. */
-  let viewStart: number;
-  let frontLength = 0;
-  if (!aligned) {
-    activeStart = params.cursor.activeTaskStartIndex;
-    viewStart =
-      activeStart <= inPlaceCount
-        ? snapToAtomicBoundary(messages, activeStart)
-        : 0;
-  } else if (alignment === undefined || alignment.positional) {
-    activeStart = snapToAtomicBoundary(messages, plan.boundary);
-    viewStart = activeStart;
-  } else {
-    activeStart = snapToAtomicBoundary(history, plan.boundary);
-    if (activeStart <= alignment.firstFound) {
-      viewStart = 0;
-    } else {
-      viewStart = (alignment.hookIndexOf[activeStart - 1] ?? -1) + 1;
-      frontLength = Math.min(
-        alignment.hookIndexOf[alignment.firstFound] ?? 0,
-        viewStart,
+  const activeStart = !aligned
+    ? params.cursor.activeTaskStartIndex
+    : snapToAtomicBoundary(positional ? messages : history, plan.boundary);
+  /** Hook index the shown messages start at. */
+  const viewStart = positional
+    ? activeStart
+    : snapToAtomicBoundary(
+        messages,
+        activeStartInHook(
+          locate,
+          history.length,
+          messages.length,
+          snapToAtomicBoundary(history, activeStart),
+        ),
       );
-    }
-  }
-  /** Hook indices of the shown messages, in order. */
-  const viewIndices: number[] = [];
-  for (let q = 0; q < frontLength; q += 1) viewIndices.push(q);
-  for (let q = viewStart; q < messages.length; q += 1) viewIndices.push(q);
-  const viewMessages = viewIndices.flatMap((q) => {
-    const message = messages[q];
-    return message === undefined ? [] : [message];
-  });
-  /** History index of hook index `q` (-1: none, or unaligned past the messages in place). */
+  const viewMessages = messages.slice(viewStart);
+  /** History index of hook index `q` (-1: none, or the lists are unaligned). */
   const historyIndexOf = (q: number): number =>
     !aligned
-      ? q < inPlaceCount
-        ? q
-        : -1
+      ? -1
       : alignment === undefined
         ? q
         : hookToBranchIndex(alignment, history.length, q);
@@ -338,9 +325,6 @@ export async function projectPiContext(
 
   // A nudge anchored at or after a reverted point is dropped (its message is gone).
   const carriedNudgeValid =
-    (aligned ||
-      (params.cursor.nudgedMsgIndex ?? Number.POSITIVE_INFINITY) <
-        inPlaceCount) &&
     nudgeEnabled &&
     !(
       divergedAt !== null &&
@@ -484,8 +468,8 @@ export async function projectPiContext(
     nudgedTaskId === undefined &&
     activeTaskId !== null &&
     pressureAdvisory !== undefined &&
-    viewMessages.length > frontLength &&
-    estimatePiMessagesTokens(viewMessages.slice(frontLength)) >=
+    viewMessages.length > 0 &&
+    estimatePiMessagesTokens(viewMessages) >=
       Math.floor(pressureAdvisory.nudgeThreshold * NUDGE_TAIL_PRESSURE_RATIO)
   ) {
     const tailIdx = tailHistoryIndex;
@@ -493,7 +477,7 @@ export async function projectPiContext(
       (divergedAt !== null && tailIdx >= divergedAt) ||
       params.cursor.lastObservedMessageCount === 0 ||
       tailIdx >= params.cursor.lastObservedMessageCount;
-    if (isFreshTail && isNudgeablePiTail(viewMessages, frontLength)) {
+    if (isFreshTail && isNudgeablePiTail(viewMessages)) {
       const tailMsg = messages[messages.length - 1];
       const isSingleTurnFallback = tailMsg?.role !== "user";
       nudgedTaskId = activeTaskId;
@@ -573,8 +557,10 @@ export async function projectPiContext(
 
   let nudgeApplied = false;
   if (nudgedMsgIndex !== undefined && nudgedMessage !== undefined) {
-    const anchor = nudgedMsgIndex;
-    const relIdx = viewIndices.findIndex((q) => historyIndexOf(q) === anchor);
+    // The anchored message, found the same way as the active task's start; not found,
+    // the nudge is not sent on this request (the cursor keeps it).
+    const anchorAt = locate(nudgedMsgIndex, viewStart);
+    const relIdx = anchorAt >= 0 ? anchorAt - viewStart : -1;
     const targetMsg = maskedMessages[relIdx];
     // Only apply onto an unmasked target message at its exact active-slice index.
     if (

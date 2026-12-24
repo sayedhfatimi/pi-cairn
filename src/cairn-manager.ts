@@ -682,14 +682,13 @@ export class PiCairnManager {
     // change the hook's messages on every request (a timestamp, truncated old output, a
     // reminder prepended or appended, the oldest messages dropped). History is reconciled
     // and recorded from Pi's persisted branch instead, the list the close and
-    // pre-compaction syncs read, so all three compare the same thing; the branch is
-    // located in the hook's list (`alignHookMessages`) to show the active task there.
-    // Messages an extension added are never recorded. A list that can't be aligned
-    // records nothing on this hook; it is pruned at the cursor's boundary when its
-    // messages below it are the branch's, index for index, and otherwise shown unpruned
-    // (`projectPiContext`). A branch Pi cannot project, or
-    // an empty one (a host that does not keep the hook's messages on the branch), falls
-    // back to the hook's messages.
+    // pre-compaction syncs read, so all three compare the same thing. Recording needs
+    // the branch aligned with the hook's list (`alignHookMessages`); messages an
+    // extension added are never recorded, and a list that can't be aligned records
+    // nothing on this hook. Either way the hook's messages before the active task's first
+    // message are pruned (`projectPiContext`). A branch Pi cannot project, or an empty one
+    // (a host that does not keep the hook's messages on the branch), falls back to the
+    // hook's messages.
     const branch = this.readBranchMessages();
     let historyMessages: readonly AgentMessage[] = params.messages;
     let alignment: PiHookAlignment | undefined;

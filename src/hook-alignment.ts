@@ -3,24 +3,23 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 // Pi runs extensions' `context` handlers in a chain, so an earlier extension may hand
 // pi-cairn a list that differs from Pi's persisted branch: messages rewritten in place,
 // a reminder prepended or appended, the oldest messages dropped (a sliding window).
-// History is recorded from the branch; the boundary and the nudge anchor are kept in
-// branch indices. This module locates the branch's messages in the hook's list so both
-// can be translated (review 2026-12-24, R5-06 and R5-07; owner answer C).
+// History is recorded from the branch, and only when the two lists align (owner answer C);
+// the boundary and the nudge anchor are kept in branch indices. What the model sees
+// follows one rule whether or not they align (owner, 2026-12-24): the hook's messages
+// before the active task's first message are pruned (`activeStartInHook`).
 
 /** Where the branch's messages sit in the hook's list. */
 export interface PiHookAlignment {
   /**
-   * `true`: hook index i is branch index i (equal lengths, as 0.9.1 aligned them, or the
-   * branch found in order at the start of a longer list). Indices past the branch's end
-   * continue one for one in both directions.
+   * `true`: hook index i is branch index i (every identity in place, an equal-length list
+   * the identity alignment can't align, or the branch found in order at the start of a
+   * longer list). Indices past the branch's end continue one for one in both directions.
    */
   readonly positional: boolean;
   /** Hook index of each branch message; -1 for one the hook's list dropped (a leading run only). */
   readonly hookIndexOf: readonly number[];
   /** Branch index of each hook message; -1 for one an earlier extension added. */
   readonly branchIndexOf: readonly number[];
-  /** Branch index of the first branch message the hook's list holds. */
-  readonly firstFound: number;
 }
 
 /** A message's identity: its role and `timestamp`, and a tool result's `toolCallId`. */
@@ -99,7 +98,6 @@ function positionalAlignment(
     positional: true,
     hookIndexOf: Array.from({ length: branchLength }, (_, i) => i),
     branchIndexOf: Array.from({ length: hookLength }, (_, q) => q),
-    firstFound: 0,
   };
 }
 
@@ -112,9 +110,7 @@ function positionalAlignment(
  * it that no hook message has the identity of are a dropped front; hook messages matched
  * by none were added by an extension. A message missing or out of order after the first
  * one found, one whose identity several hook messages share with none equal to it, or
- * none found at all, fails the identity alignment. An unmatched front exactly as long as
- * the missing branch messages before the first found is read as those messages rewritten
- * in place, not as a dropped front.
+ * none found at all, fails the identity alignment.
  *
  * Lists of equal length try the identity alignment first (an extension that prepends k
  * messages and drops the k oldest), and otherwise align index for index, as 0.9.1 did
@@ -173,19 +169,8 @@ function alignByIdentity(
     from = q + 1;
   }
   if (firstFound < 0) return undefined;
-  if (firstFound > 0 && hookIndexOf[firstFound] === firstFound) {
-    // The hook's unmatched front sits exactly where the branch's missing messages were:
-    // read as those messages rewritten in place (owner, 2026-12-24, review F1), so they
-    // are pruned with their task. An extension that prepends k messages and drops the k
-    // oldest reads the same way: its messages are pruned once the boundary passes them.
-    for (let i = 0; i < firstFound; i += 1) {
-      hookIndexOf[i] = i;
-      branchIndexOf[i] = i;
-    }
-    firstFound = 0;
-  }
   const positional = firstFound === 0 && hookIndexOf.every((q, i) => q === i);
-  return { positional, hookIndexOf, branchIndexOf, firstFound };
+  return { positional, hookIndexOf, branchIndexOf };
 }
 
 /** Branch index of hook index `q`: past the branch's last message, one for one; -1 when it has none. */
@@ -202,26 +187,117 @@ export function hookToBranchIndex(
 }
 
 /**
- * How many leading messages of the hook's list have, index for index, the identity of the
- * branch's message there: lists that can't be aligned still agree message for message up
- * to that count (a task boundary or a nudge anchor below it holds for both).
+ * Hook index of the branch message at `branchIndex`, at or after hook index `from`, or -1.
  */
-export function identitiesInPlaceCount(
+export type HookLocator = (branchIndex: number, from: number) => number;
+
+/** Index for index (the hook's list is the history, or lines up with it). */
+export function positionalLocator(hookLength: number): HookLocator {
+  return (i, from) => (i >= from && i < hookLength ? i : -1);
+}
+
+/** Positions an alignment found; past the branch's last message, one for one. */
+export function alignedLocator(
+  alignment: PiHookAlignment,
+  branchLength: number,
+  hookLength: number,
+): HookLocator {
+  if (alignment.positional) return positionalLocator(hookLength);
+  const last = alignment.hookIndexOf[branchLength - 1] ?? -1;
+  return (i, from) => {
+    const q =
+      i < branchLength
+        ? (alignment.hookIndexOf[i] ?? -1)
+        : last + 1 + (i - branchLength);
+    return q >= from && q < hookLength ? q : -1;
+  };
+}
+
+/** A message's role and content: serialized without its `timestamp`. */
+function contentKey(message: AgentMessage): string {
+  return JSON.stringify({ ...message, timestamp: undefined });
+}
+
+/** Positions of `key` in `index` at or after `from`: the earliest, or -1. */
+function earliestFrom(
+  index: ReadonlyMap<string, readonly number[]>,
+  key: string | undefined,
+  from: number,
+): number {
+  if (key === undefined) return -1;
+  const positions = index.get(key) ?? [];
+  let lo = 0;
+  let hi = positions.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((positions[mid] ?? 0) < from) lo = mid + 1;
+    else hi = mid;
+  }
+  return positions[lo] ?? -1;
+}
+
+function indexBy(
+  hook: readonly AgentMessage[],
+  keyOf: (message: AgentMessage) => string | undefined,
+): Map<string, number[]> {
+  const index = new Map<string, number[]>();
+  hook.forEach((message, q) => {
+    const key = keyOf(message);
+    if (key === undefined) return;
+    const positions = index.get(key);
+    if (positions === undefined) index.set(key, [q]);
+    else positions.push(q);
+  });
+  return index;
+}
+
+/**
+ * For lists that can't be aligned: a branch message is found by identity, else by role
+ * and content with its timestamp ignored (Pi's custom messages carry another timestamp in
+ * the run than on the branch); among several, the earliest at or after `from`.
+ */
+export function searchLocator(
   branch: readonly AgentMessage[],
   hook: readonly AgentMessage[],
-): number {
-  const end = Math.min(branch.length, hook.length);
-  for (let i = 0; i < end; i += 1) {
+): HookLocator {
+  const byIdentity = indexBy(hook, identityKey);
+  let byContent: Map<string, number[]> | undefined;
+  return (i, from) => {
     const message = branch[i];
-    const other = hook[i];
-    const key = message === undefined ? undefined : identityKey(message);
-    if (
-      key === undefined ||
-      other === undefined ||
-      identityKey(other) !== key
-    ) {
-      return i;
+    if (message === undefined) return -1;
+    const q = earliestFrom(byIdentity, identityKey(message), from);
+    if (q >= 0) return q;
+    byContent ??= indexBy(hook, contentKey);
+    return earliestFrom(byContent, contentKey(message), from);
+  };
+}
+
+/**
+ * Hook index the active task starts at: the hook's messages before it, an extension's
+ * included, are pruned (owner, 2026-12-24). It is where the active task's first branch
+ * message (at `boundary`) is found, else its next one found, searching after the closed
+ * tasks' last message found; with none of the active task's messages found (the boundary
+ * at the branch's end), just after that closed message. With neither found, the boundary
+ * as an index, as 0.9.1 applied it.
+ */
+export function activeStartInHook(
+  locate: HookLocator,
+  branchLength: number,
+  hookLength: number,
+  boundary: number,
+): number {
+  if (boundary <= 0) return 0;
+  let afterClosed = -1;
+  for (let i = Math.min(boundary, branchLength) - 1; i >= 0; i -= 1) {
+    const q = locate(i, 0);
+    if (q >= 0) {
+      afterClosed = q + 1;
+      break;
     }
   }
-  return end;
+  for (let i = boundary; i < branchLength; i += 1) {
+    const q = locate(i, Math.max(afterClosed, 0));
+    if (q >= 0) return q;
+  }
+  return afterClosed >= 0 ? afterClosed : Math.min(boundary, hookLength);
 }
