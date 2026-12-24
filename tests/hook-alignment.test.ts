@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import {
-  alignHookMessages,
-  branchToHookIndex,
-  hookToBranchIndex,
-} from "../src/hook-alignment.js";
+import { alignHookMessages, hookToBranchIndex } from "../src/hook-alignment.js";
 import { assistantTextMsg, toolResultMsg, userMsg } from "./helpers.js";
 
 // Owner answer C (review 2026-12-24, R5-06/R5-07): identity is role + timestamp (+ a tool
@@ -71,8 +67,8 @@ describe("alignHookMessages", () => {
     expect(a.branchIndexOf).toEqual([-1, 2, 3, 4]);
     expect(hookToBranchIndex(a, 5, 0)).toBe(-1);
     expect(hookToBranchIndex(a, 5, 3)).toBe(4);
-    expect(branchToHookIndex(a, 5, 0)).toBe(-1);
-    expect(branchToHookIndex(a, 5, 5)).toBe(4);
+    // Past the branch's last message, one for one (a message an extension appended).
+    expect(hookToBranchIndex(a, 5, 4)).toBe(5);
   });
 
   test("a message rewritten in place is found by its identity", () => {

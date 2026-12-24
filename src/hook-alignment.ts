@@ -187,15 +187,3 @@ export function hookToBranchIndex(
   const last = alignment.hookIndexOf[branchLength - 1] ?? -1;
   return q > last ? branchLength + (q - last - 1) : -1;
 }
-
-/** Hook index of branch index `i`: past the branch's end, one for one; -1 when dropped. */
-export function branchToHookIndex(
-  alignment: PiHookAlignment,
-  branchLength: number,
-  i: number,
-): number {
-  if (alignment.positional) return i;
-  if (i < branchLength) return alignment.hookIndexOf[i] ?? -1;
-  const last = alignment.hookIndexOf[branchLength - 1] ?? -1;
-  return last + 1 + (i - branchLength);
-}
