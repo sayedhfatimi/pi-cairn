@@ -11,6 +11,7 @@ import {
   createPiCairnExtension,
   DEFAULT_PI_CURSOR,
   PiCairnManager,
+  type PiCairnOptions,
   type PiSessionCursor,
   projectPiContext,
 } from "../src/index.js";
@@ -30,10 +31,11 @@ import {
 
 const MODEL = { provider: "anthropic", id: "claude-sonnet-5-5" };
 
-function setup(path = "/tmp/pi-cairn-history-sync") {
+function setup(path = "/tmp/pi-cairn-history-sync", options?: PiCairnOptions) {
   const sm = SessionManager.inMemory(path);
   let loseCursorWrites = false;
   const manager = new PiCairnManager({
+    ...(options !== undefined ? { options } : {}),
     getSessionManager: () => sm,
     appendEntry: (customType, data) => {
       if (loseCursorWrites && customType === CAIRN_CURSOR_ENTRY_TYPE) {
@@ -88,8 +90,8 @@ function setup(path = "/tmp/pi-cairn-history-sync") {
   };
 }
 
-async function start(path?: string) {
-  const t = setup(path);
+async function start(path?: string, options?: PiCairnOptions) {
+  const t = setup(path, options);
   await (await t.session()).updatePlan("Plan", "init");
   return t;
 }
@@ -1402,7 +1404,7 @@ describe("history sync: review round 4", () => {
     expect(await t.taskText(closedTaskId)).toContain("A1_ORIGINAL");
   });
 
-  test("an earlier extension prepending a message: a log boundary the hook cannot align is not applied", async () => {
+  test("an earlier extension prepending a message: the log's boundary is applied where the branch sits in the hook's list", async () => {
     const t = await start();
     t.sm.appendMessage(userMsg("Q1"));
     await t.hook();
@@ -1423,13 +1425,18 @@ describe("history sync: review round 4", () => {
       systemPromptText: "Pi",
       model: MODEL,
     });
-    // The cursor's boundary (0) is kept for rendering: the view never starts inside the
-    // closed task at a shifted index.
-    expect(res.prunedCount).toBe(0);
+    // The log's boundary (after Q1 A1, the cursor's write was lost) is translated into
+    // the hook's list: the closed task is pruned, never at an index shifted by the
+    // prepended message, and the extension's message stays (R5-06).
+    expect(res.prunedCount).toBe(2);
     const view = JSON.stringify(res.messages);
-    for (const marker of ["PREPENDED", "Q1", "A1", "Q2"]) {
+    for (const marker of ["PREPENDED", "Q2"]) {
       expect(view).toContain(marker);
     }
+    for (const marker of ['"Q1"', '"A1"']) {
+      expect(view).not.toContain(marker);
+    }
+    expect(await t.count("Q2")).toBe(1);
   });
 });
 
@@ -1555,5 +1562,239 @@ describe("history sync: drift on the hook-list fallback", () => {
     ]) {
       expect(await t.count(marker)).toBe(1);
     }
+  });
+});
+
+describe("history sync: earlier extensions that insert or drop messages (R5-06, R5-07)", () => {
+  // Pi messages carry no id but every role has a `timestamp`: real messages differ in it.
+  let clock = 2_000_000;
+  const tick = () => {
+    clock += 10;
+    return clock;
+  };
+  const U = (text: string) => userMsg(text, tick());
+  const A = (text: string) => assistantTextMsg(text, { timestamp: tick() });
+  const reminder = (request: number): AgentMessage =>
+    userMsg(`EXT-REMINDER ${request}`, 1);
+
+  type Reshape = (messages: AgentMessage[], request: number) => AgentMessage[];
+  /** The context hook behind an earlier extension that reshapes Pi's list. */
+  const through = (t: ReturnType<typeof setup>, reshape: Reshape) => {
+    let request = 0;
+    return () => {
+      request += 1;
+      return t.manager.projectContext({
+        messages: reshape(t.branch(), request),
+        systemPromptText: "Pi",
+        model: MODEL,
+      });
+    };
+  };
+  const dropOldest =
+    (n: number): Reshape =>
+    (messages) =>
+      messages.length > n ? messages.slice(n) : messages;
+  const prepend: Reshape = (messages, request) => [
+    reminder(request),
+    ...messages,
+  ];
+  const idleClose = (t: ReturnType<typeof setup>) =>
+    t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+
+  test("a sliding window that drops the oldest messages keeps the new prompt after a close and records it", async () => {
+    const t = await start("/tmp/pi-cairn-align-drop");
+    const hook = through(t, dropOldest(4));
+    for (let i = 1; i <= 4; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW_TASK_PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("NEW_TASK_PROMPT");
+    // The closed task stays pruned: none of its messages the window kept is sent.
+    for (const marker of ["PROMPT-3", "REPLY-3", "PROMPT-4", "REPLY-4"]) {
+      expect(view).not.toContain(marker);
+    }
+    expect(res.prunedCount).toBe(4);
+    t.sm.appendMessage(A("NEW_TASK_REPLY"));
+    t.sm.appendMessage(U("FOLLOW_UP"));
+    const next = await hook();
+    expect(JSON.stringify(next.messages)).not.toContain("REPLY-4");
+    const s = await t.session();
+    const activeText = await t.taskText(s.state.activeTaskId as TaskId);
+    for (const marker of ["NEW_TASK_PROMPT", "NEW_TASK_REPLY", "FOLLOW_UP"]) {
+      expect(await t.count(marker)).toBe(1);
+      expect(activeText).toContain(marker);
+    }
+    for (let i = 1; i <= 4; i += 1) {
+      expect(await t.count(`PROMPT-${i}`)).toBe(1);
+      expect(await t.count(`REPLY-${i}`)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a window whose dropped front holds the boundary shows the whole list", async () => {
+    const t = await start("/tmp/pi-cairn-align-drop-front");
+    const hook = through(t, dropOldest(3));
+    t.sm.appendMessage(U("PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("PROMPT-2"));
+    await hook();
+    t.sm.appendMessage(A("REPLY-2"));
+    t.sm.appendMessage(U("PROMPT-3"));
+    const res = await hook();
+    // Branch: P1 R1 | P2 R2 P3, boundary 2; the window drops P1 R1 P2.
+    expect(res.prunedCount).toBe(0);
+    const view = JSON.stringify(res.messages);
+    for (const marker of ["REPLY-2", "PROMPT-3"]) {
+      expect(view).toContain(marker);
+    }
+    for (const marker of ["PROMPT-2", "REPLY-2", "PROMPT-3"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+  });
+
+  test("a prepended reminder on every request: every message is recorded once", async () => {
+    const t = await start("/tmp/pi-cairn-align-prepend");
+    const hook = through(t, prepend);
+    for (let i = 1; i <= 3; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    t.sm.appendMessage(U("PROMPT-4"));
+    await hook();
+    for (let i = 1; i <= 3; i += 1) {
+      expect(await t.count(`PROMPT-${i}`)).toBe(1);
+      expect(await t.count(`REPLY-${i}`)).toBe(1);
+    }
+    expect(await t.count("PROMPT-4")).toBe(1);
+    expect(await t.count("EXT-REMINDER")).toBe(0);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("a prepended reminder and a close: the reminder and the new prompt are kept, no closed reply leaks", async () => {
+    const t = await start("/tmp/pi-cairn-align-prepend-close");
+    const hook = through(t, prepend);
+    for (let i = 1; i <= 2; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW_TASK_PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("EXT-REMINDER");
+    expect(view).toContain("NEW_TASK_PROMPT");
+    for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
+      expect(view).not.toContain(marker);
+    }
+    expect(res.prunedCount).toBe(4);
+    expect(res.cursor.activeTaskStartIndex).toBe(4);
+    expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
+  });
+
+  test("an extension that prepends one message and drops the two oldest still aligns", async () => {
+    const t = await start("/tmp/pi-cairn-align-prepend-drop");
+    const hook = through(t, (messages, request) =>
+      prepend(dropOldest(2)(messages, request), request),
+    );
+    for (let i = 1; i <= 2; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW_TASK_PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("EXT-REMINDER");
+    expect(view).toContain("NEW_TASK_PROMPT");
+    expect(view).not.toContain("REPLY-2");
+    for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
+  });
+
+  test("a list that cannot be aligned is shown unpruned and records nothing", async () => {
+    const t = await start("/tmp/pi-cairn-align-unalignable");
+    t.sm.appendMessage(U("PROMPT-1"));
+    await t.hook();
+    t.sm.appendMessage(A("REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("PROMPT-2"));
+    const before = await t.manager.loadCursor();
+    // An extension removes a message after the first one it kept: not alignable.
+    const res = await through(t, (messages) =>
+      messages.filter((m) => !JSON.stringify(m).includes("REPLY-1")),
+    )();
+    expect(res.prunedCount).toBe(0);
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("PROMPT-1");
+    expect(view).toContain("PROMPT-2");
+    expect(await t.count("PROMPT-2")).toBe(0);
+    // The boundary the cursor holds is kept for the next hook that aligns.
+    expect(res.cursor.activeTaskStartIndex).toBe(before.activeTaskStartIndex);
+    const aligned = await t.hook();
+    expect(aligned.prunedCount).toBe(2);
+    expect(await t.count("PROMPT-2")).toBe(1);
+  });
+
+  test("a prepending extension: auto-masking and the Zone 4 nudge fire as without it", async () => {
+    const run = async (path: string, reshape: Reshape | null) => {
+      const t = await start(path, {
+        budget: { compactionThreshold: 6_000, zone4NudgeThreshold: 4_000 },
+      });
+      const hook = reshape === null ? t.hook : through(t, reshape);
+      let nudged = false;
+      const big = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join(" ");
+      for (let i = 1; i <= 6; i += 1) {
+        t.sm.appendMessage(U(`PROMPT-${i}`));
+        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+        t.sm.appendMessage(
+          assistantToolMsg(
+            `call-${i}`,
+            "read",
+            { path: `f${i}` },
+            {
+              timestamp: tick(),
+            },
+          ),
+        );
+        t.sm.appendMessage(
+          toolResultMsg(`call-${i}`, "read", `OUT-${i} ${big}`, tick()),
+        );
+        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+        t.sm.appendMessage(A(`REPLY-${i}`));
+      }
+      const s = await t.session();
+      const live = [...s.state.turns.values()].filter(
+        (turn) => turn.withdrawn !== true,
+      ).length;
+      const masked = s.state.maskBatches.reduce(
+        (n, batch) => n + batch.targets.length,
+        0,
+      );
+      return { live, masked, maskBatches: s.state.maskBatches.length, nudged };
+    };
+    const plain = await run("/tmp/pi-cairn-align-r507-plain", null);
+    const prepended = await run("/tmp/pi-cairn-align-r507-ext", prepend);
+    expect(plain.live).toBeGreaterThan(0);
+    expect(plain.masked).toBeGreaterThan(0);
+    expect(plain.nudged).toBe(true);
+    expect(prepended).toEqual(plain);
   });
 });

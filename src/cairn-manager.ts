@@ -37,6 +37,7 @@ import {
   type PiHistorySyncPlan,
   planPiHistorySync,
 } from "./history-sync.js";
+import { alignHookMessages, type PiHookAlignment } from "./hook-alignment.js";
 import {
   computeSyncEndIndex,
   convertPiMessagesToTurns,
@@ -678,25 +679,23 @@ export class PiCairnManager {
     const { cursor, era, cursorEventSeq } = this.loadHistoryState();
     const modelKey = this.resolveModelId(params.model);
     // Pi runs extensions' `context` handlers in a chain, so an earlier extension may
-    // rewrite the hook's messages on every request (a timestamp, truncated old output, an
-    // appended reminder). History is reconciled and recorded from Pi's persisted branch
-    // instead, the list the close and pre-compaction syncs read, so all three compare the
-    // same thing. Its indices are assumed to line up with the hook's (as the cursor
-    // always has): a branch of another length is used only when the hook's messages start
-    // with it (extra appended messages are never recorded); otherwise this hook records
-    // nothing. A branch Pi cannot project, or an empty one (a host that does not keep
-    // the hook's messages on the branch), falls back to the hook's messages.
+    // change the hook's messages on every request (a timestamp, truncated old output, a
+    // reminder prepended or appended, the oldest messages dropped). History is reconciled
+    // and recorded from Pi's persisted branch instead, the list the close and
+    // pre-compaction syncs read, so all three compare the same thing; the branch is
+    // located in the hook's list (`alignHookMessages`) to show the active task there.
+    // Messages an extension added are never recorded. A list that can't be aligned
+    // records nothing on this hook and is shown unpruned. A branch Pi cannot project, or
+    // an empty one (a host that does not keep the hook's messages on the branch), falls
+    // back to the hook's messages.
     const branch = this.readBranchMessages();
     let historyMessages: readonly AgentMessage[] = params.messages;
+    let alignment: PiHookAlignment | undefined;
     let recordHistory = true;
     if (branch !== undefined && branch.length > 0) {
       historyMessages = branch;
-      recordHistory =
-        branch.length === params.messages.length ||
-        (branch.length < params.messages.length &&
-          branch.every(
-            (m, i) => JSON.stringify(m) === JSON.stringify(params.messages[i]),
-          ));
+      alignment = alignHookMessages(branch, params.messages);
+      recordHistory = alignment !== undefined;
     }
 
     const result = await projectPiContext({
@@ -705,6 +704,7 @@ export class PiCairnManager {
       era,
       messages: params.messages,
       historyMessages,
+      alignment,
       recordHistory,
       // Only the hook's own messages are compared with drift tolerated. The trade-off
       // (core's, on this fallback path only): a real retype of a prompt whose next turn
