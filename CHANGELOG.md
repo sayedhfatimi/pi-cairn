@@ -7,6 +7,12 @@ All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 ### Model-visible changes
 
 - A span restored with `/cairn restore` is fenced in the Zone 4 envelope: every line of the archived text is written as `| ` + line (a line ends at `\r\n` or at any of `\n`, `\r`, `\v`, `\f`, U+0085, U+2028, U+2029), so a tool output or reply can't forge a pin or the envelope's closing tag. The `[RESTORED ARCHIVE <ref>]:` header is unchanged. The first request after upgrading that carries a restored span rewrites the cache from it. Four golden fixtures changed (R6-02).
+- When an earlier `context` extension changes the hook's list, what the model sees follows one rule: the hook's messages before the active task's first message are pruned, an extension's included, and everything from it on is kept (R5-06). That message is found by identity (role, `timestamp`, a tool result's `toolCallId`), or else by role and content. **Accepted cost:** after a close, an extension's messages placed before the active task's start (a prepended reminder) are pruned, as in 0.9.1.
+
+### Fixes
+
+- An earlier extension that inserts, drops or prepends messages no longer turns recording, auto-masking and the Zone 4 nudge off for the task: Pi's branch is located in the hook's list and recorded whenever the two align (R5-07). A list that can't be aligned records nothing on that request.
+- Pi's own custom messages (an extension's `before_agent_start` or steered message), whose run copy carries another timestamp, no longer stop the lists aligning: a custom message's identity ignores its timestamp.
 
 ## 0.9.1 - 2026-12-23
 
