@@ -112,7 +112,9 @@ function positionalAlignment(
  * it that no hook message has the identity of are a dropped front; hook messages matched
  * by none were added by an extension. A message missing or out of order after the first
  * one found, one whose identity several hook messages share with none equal to it, or
- * none found at all, fails the identity alignment.
+ * none found at all, fails the identity alignment. An unmatched front exactly as long as
+ * the missing branch messages before the first found is read as those messages rewritten
+ * in place, not as a dropped front.
  *
  * Lists of equal length try the identity alignment first (an extension that prepends k
  * messages and drops the k oldest), and otherwise align index for index, as 0.9.1 did
@@ -171,6 +173,17 @@ function alignByIdentity(
     from = q + 1;
   }
   if (firstFound < 0) return undefined;
+  if (firstFound > 0 && hookIndexOf[firstFound] === firstFound) {
+    // The hook's unmatched front sits exactly where the branch's missing messages were:
+    // read as those messages rewritten in place (owner, 2026-12-24, review F1), so they
+    // are pruned with their task. An extension that prepends k messages and drops the k
+    // oldest reads the same way: its messages are pruned once the boundary passes them.
+    for (let i = 0; i < firstFound; i += 1) {
+      hookIndexOf[i] = i;
+      branchIndexOf[i] = i;
+    }
+    firstFound = 0;
+  }
   const positional = firstFound === 0 && hookIndexOf.every((q, i) => q === i);
   return { positional, hookIndexOf, branchIndexOf, firstFound };
 }

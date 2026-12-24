@@ -1729,7 +1729,10 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
   });
 
-  test("same length: prepending two messages and dropping the two oldest keeps the reminders, no closed reply leaks", async () => {
+  test("same length: prepending two messages and dropping the two oldest prunes them after a close, as in 0.9.1", async () => {
+    // Owner decision (2026-12-24, review F1): a front the extension put exactly where the
+    // branch's missing messages were reads as those messages rewritten in place, so it is
+    // pruned with the closed task. Accepted cost: these prepended messages are pruned.
     const t = await start("/tmp/pi-cairn-align-prepend-drop-same");
     const hook = through(t, (messages, request) => [
       reminder(request),
@@ -1746,12 +1749,13 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     // Branch P1 R1 P2 R2 | NEW (5); the hook's list REM NOTE P2 R2 NEW (5).
     const res = await hook();
     const view = JSON.stringify(res.messages);
-    expect(view).toContain("EXT-REMINDER");
-    expect(view).toContain("EXT-NOTE");
+    expect(view).not.toContain("EXT-REMINDER");
+    expect(view).not.toContain("EXT-NOTE");
     expect(view).toContain("NEW_TASK_PROMPT");
     for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
       expect(view).not.toContain(marker);
     }
+    expect(res.prunedCount).toBe(4);
     expect(res.cursor.activeTaskStartIndex).toBe(4);
     t.sm.appendMessage(A("NEW_TASK_REPLY"));
     t.sm.appendMessage(U("FOLLOW_UP"));
@@ -1770,6 +1774,89 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     }
     expect(await t.count("EXT-")).toBe(0);
     expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  /** Closes a two-exchange task behind `reshape` and sends the next task's prompt. */
+  const closedThenNew = async (path: string, reshape: Reshape) => {
+    const t = await start(path);
+    const hook = through(t, reshape);
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    t.sm.appendMessage(U("CLOSED-PROMPT-2"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-2"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    return { t, res, view: JSON.stringify(res.messages) };
+  };
+  /** An extension that rebuilds the first message under a fresh timestamp. */
+  const rebuildFirst =
+    (appendReminder: boolean): Reshape =>
+    (messages, request) => {
+      const [first, ...rest] = messages;
+      const rebuilt =
+        first?.role === "user"
+          ? userMsg(
+              `[header ${request}] ${JSON.stringify(first.content)}`,
+              9_000_000 + request,
+            )
+          : first;
+      const out = [...(rebuilt !== undefined ? [rebuilt] : []), ...rest];
+      return appendReminder ? [...out, reminder(request)] : out;
+    };
+
+  test("same length: the first message rebuilt under a new timestamp is pruned with its closed task (F1)", async () => {
+    const { t, res, view } = await closedThenNew(
+      "/tmp/pi-cairn-align-rebuild-first",
+      rebuildFirst(false),
+    );
+    expect(res.prunedCount).toBe(4);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(await t.count("NEW-PROMPT")).toBe(1);
+    expect(await t.count("[header")).toBe(0);
+  });
+
+  test("a longer list: the first message rebuilt and a reminder appended, pruned with its closed task (F1)", async () => {
+    const { t, res, view } = await closedThenNew(
+      "/tmp/pi-cairn-align-rebuild-first-append",
+      rebuildFirst(true),
+    );
+    expect(res.prunedCount).toBe(4);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(view).toContain("EXT-REMINDER");
+    expect(await t.count("NEW-PROMPT")).toBe(1);
+  });
+
+  test("same length: Pi's custom message at index 0 under a run timestamp is pruned with its closed task (F1)", async () => {
+    const t = await start("/tmp/pi-cairn-align-custom-first");
+    const hook = through(t, (messages) =>
+      messages.map((m) =>
+        m.role === "custom" ? { ...m, timestamp: m.timestamp - 3 } : m,
+      ),
+    );
+    t.sm.appendCustomMessageEntry(
+      "kickoff",
+      "CLOSED-CUSTOM-KICKOFF",
+      true,
+      undefined,
+    );
+    t.sm.appendMessage(A("CLOSED-REPLY-0"));
+    t.sm.appendMessage(U("CLOSED-PROMPT-1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY-1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(res.prunedCount).toBe(res.cursor.activeTaskStartIndex);
+    expect(res.prunedCount).toBeGreaterThan(0);
+    expect(await t.count("NEW-PROMPT")).toBe(1);
   });
 
   test("same length: a message rewritten under a new timestamp fails identity alignment, so the lists align index for index", async () => {
