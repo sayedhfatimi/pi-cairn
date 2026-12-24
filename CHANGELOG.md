@@ -2,7 +2,9 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
-## Unreleased
+## 0.10.0 - 2026-12-24
+
+Sweep of the 2026-12-24 review. Requires `@sayedhfatimi/cairn` `^0.13.0`; no persisted names change. **Model-visible bytes change:** restored archive text is fenced, so the first request after upgrading that carries a restored span rewrites the cache from it.
 
 ### Model-visible changes
 
@@ -13,6 +15,16 @@ All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
 - An earlier extension that prepends or appends messages, or drops the oldest ones (a sliding window), no longer turns recording, auto-masking and the Zone 4 nudge off for the task: Pi's branch is located in the hook's list and recorded whenever the two align (R5-07). A list from which an extension removes messages in the middle (for example Pi's plan-mode example filtering out its earlier messages) still can't be aligned, and records nothing on that request.
 - Pi's own custom messages (an extension's `before_agent_start` or steered message), whose run copy carries another timestamp, no longer stop the lists aligning: a custom message's identity ignores its timestamp.
+
+- A context edit at or before a compacted turn no longer fails open on every hook (RX-01). A log whose active task holds a `CompactionRecorded` span (written when pi-cairn 0.1.0 ran Stage 2) listed the compacted turn for withdrawal, which core refuses; history sync now passes cairn's `ReconcileOptions.compacted`, so compacted turns are never withdrawn and one an edit took out of the list is left out of the comparison.
+
+### Dependencies
+
+- `@sayedhfatimi/cairn` floor raised to `^0.13.0` (RX-03): the plugin uses its `fenceLines`, `ReconcileOptions.compacted` / `compactedTurnIds` and `ABORTED_TOOL_RESULT_TEXT`, and cairn 0.12.0's wider `toSingleLine`.
+
+### Docs
+
+- The 0.9.0 downgrade and recording notes are corrected (R1-02, R5-07): an older cairn fails open only when it must replay past a `TurnsWithdrawn` event, and pi-cairn's in-memory snapshots make it always replay.
 
 ## 0.9.1 - 2026-12-23
 
