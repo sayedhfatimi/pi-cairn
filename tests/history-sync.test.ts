@@ -2436,6 +2436,71 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(view).toContain("NEW-PROMPT");
   });
 
+  test("gate review A: a 4-message window and a repeated plan-mode message on every prompt keep the current prompt", async () => {
+    const t = await start("/tmp/pi-cairn-gate-a");
+    const hook = through(t, (m) => m.slice(-4).map(shiftCustom));
+    // Pi's plan-mode example returns the same context message on every prompt.
+    const prompt = (text: string) => {
+      t.sm.appendMessage(U(text));
+      t.sm.appendCustomMessageEntry(
+        "plan-mode-context",
+        "[PLAN MODE ACTIVE] read-only exploration",
+        false,
+        undefined,
+      );
+    };
+    const toolStep = (id: string) => {
+      t.sm.appendMessage(
+        assistantToolMsg(id, "read", { path: id }, { timestamp: tick() }),
+      );
+      t.sm.appendMessage(toolResultMsg(id, "read", `OUT-${id}`, tick()));
+    };
+    prompt("CLOSED-PROMPT");
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY"));
+    await idleClose(t);
+    prompt("ACTIVE-1 explore the parser");
+    await hook();
+    toolStep("c1");
+    await hook();
+    t.sm.appendMessage(A("ACTIVE-REPLY-1"));
+    prompt("ACTIVE-2 now look at the lexer");
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("ACTIVE-2");
+    toolStep("c2");
+    expect(JSON.stringify((await hook()).messages)).toContain("ACTIVE-2");
+  });
+
+  test("gate review B: a keep-first window and a repeated short prompt keep the reply it answers", async () => {
+    const t = await start("/tmp/pi-cairn-gate-b");
+    // Keeps the session's first message (the original brief) and the last 4.
+    const hook = through(t, (m) =>
+      m.length > 5 ? [m[0] as AgentMessage, ...m.slice(-4)] : m,
+    );
+    t.sm.appendMessage(U("CLOSED-BRIEF"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-REPLY Shall I proceed?"));
+    t.sm.appendMessage(U("yes"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-DONE"));
+    await idleClose(t);
+    t.sm.appendMessage(U("yes"));
+    await hook();
+    t.sm.appendMessage(
+      assistantToolMsg("c1", "read", { path: "c1" }, { timestamp: tick() }),
+    );
+    t.sm.appendMessage(toolResultMsg("c1", "read", "OUT-c1", tick()));
+    await hook();
+    t.sm.appendMessage(A("ACTIVE-QUESTION Shall I also update the tests?"));
+    t.sm.appendMessage(U("yes"));
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-REPLY");
+    expect(view).toContain("ACTIVE-QUESTION");
+  });
+
   test("a list that cannot be aligned records nothing and is pruned before the active task's first message", async () => {
     const t = await start("/tmp/pi-cairn-align-unalignable");
     t.sm.appendMessage(U("PROMPT-1"));
