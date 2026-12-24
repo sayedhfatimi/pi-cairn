@@ -11,7 +11,7 @@ All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
 ### Fixes
 
-- An earlier extension that inserts, drops or prepends messages no longer turns recording, auto-masking and the Zone 4 nudge off for the task: Pi's branch is located in the hook's list and recorded whenever the two align (R5-07). A list that can't be aligned records nothing on that request.
+- An earlier extension that prepends or appends messages, or drops the oldest ones (a sliding window), no longer turns recording, auto-masking and the Zone 4 nudge off for the task: Pi's branch is located in the hook's list and recorded whenever the two align (R5-07). A list from which an extension removes messages in the middle (for example Pi's plan-mode example filtering out its earlier messages) still can't be aligned, and records nothing on that request.
 - Pi's own custom messages (an extension's `before_agent_start` or steered message), whose run copy carries another timestamp, no longer stop the lists aligning: a custom message's identity ignores its timestamp.
 
 ## 0.9.1 - 2026-12-23
