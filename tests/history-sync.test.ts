@@ -1798,3 +1798,64 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(prepended).toEqual(plain);
   });
 });
+
+describe("history sync: an edit across a compaction span (RX-01)", () => {
+  test("a context edit at a compacted turn: the hook records the edit, later hooks withdraw nothing more", async () => {
+    const t = await start("/tmp/pi-cairn-rx01", {
+      budget: { compactionThreshold: 1, compactionKeepRecentTurns: 1 },
+    });
+    t.sm.appendMessage(userMsg("U1"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A1"));
+    const u2 = t.sm.appendMessage(userMsg("U2"));
+    await t.hook();
+    t.sm.appendMessage(assistantTextMsg("A2"));
+    t.sm.appendMessage(userMsg("U3"));
+    await t.hook();
+    // A log written by a release that ran Stage 2 (pi-cairn 0.1.0): a summary replaces
+    // the active task's early turns.
+    const s = await t.session();
+    await s.compactWorkingMaterial({ runStage1: false, runStage2: true });
+    const compacted = s.state.compactions.flatMap((c) => c.replacedTurnIds);
+    expect(compacted.length).toBeGreaterThan(0);
+
+    t.sm.appendContextEdit(u2, {
+      content: [{ type: "text", text: "U2 RETYPED" }],
+    });
+    await t.hook();
+    expect(await t.count("U2 RETYPED")).toBe(1);
+    const withdrawnAfterEdit = await t.withdrawnCount();
+    expect(withdrawnAfterEdit).toBeGreaterThan(0);
+    for (const n of [1, 2, 3]) {
+      t.sm.appendMessage(assistantTextMsg(`REPLY-${n}`));
+      t.sm.appendMessage(userMsg(`PROMPT-${n}`));
+      await t.hook();
+    }
+    // One withdrawal in all: the turns after the edit that no summary replaced.
+    expect(await t.withdrawnCount()).toBe(withdrawnAfterEdit);
+    for (const marker of [
+      "U2 RETYPED",
+      "U3",
+      "REPLY-1",
+      "PROMPT-1",
+      "REPLY-2",
+      "PROMPT-2",
+      "REPLY-3",
+      "PROMPT-3",
+    ]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    const closed = await t.manager.closeAndAdvanceTask({
+      outcome: "completed",
+      stubLine: "Task 1",
+      model: MODEL,
+      agentIdle: true,
+    });
+    expect(
+      await t.taskText(
+        (await t.session()).state.stubs.get(closed.stubId)?.taskId as TaskId,
+      ),
+    ).toContain("U2 RETYPED");
+    expect(await t.withdrawnCount()).toBe(withdrawnAfterEdit);
+  });
+});
