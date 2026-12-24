@@ -1830,49 +1830,59 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.count("PROMPT-2")).toBe(1);
   });
 
-  test("a prepending extension: auto-masking and the Zone 4 nudge fire as without it", async () => {
-    const run = async (path: string, reshape: Reshape | null) => {
-      const t = await start(path, {
-        budget: { compactionThreshold: 6_000, zone4NudgeThreshold: 4_000 },
-      });
-      const hook = reshape === null ? t.hook : through(t, reshape);
-      let nudged = false;
-      const big = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join(" ");
-      for (let i = 1; i <= 6; i += 1) {
-        t.sm.appendMessage(U(`PROMPT-${i}`));
-        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
-        t.sm.appendMessage(
-          assistantToolMsg(
-            `call-${i}`,
-            "read",
-            { path: `f${i}` },
-            {
-              timestamp: tick(),
-            },
-          ),
-        );
-        t.sm.appendMessage(
-          toolResultMsg(`call-${i}`, "read", `OUT-${i} ${big}`, tick()),
-        );
-        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
-        t.sm.appendMessage(A(`REPLY-${i}`));
-      }
-      const s = await t.session();
-      const live = [...s.state.turns.values()].filter(
-        (turn) => turn.withdrawn !== true,
-      ).length;
-      const masked = s.state.maskBatches.reduce(
-        (n, batch) => n + batch.targets.length,
-        0,
+  /** R5-07's pressure script: masking and nudge state, with or without an extension. */
+  const run = async (path: string, reshape: Reshape | null) => {
+    const t = await start(path, {
+      budget: { compactionThreshold: 6_000, zone4NudgeThreshold: 4_000 },
+    });
+    const hook = reshape === null ? t.hook : through(t, reshape);
+    let nudged = false;
+    const big = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join(" ");
+    for (let i = 1; i <= 6; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+      t.sm.appendMessage(
+        assistantToolMsg(
+          `call-${i}`,
+          "read",
+          { path: `f${i}` },
+          {
+            timestamp: tick(),
+          },
+        ),
       );
-      return { live, masked, maskBatches: s.state.maskBatches.length, nudged };
-    };
+      t.sm.appendMessage(
+        toolResultMsg(`call-${i}`, "read", `OUT-${i} ${big}`, tick()),
+      );
+      if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    const s = await t.session();
+    const live = [...s.state.turns.values()].filter(
+      (turn) => turn.withdrawn !== true,
+    ).length;
+    const masked = s.state.maskBatches.reduce(
+      (n, batch) => n + batch.targets.length,
+      0,
+    );
+    return { live, masked, maskBatches: s.state.maskBatches.length, nudged };
+  };
+
+  test("a prepending extension: auto-masking and the Zone 4 nudge fire as without it", async () => {
     const plain = await run("/tmp/pi-cairn-align-r507-plain", null);
     const prepended = await run("/tmp/pi-cairn-align-r507-ext", prepend);
     expect(plain.live).toBeGreaterThan(0);
     expect(plain.masked).toBeGreaterThan(0);
     expect(plain.nudged).toBe(true);
     expect(prepended).toEqual(plain);
+  });
+
+  test("a sliding window that drops the oldest messages: auto-masking and the Zone 4 nudge fire as without it", async () => {
+    const plain = await run("/tmp/pi-cairn-align-r507-plain-drop", null);
+    const windowed = await run("/tmp/pi-cairn-align-r507-drop", dropOldest(4));
+    expect(plain.masked).toBeGreaterThan(0);
+    expect(plain.nudged).toBe(true);
+    expect(windowed).toEqual(plain);
   });
 });
 
