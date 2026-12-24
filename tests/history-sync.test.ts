@@ -1834,6 +1834,47 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(res.cursor.activeTaskStartIndex).toBe(before.activeTaskStartIndex);
   });
 
+  test("unalignable, messages in place up to a carried nudge: the nudge is still sent at its message", async () => {
+    const t = await start("/tmp/pi-cairn-align-nudge-in-place", {
+      budget: { compactionThreshold: 60_000, zone4NudgeThreshold: 4_000 },
+    });
+    const big = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join(" ");
+    let cursor: PiSessionCursor | undefined;
+    for (let i = 1; i <= 6; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      cursor = (await t.hook()).cursor;
+      if (cursor.nudgedMsgIndex !== undefined) break;
+      t.sm.appendMessage(
+        assistantToolMsg(
+          `call-${i}`,
+          "read",
+          { path: "f" },
+          { timestamp: tick() },
+        ),
+      );
+      t.sm.appendMessage(
+        toolResultMsg(`call-${i}`, "read", `OUT-${i} ${big}`, tick()),
+      );
+      cursor = (await t.hook()).cursor;
+      if (cursor.nudgedMsgIndex !== undefined) break;
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    const nudge = cursor?.nudgedMessage;
+    expect(nudge).toBeDefined();
+    t.sm.appendMessage(A("LATER"));
+    t.sm.appendMessage(U("NEWEST"));
+    // The hook's list misses the newest message: unalignable, identities in place.
+    const unaligned = await t.manager.projectContext({
+      messages: t.branch().slice(0, -1),
+      systemPromptText: "Pi",
+      model: MODEL,
+    });
+    expect(JSON.stringify(unaligned.messages)).toContain(nudge as string);
+    expect(unaligned.cursor.nudgedMsgIndex).toBe(cursor?.nudgedMsgIndex);
+    const aligned = await t.hook();
+    expect(JSON.stringify(aligned.messages)).toContain(nudge as string);
+  });
+
   test("unalignable, the hook's list a prefix of the branch: the cursor's boundary is applied", async () => {
     const t = await start("/tmp/pi-cairn-align-hook-prefix");
     t.sm.appendMessage(U("CLOSED-Q1"));

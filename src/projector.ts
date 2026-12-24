@@ -20,7 +20,7 @@ import {
 } from "./history-sync.js";
 import {
   hookToBranchIndex,
-  identitiesInPlaceBefore,
+  identitiesInPlaceCount,
   type PiHookAlignment,
 } from "./hook-alignment.js";
 import {
@@ -271,8 +271,11 @@ export async function projectPiContext(
   // history message the hook kept (a prepended reminder) stay in view; a boundary inside
   // a front the extension dropped prunes nothing. A list that can't be aligned is shown
   // unpruned, unless it holds the history's messages in place up to the cursor's boundary:
-  // that boundary is then applied, as 0.9.1 did (owner, 2026-12-24).
+  // that boundary is then applied, as 0.9.1 did (owner, 2026-12-24), and a carried nudge
+  // on a message in place is sent there.
   const alignment = params.alignment;
+  /** Unaligned lists: leading messages whose history identity sits at the same index. */
+  const inPlaceCount = aligned ? 0 : identitiesInPlaceCount(history, messages);
   /** The active task's start in history indices (what the cursor keeps). */
   let activeStart: number;
   /** Hook index the shown active slice starts at, after `frontLength` kept messages. */
@@ -280,9 +283,10 @@ export async function projectPiContext(
   let frontLength = 0;
   if (!aligned) {
     activeStart = params.cursor.activeTaskStartIndex;
-    viewStart = identitiesInPlaceBefore(history, messages, activeStart)
-      ? snapToAtomicBoundary(messages, activeStart)
-      : 0;
+    viewStart =
+      activeStart <= inPlaceCount
+        ? snapToAtomicBoundary(messages, activeStart)
+        : 0;
   } else if (alignment === undefined || alignment.positional) {
     activeStart = snapToAtomicBoundary(messages, plan.boundary);
     viewStart = activeStart;
@@ -306,10 +310,12 @@ export async function projectPiContext(
     const message = messages[q];
     return message === undefined ? [] : [message];
   });
-  /** History index of hook index `q` (-1: none, or the lists are unaligned). */
+  /** History index of hook index `q` (-1: none, or unaligned past the messages in place). */
   const historyIndexOf = (q: number): number =>
     !aligned
-      ? -1
+      ? q < inPlaceCount
+        ? q
+        : -1
       : alignment === undefined
         ? q
         : hookToBranchIndex(alignment, history.length, q);
@@ -332,7 +338,9 @@ export async function projectPiContext(
 
   // A nudge anchored at or after a reverted point is dropped (its message is gone).
   const carriedNudgeValid =
-    aligned &&
+    (aligned ||
+      (params.cursor.nudgedMsgIndex ?? Number.POSITIVE_INFINITY) <
+        inPlaceCount) &&
     nudgeEnabled &&
     !(
       divergedAt !== null &&
