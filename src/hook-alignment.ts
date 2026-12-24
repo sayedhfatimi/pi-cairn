@@ -187,3 +187,29 @@ export function hookToBranchIndex(
   const last = alignment.hookIndexOf[branchLength - 1] ?? -1;
   return q > last ? branchLength + (q - last - 1) : -1;
 }
+
+/**
+ * True when the hook's list holds, at every index below `end`, a message with the identity
+ * of the branch's message at that index: lists that can't be aligned still agree, message
+ * for message, up to a task boundary at `end`.
+ */
+export function identitiesInPlaceBefore(
+  branch: readonly AgentMessage[],
+  hook: readonly AgentMessage[],
+  end: number,
+): boolean {
+  if (end > branch.length || end > hook.length) return false;
+  for (let i = 0; i < end; i += 1) {
+    const message = branch[i];
+    const other = hook[i];
+    const key = message === undefined ? undefined : identityKey(message);
+    if (
+      key === undefined ||
+      other === undefined ||
+      identityKey(other) !== key
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
