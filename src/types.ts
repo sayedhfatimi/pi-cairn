@@ -77,8 +77,8 @@ export const DEFAULT_CONTROLLER_MODE: ControllerMode = "autonomous";
 export const DEFAULT_COLD_CACHE_MODE: ColdCacheMode = "advisory";
 export const DEFAULT_AUTO_MASK = true;
 /**
- * `ContextSession` snapshot cadence (committed events) for Pi sessions. OpenCode uses 25;
- * both values are kept as they are (tracker B7).
+ * `ContextSession` snapshot cadence (committed events) for Pi sessions, kept in memory
+ * only (`PiBranchSessionStore`). opencode-cairn writes no automatic snapshots since 0.11.0.
  */
 export const SNAPSHOT_INTERVAL_EVENTS = 10;
 /** Rough characters-per-token estimate for host messages (no tokenizer). */

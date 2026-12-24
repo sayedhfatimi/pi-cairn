@@ -18,11 +18,11 @@ Sweep of open tracker items. Still on `@sayedhfatimi/cairn` `^0.11.0`; no persis
 
 ## 0.9.0 - 2026-12-23
 
-Review sweep, phase 2: history sync. **Now depends on `@sayedhfatimi/cairn` `^0.11.0`**, and with it brings in cairn 0.10.0's changes (see cairn's changelog). **Downgrade note:** once a session has withdrawn turns, pi-cairn 0.8.0 or earlier can't replay its log and fails open (cairn stops shaping that session).
+Review sweep, phase 2: history sync. **Now depends on `@sayedhfatimi/cairn` `^0.11.0`**, and with it brings in cairn 0.10.0's changes (see cairn's changelog). **Downgrade note:** once a session has withdrawn turns, pi-cairn 0.8.0 or earlier can't replay its log and fails open (cairn stops shaping that session). An older cairn fails open only when it has to replay past a `TurnsWithdrawn` event: a state snapshot written after the last withdrawal would load without error, withdrawn turns included. pi-cairn keeps snapshots in memory only, so after a downgrade it always replays the log.
 
 ### Fixes
 
-- Every path that records Pi history (the context hook, the close, the sync before compaction) reconciles Pi's saved branch against cairn's log, so a message is recorded once however often a hook runs (RX-03). Messages another extension adds or rewrites in the hook's list are never recorded.
+- Every path that records Pi history (the context hook, the close, the sync before compaction) reconciles Pi's saved branch against cairn's log, so a message is recorded once however often a hook runs (RX-03). Messages another extension appends to the hook's list, or rewrites in place, are never recorded. In this release a hook whose list another extension changed in any other way (a message inserted before the branch's last one, or removed) recorded nothing, so auto-masking and the Zone 4 nudge stayed off for that task.
 - A Pi context edit that changes earlier messages withdraws the recorded turns from the point where the history diverged; an edit to a closed task's content changes nothing.
 - After a compaction, a stale cursor no longer records the wrong messages, and new messages are still recorded when Pi can't project the branch.
 - A close no longer archives the messages it keeps for the next task twice, and it goes ahead when its sync can't withdraw changed turns.
