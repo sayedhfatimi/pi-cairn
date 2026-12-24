@@ -32,6 +32,9 @@ function identityKey(message: AgentMessage): string | undefined {
   return `${message.role}:${timestamp}${toolCallId}`;
 }
 
+const ABSENT = -1;
+const AMBIGUOUS = -2;
+
 /** The hook's list indexed by identity, so each lookup costs a search, not a scan. */
 class HookIndex {
   private readonly byKey = new Map<string, number[]>();
@@ -57,19 +60,20 @@ class HookIndex {
   }
 
   /**
-   * Position of `message` at or after `from`, or -1: the only hook message there with the
-   * same identity (an extension may have rewritten its content), or among several, the
-   * first serialized-equal one (none equal: -1, they can't be told apart). A message with
-   * no timestamp is found by serialized equality alone.
+   * Position of `message` at or after `from`: the only hook message there with the same
+   * identity (an extension may have rewritten its content), or among several, the first
+   * serialized-equal one. `ABSENT` when none has its identity; `AMBIGUOUS` when several do
+   * and none is equal (they can't be told apart). A message with no timestamp is found by
+   * serialized equality alone (else `ABSENT`).
    */
   find(message: AgentMessage, from: number): number {
-    const text = JSON.stringify(message);
     const key = identityKey(message);
     if (key === undefined) {
+      const text = JSON.stringify(message);
       for (let q = from; q < this.hook.length; q += 1) {
         if (this.serializedAt(q) === text) return q;
       }
-      return -1;
+      return ABSENT;
     }
     const positions = this.byKey.get(key) ?? [];
     let lo = 0;
@@ -80,8 +84,10 @@ class HookIndex {
       else hi = mid;
     }
     const candidates = positions.slice(lo);
-    if (candidates.length === 1) return candidates[0] ?? -1;
-    return candidates.find((q) => this.serializedAt(q) === text) ?? -1;
+    if (candidates.length === 0) return ABSENT;
+    if (candidates.length === 1) return candidates[0] ?? ABSENT;
+    const text = JSON.stringify(message);
+    return candidates.find((q) => this.serializedAt(q) === text) ?? AMBIGUOUS;
   }
 }
 
@@ -100,21 +106,51 @@ function positionalAlignment(
 /**
  * Aligns Pi's branch with the hook's list, or `undefined` when they can't be aligned.
  *
- * - Equal lengths: index for index, as 0.9.1 did (an in-place rewrite changes nothing).
- * - Otherwise each branch message is looked up by identity (role, `timestamp`, a tool
- *   result's `toolCallId`), with serialized equality only to break ties. The lists align
- *   when the branch's messages from the first one found on are all found, in order:
- *   messages dropped before it are a dropped front; hook messages matched by none were
- *   added by an extension. A message missing or out of order after the first one found,
- *   or none found at all, makes the lists unalignable.
+ * Each branch message is looked up by identity (role, `timestamp`, a tool result's
+ * `toolCallId`), with serialized equality only to break ties. The lists align when the
+ * branch's messages from the first one found on are all found, in order: messages before
+ * it that no hook message has the identity of are a dropped front; hook messages matched
+ * by none were added by an extension. A message missing or out of order after the first
+ * one found, one whose identity several hook messages share with none equal to it, or
+ * none found at all, fails the identity alignment.
+ *
+ * Lists of equal length try the identity alignment first (an extension that prepends k
+ * messages and drops the k oldest), and otherwise align index for index, as 0.9.1 did
+ * (an in-place rewrite changes nothing). Lists of other lengths that fail it are
+ * unalignable.
  */
 export function alignHookMessages(
   branch: readonly AgentMessage[],
   hook: readonly AgentMessage[],
 ): PiHookAlignment | undefined {
-  if (branch.length === hook.length) {
+  if (branch.length === hook.length && sameIdentities(branch, hook)) {
+    // Every message in place (the usual hook, or in-place rewrites): no search needed.
     return positionalAlignment(branch.length, hook.length);
   }
+  const byIdentity = alignByIdentity(branch, hook);
+  if (branch.length === hook.length) {
+    return byIdentity ?? positionalAlignment(branch.length, hook.length);
+  }
+  return byIdentity;
+}
+
+function sameIdentities(
+  branch: readonly AgentMessage[],
+  hook: readonly AgentMessage[],
+): boolean {
+  return branch.every((message, i) => {
+    const key = identityKey(message);
+    const other = hook[i];
+    return (
+      key !== undefined && other !== undefined && identityKey(other) === key
+    );
+  });
+}
+
+function alignByIdentity(
+  branch: readonly AgentMessage[],
+  hook: readonly AgentMessage[],
+): PiHookAlignment | undefined {
   const hookIndexOf: number[] = [];
   const branchIndexOf: number[] = hook.map(() => -1);
   const index = new HookIndex(hook);
@@ -122,7 +158,8 @@ export function alignHookMessages(
   let from = 0;
   for (let i = 0; i < branch.length; i += 1) {
     const message = branch[i];
-    const q = message === undefined ? -1 : index.find(message, from);
+    const q = message === undefined ? ABSENT : index.find(message, from);
+    if (q === AMBIGUOUS) return undefined;
     if (q < 0) {
       if (firstFound >= 0) return undefined;
       hookIndexOf.push(-1);

@@ -1729,6 +1729,83 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
   });
 
+  test("same length: prepending two messages and dropping the two oldest keeps the reminders, no closed reply leaks", async () => {
+    const t = await start("/tmp/pi-cairn-align-prepend-drop-same");
+    const hook = through(t, (messages, request) => [
+      reminder(request),
+      userMsg(`EXT-NOTE ${request}`, 2),
+      ...(messages.length > 2 ? messages.slice(2) : messages),
+    ]);
+    for (let i = 1; i <= 2; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW_TASK_PROMPT"));
+    // Branch P1 R1 P2 R2 | NEW (5); the hook's list REM NOTE P2 R2 NEW (5).
+    const res = await hook();
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("EXT-REMINDER");
+    expect(view).toContain("EXT-NOTE");
+    expect(view).toContain("NEW_TASK_PROMPT");
+    for (const marker of ["PROMPT-1", "REPLY-1", "PROMPT-2", "REPLY-2"]) {
+      expect(view).not.toContain(marker);
+    }
+    expect(res.cursor.activeTaskStartIndex).toBe(4);
+    t.sm.appendMessage(A("NEW_TASK_REPLY"));
+    t.sm.appendMessage(U("FOLLOW_UP"));
+    const next = await hook();
+    expect(JSON.stringify(next.messages)).not.toContain("REPLY-2");
+    for (const marker of [
+      "PROMPT-1",
+      "REPLY-1",
+      "PROMPT-2",
+      "REPLY-2",
+      "NEW_TASK_PROMPT",
+      "NEW_TASK_REPLY",
+      "FOLLOW_UP",
+    ]) {
+      expect(await t.count(marker)).toBe(1);
+    }
+    expect(await t.count("EXT-")).toBe(0);
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
+  test("same length: a message rewritten under a new timestamp fails identity alignment, so the lists align index for index", async () => {
+    const t = await start("/tmp/pi-cairn-align-rewrite-same");
+    // An extension re-creates the newest reply under a new timestamp (identity lost);
+    // by identity it is missing after the first message found, so index for index holds.
+    const hook = through(t, (messages, request) =>
+      messages.map((m) =>
+        m.role === "assistant" && JSON.stringify(m).includes("REPLY-2")
+          ? assistantTextMsg(`REPLY-2 [rewritten ${request}]`, {
+              timestamp: 9_000_000 + request,
+            })
+          : m,
+      ),
+    );
+    for (let i = 1; i <= 3; i += 1) {
+      t.sm.appendMessage(U(`PROMPT-${i}`));
+      await hook();
+      t.sm.appendMessage(A(`REPLY-${i}`));
+    }
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW_TASK_PROMPT"));
+    const res = await hook();
+    expect(res.prunedCount).toBe(6);
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("NEW_TASK_PROMPT");
+    expect(view).not.toContain("REPLY-");
+    expect(await t.count("NEW_TASK_PROMPT")).toBe(1);
+    expect(await t.count("[rewritten")).toBe(0);
+    for (let i = 1; i <= 3; i += 1) {
+      expect(await t.count(`PROMPT-${i}`)).toBe(1);
+      expect(await t.count(`REPLY-${i}`)).toBe(1);
+    }
+    expect(await t.withdrawnCount()).toBe(0);
+  });
+
   test("a list that cannot be aligned is shown unpruned and records nothing", async () => {
     const t = await start("/tmp/pi-cairn-align-unalignable");
     t.sm.appendMessage(U("PROMPT-1"));
