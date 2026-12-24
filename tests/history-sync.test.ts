@@ -1806,6 +1806,75 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.withdrawnCount()).toBe(0);
   });
 
+  test("unalignable, but the closed task's messages in place: the cursor's boundary is applied, nothing recorded", async () => {
+    const t = await start("/tmp/pi-cairn-align-custom-shift");
+    // Pi's custom message on the branch and in the run carry different timestamps, and
+    // an extension appends a reminder: by identity the lists can't be aligned.
+    const reshape: Reshape = (messages, request) => [
+      ...messages.map((m) =>
+        m.role === "custom" ? { ...m, timestamp: m.timestamp - 3 } : m,
+      ),
+      reminder(request),
+    ];
+    const hook = through(t, reshape);
+    t.sm.appendMessage(U("CLOSED-Q1"));
+    await hook();
+    t.sm.appendMessage(A("CLOSED-A1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    t.sm.appendCustomMessageEntry("plan-mode", "CUSTOM-CTX", true, undefined);
+    const before = await t.manager.loadCursor();
+    const res = await hook();
+    expect(res.prunedCount).toBe(2);
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-PROMPT");
+    expect(view).toContain("EXT-REMINDER");
+    expect(await t.count("NEW-PROMPT")).toBe(0);
+    expect(res.cursor.activeTaskStartIndex).toBe(before.activeTaskStartIndex);
+  });
+
+  test("unalignable, the hook's list a prefix of the branch: the cursor's boundary is applied", async () => {
+    const t = await start("/tmp/pi-cairn-align-hook-prefix");
+    t.sm.appendMessage(U("CLOSED-Q1"));
+    await t.hook();
+    t.sm.appendMessage(A("CLOSED-A1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    await t.hook();
+    t.sm.appendMessage(A("NEW-REPLY"));
+    t.sm.appendMessage(U("FOLLOW"));
+    const res = await through(t, (messages) => messages.slice(0, -1))();
+    expect(res.prunedCount).toBe(2);
+    const view = JSON.stringify(res.messages);
+    expect(view).not.toContain("CLOSED-");
+    expect(view).toContain("NEW-REPLY");
+    expect(await t.count("FOLLOW")).toBe(0);
+  });
+
+  test("unalignable, a closed task's message changed before the boundary: shown unpruned", async () => {
+    const t = await start("/tmp/pi-cairn-align-closed-changed");
+    t.sm.appendMessage(U("CLOSED-Q1"));
+    await t.hook();
+    t.sm.appendMessage(A("CLOSED-A1"));
+    await idleClose(t);
+    t.sm.appendMessage(U("NEW-PROMPT"));
+    // The closed reply re-created under a new timestamp, and a reminder appended.
+    const res = await through(t, (messages, request) => [
+      ...messages.map((m) =>
+        JSON.stringify(m).includes("CLOSED-A1")
+          ? assistantTextMsg("CLOSED-A1 (edited)", { timestamp: 1 })
+          : m,
+      ),
+      reminder(request),
+    ])();
+    expect(res.prunedCount).toBe(0);
+    const view = JSON.stringify(res.messages);
+    expect(view).toContain("CLOSED-Q1");
+    expect(view).toContain("NEW-PROMPT");
+    expect(await t.count("NEW-PROMPT")).toBe(0);
+  });
+
   test("a list that cannot be aligned is shown unpruned and records nothing", async () => {
     const t = await start("/tmp/pi-cairn-align-unalignable");
     t.sm.appendMessage(U("PROMPT-1"));

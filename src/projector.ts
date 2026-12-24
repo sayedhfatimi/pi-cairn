@@ -18,7 +18,11 @@ import {
   applyPiHistorySync,
   planPiHistorySync,
 } from "./history-sync.js";
-import { hookToBranchIndex, type PiHookAlignment } from "./hook-alignment.js";
+import {
+  hookToBranchIndex,
+  identitiesInPlaceBefore,
+  type PiHookAlignment,
+} from "./hook-alignment.js";
 import {
   appendTrailingContext,
   applyStage1MasksToPiMessages,
@@ -167,8 +171,9 @@ export interface ProjectPiContextParams {
   /**
    * `false`: the hook's messages could not be aligned with `historyMessages` (an earlier
    * extension reordered or removed messages). Nothing is recorded or withdrawn on this
-   * hook (the next hook that aligns, or the close, will), the hook's list is shown
-   * unpruned, and the cursor is kept as it was.
+   * hook (the next hook that aligns, or the close, will), and the cursor is kept as it
+   * was. The cursor's boundary is applied when the hook's messages below it have the
+   * history's identities index for index; otherwise the list is shown unpruned.
    */
   readonly recordHistory?: boolean | undefined;
   /**
@@ -264,7 +269,9 @@ export async function projectPiContext(
   // The plan's boundary indexes the history list; the hook's messages are shown from the
   // same point through the alignment. Messages an earlier extension put before the first
   // history message the hook kept (a prepended reminder) stay in view; a boundary inside
-  // a front the extension dropped prunes nothing. Unaligned lists are shown unpruned.
+  // a front the extension dropped prunes nothing. A list that can't be aligned is shown
+  // unpruned, unless it holds the history's messages in place up to the cursor's boundary:
+  // that boundary is then applied, as 0.9.1 did (owner, 2026-12-24).
   const alignment = params.alignment;
   /** The active task's start in history indices (what the cursor keeps). */
   let activeStart: number;
@@ -273,7 +280,9 @@ export async function projectPiContext(
   let frontLength = 0;
   if (!aligned) {
     activeStart = params.cursor.activeTaskStartIndex;
-    viewStart = 0;
+    viewStart = identitiesInPlaceBefore(history, messages, activeStart)
+      ? snapToAtomicBoundary(messages, activeStart)
+      : 0;
   } else if (alignment === undefined || alignment.positional) {
     activeStart = snapToAtomicBoundary(messages, plan.boundary);
     viewStart = activeStart;
