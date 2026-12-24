@@ -1734,9 +1734,9 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
   });
 
   test("same length: prepending two messages and dropping the two oldest prunes them after a close, as in 0.9.1", async () => {
-    // Owner decision (2026-12-24, review F1): a front the extension put exactly where the
-    // branch's missing messages were reads as those messages rewritten in place, so it is
-    // pruned with the closed task. Accepted cost: these prepended messages are pruned.
+    // Owner decision (2026-12-24, one view rule): the hook's messages before the active
+    // task's first message are pruned, an extension's included. Accepted cost: these
+    // prepended messages are pruned after a close.
     const t = await start("/tmp/pi-cairn-align-prepend-drop-same");
     const hook = through(t, (messages, request) => [
       reminder(request),
@@ -2085,7 +2085,7 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     ).toBe(2);
   });
 
-  test("unalignable, the hook's list a prefix of the branch: the cursor's boundary is applied", async () => {
+  test("unalignable, the hook's list a prefix of the branch: pruned before the active task's first message", async () => {
     const t = await start("/tmp/pi-cairn-align-hook-prefix");
     t.sm.appendMessage(U("CLOSED-Q1"));
     await t.hook();
