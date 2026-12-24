@@ -22,7 +22,7 @@ Review sweep, phase 2: history sync. **Now depends on `@sayedhfatimi/cairn` `^0.
 
 ### Fixes
 
-- Every path that records Pi history (the context hook, the close, the sync before compaction) reconciles Pi's saved branch against cairn's log, so a message is recorded once however often a hook runs (RX-03). Messages another extension appends to the hook's list, or rewrites in place, are never recorded. In this release a hook whose list another extension changed in any other way (a message inserted before the branch's last one, or removed) recorded nothing, so auto-masking and the Zone 4 nudge stayed off for that task.
+- Every path that records Pi history (the context hook, the close, the sync before compaction) reconciles Pi's saved branch against cairn's log, so a message is recorded once however often a hook runs (RX-03). Messages another extension appends to the hook's list, or rewrites in place, are never recorded. In this release, though, a hook recorded nothing at all when another extension had changed its list in any way other than appending messages only (the branch still a byte-equal prefix of the list) or changing it without changing its length: a rewrite plus an appended message, an inserted message or a dropped one turned recording, auto-masking and the Zone 4 nudge off for that task.
 - A Pi context edit that changes earlier messages withdraws the recorded turns from the point where the history diverged; an edit to a closed task's content changes nothing.
 - After a compaction, a stale cursor no longer records the wrong messages, and new messages are still recorded when Pi can't project the branch.
 - A close no longer archives the messages it keeps for the next task twice, and it goes ahead when its sync can't withdraw changed turns.
