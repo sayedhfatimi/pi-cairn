@@ -2,6 +2,12 @@
 
 All notable changes to `@sayedhfatimi/pi-cairn` are documented in this file.
 
+## Unreleased
+
+### Model-visible changes
+
+- A span restored with `/cairn restore` is fenced in the Zone 4 envelope: every line of the archived text is written as `| ` + line (a line ends at `\r\n` or at any of `\n`, `\r`, `\v`, `\f`, U+0085, U+2028, U+2029), so a tool output or reply can't forge a pin or the envelope's closing tag. The `[RESTORED ARCHIVE <ref>]:` header is unchanged. The first request after upgrading that carries a restored span rewrites the cache from it. Four golden fixtures changed (R6-02).
+
 ## 0.9.1 - 2026-12-23
 
 Sweep of open tracker items. Still on `@sayedhfatimi/cairn` `^0.11.0`; no persisted names change.
