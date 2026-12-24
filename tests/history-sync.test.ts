@@ -1897,6 +1897,67 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(await t.withdrawnCount()).toBe(0);
   });
 
+  test("Pi's custom messages in the active task under a run timestamp, behind an appending extension: aligned, recorded once, masking and the nudge as without it", async () => {
+    const script = async (path: string, extension: boolean) => {
+      const t = await start(path, {
+        budget: { compactionThreshold: 6_000, zone4NudgeThreshold: 4_000 },
+      });
+      const hook = extension
+        ? through(t, (m, r) => [...m.map(shiftCustom), reminder(r)])
+        : t.hook;
+      let nudged = false;
+      const big = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join(" ");
+      for (let i = 1; i <= 6; i += 1) {
+        t.sm.appendCustomMessageEntry(
+          "ctx",
+          `CUSTOM-CTX-${i}`,
+          true,
+          undefined,
+        );
+        t.sm.appendMessage(U(`PROMPT-${i}`));
+        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+        t.sm.appendMessage(
+          assistantToolMsg(
+            `call-${i}`,
+            "read",
+            { path: `f${i}` },
+            { timestamp: tick() },
+          ),
+        );
+        t.sm.appendMessage(
+          toolResultMsg(`call-${i}`, "read", `OUT-${i} ${big}`, tick()),
+        );
+        if ((await hook()).cursor.nudgedMsgIndex !== undefined) nudged = true;
+        t.sm.appendMessage(A(`REPLY-${i}`));
+      }
+      const s = await t.session();
+      const live = [...s.state.turns.values()].filter(
+        (turn) => turn.withdrawn !== true,
+      ).length;
+      const masked = s.state.maskBatches.reduce(
+        (n, batch) => n + batch.targets.length,
+        0,
+      );
+      const once: number[] = [];
+      for (let i = 1; i <= 6; i += 1) once.push(await t.count(`PROMPT-${i}`));
+      return {
+        live,
+        masked,
+        maskBatches: s.state.maskBatches.length,
+        nudged,
+        once,
+        reminders: await t.count("EXT-REMINDER"),
+      };
+    };
+    const plain = await script("/tmp/pi-cairn-custom-plain", false);
+    const extended = await script("/tmp/pi-cairn-custom-ext", true);
+    expect(plain.live).toBeGreaterThan(0);
+    expect(plain.masked).toBeGreaterThan(0);
+    expect(plain.nudged).toBe(true);
+    expect(plain.once).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(extended).toEqual(plain);
+  });
+
   test("fourth review N1: an appending extension; the nudge anchors on a branch message and is sent there once on each request", async () => {
     const t = await start("/tmp/pi-cairn-r4-n1", {
       budget: { compactionThreshold: 60_000, zone4NudgeThreshold: 4_000 },
@@ -1945,10 +2006,10 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(anchored).toBeDefined();
   });
 
-  test("unalignable, but the closed task's messages in place: the cursor's boundary is applied, nothing recorded", async () => {
+  test("Pi's custom message under a run timestamp and an appended reminder: aligned, the new prompt recorded, the closed task pruned", async () => {
     const t = await start("/tmp/pi-cairn-align-custom-shift");
-    // Pi's custom message on the branch and in the run carry different timestamps, and
-    // an extension appends a reminder: by identity the lists can't be aligned.
+    // Pi's custom message on the branch and in the run carry different timestamps, and an
+    // extension appends a reminder; a custom message's identity ignores its timestamp.
     const reshape: Reshape = (messages, request) => [
       ...messages.map((m) =>
         m.role === "custom" ? { ...m, timestamp: m.timestamp - 3 } : m,
@@ -1969,7 +2030,7 @@ describe("history sync: earlier extensions that insert or drop messages (R5-06, 
     expect(view).not.toContain("CLOSED-");
     expect(view).toContain("NEW-PROMPT");
     expect(view).toContain("EXT-REMINDER");
-    expect(await t.count("NEW-PROMPT")).toBe(0);
+    expect(await t.count("NEW-PROMPT")).toBe(1);
     expect(res.cursor.activeTaskStartIndex).toBe(before.activeTaskStartIndex);
   });
 

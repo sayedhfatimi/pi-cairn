@@ -27,8 +27,14 @@ export interface PiHookAlignment {
   readonly indexFallback: boolean;
 }
 
-/** A message's identity: its role and `timestamp`, and a tool result's `toolCallId`. */
+/**
+ * A message's identity: its role and `timestamp`, and a tool result's `toolCallId`. A
+ * custom message's is its role and content without the timestamp: Pi stamps the run's
+ * copy of one (an extension's `before_agent_start` or steered message) differently from
+ * the branch's.
+ */
 function identityKey(message: AgentMessage): string | undefined {
+  if (message.role === "custom") return `custom:${contentKey(message)}`;
   const timestamp = (message as { readonly timestamp?: unknown }).timestamp;
   if (typeof timestamp !== "number") return undefined;
   const toolCallId =
@@ -66,9 +72,10 @@ class HookIndex {
   /**
    * Position of `message` at or after `from`: the only hook message there with the same
    * identity (an extension may have rewritten its content), or among several, the first
-   * serialized-equal one. `ABSENT` when none has its identity; `AMBIGUOUS` when several do
-   * and none is equal (they can't be told apart). A message with no timestamp is found by
-   * serialized equality alone (else `ABSENT`).
+   * serialized-equal one, else the first equal but for its timestamp. `ABSENT` when none
+   * has its identity; `AMBIGUOUS` when several do and none is equal (they can't be told
+   * apart). A message with no timestamp is found by serialized equality alone (else
+   * `ABSENT`).
    */
   find(message: AgentMessage, from: number): number {
     const key = identityKey(message);
@@ -91,7 +98,15 @@ class HookIndex {
     if (candidates.length === 0) return ABSENT;
     if (candidates.length === 1) return candidates[0] ?? ABSENT;
     const text = JSON.stringify(message);
-    return candidates.find((q) => this.serializedAt(q) === text) ?? AMBIGUOUS;
+    const equal = candidates.find((q) => this.serializedAt(q) === text);
+    if (equal !== undefined) return equal;
+    // Equal but for the timestamp (a repeated custom message): the earliest, in order.
+    const content = contentKey(message);
+    const sameContent = candidates.find((q) => {
+      const candidate = this.hook[q];
+      return candidate !== undefined && contentKey(candidate) === content;
+    });
+    return sameContent ?? AMBIGUOUS;
   }
 }
 
